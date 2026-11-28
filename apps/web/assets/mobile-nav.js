@@ -4,7 +4,10 @@
    do cabeçalho (.masthead nav), mostra até quatro com ícone e põe o resto em "Mais", junto com as outras competições.
    No computador o menu de cima continua igual; a barra só aparece abaixo de 900 px (styles.css). REDESIGN_SPEC v2.1
    §2.2: na Série A a ordem é sempre Início · Tabela · Jogos · Simular · Mais, seja qual for a ordem do menu; Ao vivo,
-   Rodadas, Clubes, "Trocar competição" e Método vão para a folha "Mais". */
+   Rodadas, Clubes, "Trocar competição" e Método vão para a folha "Mais".
+   Ao vivo na aba (D-055): quando o site marca `data-live-count` (> 0) no <html>, o link "Ao vivo" do menu de cima vira
+   pílula vermelha com a bolinha e o número de jogos, e no celular "Ao vivo" ocupa o lugar do último item da barra
+   (na Série A, "Simular", que vai para o topo da folha "Mais"). Sem jogo rolando, tudo volta ao normal. */
 (function () {
   const ICONS = {
     home: '<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/>',
@@ -57,19 +60,26 @@
       const label = link.textContent.trim();
       return `<a class="tabbar-item" href="${link.getAttribute("href")}" data-mirror="${link.getAttribute("href")}">${svg(iconFor(label, link.dataset.route))}<span>${SHORT[label] || label}</span></a>`;
     };
+    const row = (link) => `<a href="${link.getAttribute("href")}" data-mirror="${link.getAttribute("href")}">${svg(iconFor(link.textContent, link.dataset.route))}<span>${link.textContent.trim()}</span></a>`;
+    // Ao vivo na aba: o item "Ao vivo" já fica pronto (escondido) na barra, e o item que ele substitui, na folha.
+    const liveLink = links.find((link) => iconFor(link.textContent.trim(), link.dataset.route) === "live") || null;
+    const swapOut = liveLink && extra.includes(liveLink) && primary.length === MAX_ITEMS ? primary[primary.length - 1] : null;
+    const barItems = primary.map((link) => (link === swapOut
+      ? item(link) + item(liveLink).replace('class="tabbar-item"', 'class="tabbar-item tabbar-live" hidden data-live-item')
+      : item(link)));
+    const swapRow = swapOut ? row(swapOut).replace("<a ", "<a hidden data-swap-row ") : "";
     const bar = document.createElement("nav");
     bar.className = "tabbar";
     bar.setAttribute("aria-label", "Navegação principal");
-    bar.innerHTML = primary.map(item).join("")
+    bar.innerHTML = barItems.join("")
       + (extra.length || leagues.length ? `<button type="button" class="tabbar-item" aria-expanded="false" aria-controls="tabbar-more">${svg("more")}<span>Mais</span></button>` : "");
     const sheet = document.createElement("div");
     sheet.className = "tabbar-sheet";
     sheet.id = "tabbar-more";
     sheet.hidden = true;
-    const row = (link) => `<a href="${link.getAttribute("href")}" data-mirror="${link.getAttribute("href")}">${svg(iconFor(link.textContent, link.dataset.route))}<span>${link.textContent.trim()}</span></a>`;
     const swap = leagues.length ? `<button type="button" data-swap-league>${svg("swap")}<span>Trocar competição</span></button>` : "";
     sheet.innerHTML = `<div class="tabbar-sheet-panel" role="dialog" aria-modal="true" aria-label="Mais">
-        <div class="tabbar-sheet-links">${beforeMethod.map(row).join("")}${swap}${methodLinks.map(row).join("")}</div>
+        <div class="tabbar-sheet-links">${swapRow}${beforeMethod.map(row).join("")}${swap}${methodLinks.map(row).join("")}</div>
       </div>`;
     document.body.append(bar, sheet);
     document.body.classList.add("has-tabbar");
@@ -98,10 +108,42 @@
       document.querySelectorAll("[data-mirror]").forEach((element) => {
         if (element.dataset.mirror === href) element.setAttribute("aria-current", "page"); else element.removeAttribute("aria-current");
       });
-      if (more) more.classList.toggle("is-active", Boolean(href) && extra.some((link) => link.getAttribute("href") === href));
+      const inSheet = liveCount() > 0 && swapOut ? [...extra.filter((link) => link !== liveLink), swapOut] : extra;
+      if (more) more.classList.toggle("is-active", Boolean(href) && inSheet.some((link) => link.getAttribute("href") === href));
     };
     new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
-    sync();
+
+    const liveCount = () => Number(document.documentElement.dataset.liveCount) || 0;
+    const showLive = () => {
+      const count = liveCount();
+      const live = count > 0;
+      if (liveLink) {
+        liveLink.classList.toggle("is-live", live);
+        liveLink.querySelectorAll(".live-tab-dot, .live-tab-count").forEach((element) => element.remove());
+        if (live) {
+          liveLink.insertAdjacentHTML("afterbegin", '<span class="live-tab-dot" aria-hidden="true"></span>');
+          liveLink.insertAdjacentHTML("beforeend", `<span class="live-tab-count" aria-hidden="true">· ${count} ${count === 1 ? "jogo" : "jogos"}</span>`);
+          liveLink.setAttribute("aria-label", `Ao vivo, ${count} ${count === 1 ? "jogo" : "jogos"} agora`);
+        } else liveLink.removeAttribute("aria-label");
+      }
+      document.querySelectorAll(".tabbar [data-mirror]").forEach((element) => {
+        if (liveLink && element.dataset.mirror === liveLink.getAttribute("href")) {
+          element.classList.toggle("is-live", live);
+          if (live) element.setAttribute("aria-label", `Ao vivo, ${count} ${count === 1 ? "jogo" : "jogos"} agora`); else element.removeAttribute("aria-label");
+        }
+      });
+      if (swapOut) {
+        bar.querySelector("[data-live-item]").hidden = !live;
+        const out = [...bar.querySelectorAll("[data-mirror]")].find((element) => element.dataset.mirror === swapOut.getAttribute("href") && !element.hasAttribute("data-live-item"));
+        if (out) out.hidden = live;
+        sheet.querySelector("[data-swap-row]").hidden = !live;
+        const liveRow = [...sheet.querySelectorAll("[data-mirror]")].find((element) => element.dataset.mirror === liveLink.getAttribute("href"));
+        if (liveRow) liveRow.hidden = live;
+      }
+      sync();
+    };
+    new MutationObserver(showLive).observe(document.documentElement, { attributes: true, attributeFilter: ["data-live-count"] });
+    showLive();
     return true;
   }
 

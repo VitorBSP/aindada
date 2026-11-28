@@ -1216,15 +1216,52 @@
     return { kind: started ? "waiting" : "upcoming" };
   }
 
+  /* Ao vivo na aba (D-055): quantos jogos desta edição, ainda sem placar oficial, estão em andamento ou no intervalo.
+     O número vai para `data-live-count` no <html>; o menu (mobile-nav.js) mostra a pílula e troca o item da barra. */
+  const LIVE_TAB_POLL_MS = 60000;
+  let liveTabTimer = null;
+  function liveTabCount(rows) {
+    const open = new Set(state.snapshot.matches.filter((match) => match.status !== "finished" && !isPostponed(match)).map((match) => match.match_id));
+    return (Array.isArray(rows) ? rows : []).filter((row) => row && open.has(row.match_id) && LIVE_STATES.has(row.status)).length;
+  }
+  function setLiveTab(rows) {
+    const count = liveTabCount(rows);
+    if (count > 0) document.documentElement.dataset.liveCount = String(count);
+    else delete document.documentElement.dataset.liveCount;
+  }
+  window.AIndaDaLiveTab = (rows) => { if (state.snapshot) setLiveTab(rows); };
+
+  /* Jogo que já pode ter começado e ainda não tem placar final (nem oficial, nem ao vivo). */
+  const stillPlayable = (rows) => {
+    const byId = new Map((Array.isArray(rows) ? rows : []).filter((row) => row && row.match_id).map((row) => [row.match_id, row]));
+    const today = todayBrasilia();
+    return state.snapshot.matches.some((match) => match.status !== "finished" && !isPostponed(match) && match.match_date <= today
+      && !(byId.get(match.match_id) && byId.get(match.match_id).status === "finished"));
+  };
+
+  /* A cada minuto, com a aba visível, só atualiza a bolinha do ao vivo; os cards seguem a carga da página. */
+  function pollLiveTab() {
+    if (liveTabTimer) return;
+    liveTabTimer = window.setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const rows = await window.LiveRound.fetchLiveRows(state.snapshot.season);
+        setLiveTab(rows);
+        if (!stillPlayable(rows)) { window.clearInterval(liveTabTimer); liveTabTimer = null; }
+      } catch (error) { /* sem rede: a bolinha fica como estava até a próxima tentativa */ }
+    }, LIVE_TAB_POLL_MS);
+  }
+
   /* Busca o placar ao vivo uma vez por carga, só se algum jogo sem placar oficial já pode ter começado. */
   async function loadLive() {
     const live = window.LiveRound;
     if (!live || typeof live.fetchLiveRows !== "function") return;
-    const today = todayBrasilia();
-    if (!state.snapshot.matches.some((match) => match.status !== "finished" && !isPostponed(match) && match.match_date <= today)) return;
+    if (!stillPlayable([])) return;
     try {
       const rows = await live.fetchLiveRows(state.snapshot.season);
       state.live = new Map((Array.isArray(rows) ? rows : []).filter((row) => row && row.match_id).map((row) => [row.match_id, row]));
+      setLiveTab(rows);
+      if (stillPlayable(rows)) pollLiveTab();
       if (state.live.size) route();
     } catch (error) { /* sem servidor ou sem rede: os cards ficam só com a edição publicada */ }
   }
