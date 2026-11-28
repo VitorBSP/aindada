@@ -724,6 +724,7 @@
         const rows = await fetchLiveRows(snapshot.season);
         if (controller.stopped) return;
         controller.rows = rows;
+        if (window.AIndaDaLiveTab) window.AIndaDaLiveTab(rows);
         controller.updatedAt = Date.now();
         controller.error = "";
       } catch (error) {

@@ -4375,3 +4375,33 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   - Com placar ao vivo mudando, o "E se…" é recalculado, e o Duck compacto volta por 1 s a cada recálculo.
   - Safari/iOS real não foi testado.
 - **Próximo responsável**: 06, para revisar.
+
+## Agentes 05/08: Ao vivo na aba (D-055, 2026-11-28)
+
+- **O que mudou**
+  - `app.js`: conta os jogos da edição sem placar oficial com status `live` ou `ht` em `live_round_scores` e grava em `data-live-count` no `<html>`.
+    - A contagem acontece na carga e depois a cada 60 s, só com a aba visível e enquanto há jogo do dia sem placar final.
+    - O intervalo só atualiza o aviso, sem redesenhar a página.
+    - Expõe `window.AIndaDaLiveTab(rows)`, que `live-round.js` chama a cada busca de 15 s na página Ao vivo.
+  - `mobile-nav.js` (compartilhado pelas competições) reage a `data-live-count`:
+    - no menu do PC, o link vira pílula com bolinha e "· N jogos", e o `aria-label` passa a ser "Ao vivo, N jogos agora";
+    - no celular, "Ao vivo" (já montado e escondido) ocupa o lugar do último item da barra, "Simular" na Série A, e esse item vai para o topo de "Mais";
+    - "Mais" fica marcado como ativo quando a página atual está nele.
+    - Sites que não marcam o atributo não mudam.
+  - `styles.css`: tokens `--live`, `--live-ink` e `--live-wash` nos dois temas, mais a pílula, o item vermelho com bolinha e o pulso. Com movimento reduzido, sem animação.
+  - Nenhum contrato, modelo ou número mudou.
+- **Evidência**
+  - `node --check`: ok. `node --test tests/js/*.test.js`: 56/56.
+  - `ruff check`, `ruff format --check` e `mypy` (98 arquivos): ok.
+  - `pytest -q`: 1110 passed, 6 skipped.
+  - Playwright em 1280×800 e 390×844, escuro e claro, com relógio fixo num dia de jogo sintético e `live_round_scores` de teste interceptado (zero chamada à produção):
+    - **2 jogos (1 `live`, 1 `ht`)**: PC mostra "Ao vivo · 2 jogos"; a barra fica Início, Tabela, Jogos, Ao vivo, Mais; "Mais" abre com Simular primeiro.
+    - **Navegação**: tocar em Simular dentro de "Mais" leva a `#/simular` com "Mais" ativo; tocar em Ao vivo leva a `#/ao-vivo` com o item ativo.
+    - **Sem jogo, ou quando os jogos acabam**: tudo volta ao normal.
+    - **Movimento reduzido**: `animation: none`.
+    - **Série B** (mesmo menu): barra sem mudança.
+    - `scrollWidth` igual à largura e 0 erro de console.
+  - Achado e corrigido durante o teste: uma variável usada antes de existir quebrava a barra do celular em todas as páginas. O teste pegou isso antes do commit.
+- **Limitações**
+  - O aviso depende do `live_round_scores`, alimentado pelo `--watch` ou pelo workflow `watch-live-scores.yml`. Sem ele, o aviso não aparece.
+  - Atraso máximo de cerca de 1 min fora da página Ao vivo.

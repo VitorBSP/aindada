@@ -21,6 +21,9 @@
   --rule-strong: #f7f5ef;
   --signal: #ff6a4d;
   --signal-fill: #d9381e;
+  --live: #ff3b30;
+  --live-ink: #ff6b61;
+  --live-wash: rgba(255, 59, 48, 0.16);
   --on-signal-fill: #ffffff;
   --title: #f7f5ef;
   --on-title: #17191c;
@@ -60,6 +63,9 @@
   --rule-strong: #17191c;
   --signal: #d9381e;
   --signal-fill: #d9381e;
+  --live: #e0261b;
+  --live-ink: #b81f16;
+  --live-wash: rgba(224, 38, 27, 0.12);
   --on-signal-fill: #ffffff;
   --title: #17191c;
   --on-title: #f7f5ef;
@@ -1019,3 +1025,17 @@ main .privacy-section p, main .privacy-summary p { font-family: var(--sans); fon
   .rg-list .race-row-card:nth-child(even) { border-left: 1px solid var(--rule); }
 }
 
+
+/* Ao vivo na aba (D-055): pílula no menu do PC e item vermelho na barra do celular enquanto há jogo rolando. */
+.live-tab-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); animation: live-tab-pulse 1.6s ease-out infinite; }
+@keyframes live-tab-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 55%, transparent); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.masthead nav a.is-live { display: inline-flex; align-items: center; gap: 7px; color: var(--live-ink); background: var(--live-wash); border-radius: 999px; padding-inline: 12px; font-weight: 700; }
+.masthead nav a.is-live:hover { color: var(--live-ink); }
+.masthead nav a.is-live[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--live); }
+.live-tab-count { font-size: 0.86em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tabbar-item[hidden], .tabbar-sheet-links [hidden] { display: none !important; }
+.tabbar-item.is-live, .tabbar-item.is-live[aria-current="page"] { color: var(--live-ink); }
+.tabbar-item.is-live svg { color: var(--live); }
+.tabbar-item.is-live::after { content: ""; position: absolute; top: 7px; left: calc(50% + 7px); width: 9px; height: 9px; border-radius: 50%; background: var(--live); border: 2px solid var(--surface); animation: live-tab-pulse 1.6s ease-out infinite; }
+.tabbar-item.is-live[aria-current="page"]::before { background: var(--live); }
+@media (prefers-reduced-motion: reduce) { .live-tab-dot, .tabbar-item.is-live::after { animation: none; } }
