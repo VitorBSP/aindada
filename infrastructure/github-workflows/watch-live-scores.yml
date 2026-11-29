@@ -1,11 +1,17 @@
 # Atualiza placares ao vivo da Série A no Supabase (`live_round_scores`) via football-data.org.
 #
-# Disparado manualmente (`workflow_dispatch`) na branch `main` com `PUBLISH_ENABLED=true`.
+# Disparado manualmente (`workflow_dispatch`) ou sozinho (`schedule`, a cada 15 min das 10h à 0h45 de Brasília),
+# sempre na `main` com `PUBLISH_ENABLED=true`. No agendamento, `--plan-window` lê o snapshot publicado e calcula a
+# janela: 15 min antes do início até 130 min depois do último jogo sem placar oficial. Sem jogo na janela, encerra
+# em segundos. Com um monitoramento rodando, o próximo agendamento espera na fila (concurrency) e refaz a conta.
 # Usa apenas a biblioteca padrão do Python (`scripts/update_live_scores.py --watch`), sem precisar
 # instalar dependências: começa a consultar em segundos e encerra com código 0 ao fim da janela.
 name: watch-live-scores
 
 on:
+  schedule:
+    - cron: "*/15 13-23 * * *"
+    - cron: "*/15 0-3 * * *"
   workflow_dispatch:
     inputs:
       duration_minutes:
@@ -37,6 +43,7 @@ jobs:
       contents: read
     steps:
       - name: Conferir os inputs
+        if: github.event_name == 'workflow_dispatch'
         env:
           DURATION_INPUT: ${{ inputs.duration_minutes }}
           INTERVAL_INPUT: ${{ inputs.interval_seconds }}
@@ -53,11 +60,27 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Monitorar placares ao vivo
+      - name: Janela de jogos (agendamento)
+        id: window
         env:
+          EVENT: ${{ github.event_name }}
           DURATION_INPUT: ${{ inputs.duration_minutes }}
-          INTERVAL_INPUT: ${{ inputs.interval_seconds }}
-          ONCE_INPUT: ${{ inputs.once }}
+        run: |
+          if [[ "$EVENT" != "schedule" ]]; then
+            echo "minutes=$DURATION_INPUT" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          minutes="$(python -I -u scripts/update_live_scores.py --plan-window)"
+          [[ "$minutes" =~ ^[0-9]+$ ]] || { echo "janela inválida: $minutes"; exit 1; }
+          echo "jogos na janela: ${minutes} min de monitoramento"
+          echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
+
+      - name: Monitorar placares ao vivo
+        if: steps.window.outputs.minutes != '0'
+        env:
+          DURATION_INPUT: ${{ steps.window.outputs.minutes }}
+          INTERVAL_INPUT: ${{ inputs.interval_seconds || '30' }}
+          ONCE_INPUT: ${{ inputs.once || false }}
           FOOTBALL_DATA_ORG_TOKEN: ${{ secrets.FOOTBALL_DATA_ORG_TOKEN }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
