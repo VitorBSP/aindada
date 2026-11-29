@@ -262,6 +262,27 @@ def read_json(source: str) -> Any:
     return json.loads(Path(source).read_text(encoding="utf-8"))
 
 
+WATCH_BEFORE_KICKOFF = timedelta(minutes=15)
+WATCH_AFTER_KICKOFF = timedelta(minutes=130)
+WATCH_MAX_MINUTES = 300
+
+
+def watch_minutes(predictions: Mapping[str, Any], now: datetime) -> int:
+    """Minutos de monitoramento a partir de agora: até 130 min depois do último início de jogo sem placar oficial
+    que já começou ou começa em até 15 min. Zero quando nenhum jogo está nessa janela (o agendamento encerra cedo)."""
+    ends: list[datetime] = []
+    for match in predictions.get("matches", []):
+        if match.get("status") in ("finished", "postponed", "cancelled") or not match.get("kickoff_utc"):
+            continue
+        kickoff = datetime.fromisoformat(str(match["kickoff_utc"]).replace("Z", "+00:00"))
+        if kickoff - WATCH_BEFORE_KICKOFF <= now <= kickoff + WATCH_AFTER_KICKOFF:
+            ends.append(kickoff + WATCH_AFTER_KICKOFF)
+    if not ends:
+        return 0
+    minutes = int((max(ends) - now).total_seconds() // 60) + 1
+    return max(1, min(WATCH_MAX_MINUTES, minutes))
+
+
 def describe(row: Mapping[str, Any]) -> str:
     score = "—" if row.get("home_goals") is None else f"{row['home_goals']}-{row['away_goals']}"
     minute = f" {row['minute']}'" if row.get("minute") is not None else ""
@@ -390,6 +411,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     action.add_argument("--list", action="store_true", help="mostra o que está na tabela")
     action.add_argument("--watch", action="store_true", help="placares automáticos da football-data.org")
+    action.add_argument(
+        "--plan-window", action="store_true", help="imprime quantos minutos vigiar agora (0 = nenhum jogo na janela)"
+    )
     parser.add_argument("--interval", type=int, default=30, help="segundos entre consultas no --watch (mín. 15)")
     parser.add_argument("--once", action="store_true", help="no --watch, faz uma consulta só")
     parser.add_argument("--score", help="placar mandante-visitante, ex.: 1-0")
@@ -445,6 +469,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     environ = dict(os.environ)
     load_env_file(ROOT / ".env", environ)
     try:
+        if arguments.plan_window:
+            print(watch_minutes(read_json(arguments.predictions or PREDICTIONS_URL), datetime.now(UTC)))
+            return 0
         if arguments.watch:
             arguments.interval = max(15, arguments.interval)
             watch(arguments, environ)

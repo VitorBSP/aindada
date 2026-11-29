@@ -4405,3 +4405,21 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Limitações**
   - O aviso depende do `live_round_scores`, alimentado pelo `--watch` ou pelo workflow `watch-live-scores.yml`. Sem ele, o aviso não aparece.
   - Atraso máximo de cerca de 1 min fora da página Ao vivo.
+
+## Agente 07: placar ao vivo automático nos horários de jogo (2026-11-29)
+
+- **O que mudou**
+  - `watch-live-scores.yml` (e a cópia em `infrastructure/github-workflows/`) ganhou `schedule`: a cada 15 min, das 10h à 0h45 de Brasília (`*/15 13-23` e `*/15 0-3` UTC).
+  - No agendamento, o novo passo `--plan-window` de `scripts/update_live_scores.py` lê o `predictions.json` publicado e calcula quantos minutos vigiar.
+    - A janela vai de 15 min antes do início até 130 min depois do último jogo sem placar oficial, com no máximo 300 min.
+    - Sem jogo na janela, o workflow sai em segundos.
+  - O disparo manual continua igual. A `concurrency` impede dois monitoramentos ao mesmo tempo.
+- **Motivo**: o aviso de ao vivo na aba (D-055) e os placares dos cards dependiam de alguém disparar o workflow à mão. No jogo do Botafogo, em 28/11, ninguém disparou.
+- **Evidência**
+  - 7 testes novos de `watch_minutes` em `tests/unit/test_update_live_scores.py` cobrem: sem jogo, 15 min antes, jogo em andamento, fim aos 130 min, último início e jogo encerrado.
+  - O limite de 300 min também é testado.
+  - `pytest -q`: 1117 passed, 6 skipped. `ruff check`, `ruff format --check` e `mypy`: ok.
+- **Limitações**
+  - O GitHub pode atrasar o agendamento em alguns minutos.
+  - Jogo sem `kickoff_utc` no snapshot não abre a janela: use o disparo manual.
+  - A janela segue o horário publicado no snapshot. Se um jogo for remarcado sem nova publicação, use o disparo manual.

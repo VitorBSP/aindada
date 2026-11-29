@@ -260,3 +260,44 @@ def test_watch_reads_source_then_writes_supabase() -> None:
     finally:
         live.read_json = original
     assert calls == ["GET", "POST"]
+
+
+NOW = datetime(2099, 11, 28, 23, 0, tzinfo=UTC)
+
+
+def _predictions(*kickoffs: str, status: str = "scheduled") -> dict[str, Any]:
+    return {
+        "matches": [
+            {"match_id": f"m{index}", "status": status, "kickoff_utc": kickoff}
+            for index, kickoff in enumerate(kickoffs)
+        ]
+    }
+
+
+def test_window_is_zero_without_matches_nearby() -> None:
+    assert live.watch_minutes(_predictions("2099-11-29T19:00:00Z"), NOW) == 0
+
+
+def test_window_opens_fifteen_minutes_before_kickoff() -> None:
+    assert live.watch_minutes(_predictions("2099-11-28T23:15:00Z"), NOW) == 146
+
+
+def test_window_covers_match_in_progress() -> None:
+    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z"), NOW) == 71
+
+
+def test_window_closes_after_130_minutes() -> None:
+    assert live.watch_minutes(_predictions("2099-11-28T20:49:00Z"), NOW) == 0
+
+
+def test_window_follows_the_last_kickoff() -> None:
+    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z", "2099-11-28T23:10:00Z"), NOW) == 141
+
+
+def test_window_ignores_finished_matches() -> None:
+    assert live.watch_minutes(_predictions("2099-11-28T22:30:00Z", status="finished"), NOW) == 0
+
+
+def test_window_never_exceeds_limit() -> None:
+    late = {"matches": [{"match_id": "m", "status": "scheduled", "kickoff_utc": "2099-11-29T01:14:00Z"}]}
+    assert live.watch_minutes(late, datetime(2099, 11, 29, 1, 0, tzinfo=UTC)) <= live.WATCH_MAX_MINUTES
