@@ -4423,3 +4423,31 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   - O GitHub pode atrasar o agendamento em alguns minutos.
   - Jogo sem `kickoff_utc` no snapshot não abre a janela: use o disparo manual.
   - A janela segue o horário publicado no snapshot. Se um jogo for remarcado sem nova publicação, use o disparo manual.
+
+## Ao vivo: correções depois dos jogos de 27–29/11 (2026-11-29)
+
+- **Diagnóstico (logs do watch-live-scores)**:
+  1. *Gatilho*: o `schedule` do GitHub Actions (a cada 15 min) rodou só 2 vezes em dois dias; em 29/11 os jogos
+     das 16h só começaram a ser vigiados às 18h01, nos acréscimos.
+  2. *Fonte*: a football-data.org (plano gratuito) alterna respostas novas e antigas. No Botafogo x Bahia (28/11)
+     o placar gravado foi 0-1 → 1-1 → 0-1 → 1-1 → 1-2 → 0-1 → 1-2 (encerrado) → 0-1 (ao vivo) …; a página
+     mostrava gol sumindo e jogo encerrado voltando a ao vivo. Entre as leituras, o jogo também some da fonte.
+- **O que mudou**:
+  - `scripts/update_live_scores.py`: `ScoreStabilizer` no `--watch`. Avanço (gol a mais, status à frente) grava na
+    hora; recuo só depois de 3 leituras iguais seguidas (~90 s, gol anulado de verdade); minuto não volta. Ao
+    começar, lê a tabela para não aceitar resposta antiga depois de um reinício. Pedido à fonte com
+    `Cache-Control: no-cache`.
+  - `infrastructure/supabase/migrations/0008_live_watch_dispatch.sql` (**não aplicada**; SHA-256
+    `a914385e1944cbb9e29b2148c6e40948b006a3ff97a7a2cddc1da3820bfe1637`): `pg_cron` a cada 5 min confere
+    `sim_matches`; com jogo na janela (15 min antes a 130 min depois do início, sem placar oficial), dispara o
+    `watch-live-scores.yml` pela API do GitHub (`workflow_dispatch`, `auto=true`), no máximo a cada 20 min. Token do
+    GitHub no Vault. O `schedule` do GitHub fica como reserva.
+  - `watch-live-scores.yml` (e a cópia em `infrastructure/github-workflows/`): input `auto` usa a janela calculada.
+- **Evidência**: `ruff`, `ruff format --check`, `mypy` sem achados; `pytest -q` 1137 passaram, 1 falhou
+  (`test_match_priors::test_export_writes_parquet_csv_and_manifest`, igual na `main` neste ambiente, sem motor de
+  parquet). Testes novos reproduzem a oscilação de 28/11 (IDs sintéticos). Migração 0008 num PostgreSQL 16 local com
+  `cron`, `net` e `vault` simulados: idempotente; sem jogo, jogo encerrado e jogo de 2h20 atrás não disparam; sem
+  token avisa; com token dispara a URL e o corpo certos; trava de 20 min; `anon` não executa nem lê.
+- **Limitações**: a fonte gratuita continua com algum atraso e o minuto é estimado. Sem o token no Vault, só o
+  `schedule` do GitHub dispara (pouco confiável).
+- **Próximo responsável**: dono — criar o token, guardar no Vault e aplicar a 0008 antes de 02/12.

@@ -259,7 +259,7 @@ def test_watch_reads_source_then_writes_supabase() -> None:
         live.watch(arguments, environ, sender, clock=lambda: SOURCE_NOW, output=lambda line: None)
     finally:
         live.read_json = original
-    assert calls == ["GET", "POST"]
+    assert calls == ["GET", "GET", "POST"]
 
 
 NOW = datetime(2099, 11, 28, 23, 0, tzinfo=UTC)
@@ -301,3 +301,60 @@ def test_window_ignores_finished_matches() -> None:
 def test_window_never_exceeds_limit() -> None:
     late = {"matches": [{"match_id": "m", "status": "scheduled", "kickoff_utc": "2099-11-29T01:14:00Z"}]}
     assert live.watch_minutes(late, datetime(2099, 11, 29, 1, 0, tzinfo=UTC)) <= live.WATCH_MAX_MINUTES
+
+
+def _reading(score: str, status: str = "live", minute: int | None = 70) -> Any:
+    return live.build_score(MATCH, status, score, minute if status == "live" else None, 37)
+
+
+# Padrão visto na fonte em 2026-11-28 (oscilação entre respostas novas e antigas), com IDs sintéticos.
+FLAPPING_SOURCE = [
+    ("0-1", "live"),
+    ("1-1", "live"),
+    ("0-1", "live"),
+    ("1-1", "live"),
+    ("1-2", "live"),
+    ("0-1", "live"),
+    ("1-2", "finished"),
+    ("0-1", "live"),
+    ("1-2", "finished"),
+]
+
+
+def _accepted_sequence(readings: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    stabilizer = live.ScoreStabilizer()
+    accepted = []
+    for score, status in readings:
+        kept = stabilizer.accept(_reading(score, status))
+        if kept is not None:
+            accepted.append((f"{kept.home_goals}-{kept.away_goals}", kept.status))
+    return accepted
+
+
+def test_stale_source_answers_are_held() -> None:
+    assert _accepted_sequence(FLAPPING_SOURCE) == [
+        ("0-1", "live"),
+        ("1-1", "live"),
+        ("1-1", "live"),
+        ("1-2", "live"),
+        ("1-2", "finished"),
+        ("1-2", "finished"),
+    ]
+
+
+def test_disallowed_goal_enters_after_three_readings() -> None:
+    readings = [("1-0", "live"), ("0-0", "live"), ("0-0", "live"), ("0-0", "live")]
+    assert _accepted_sequence(readings)[-1] == ("0-0", "live")
+
+
+def test_minute_never_goes_back_while_live() -> None:
+    stabilizer = live.ScoreStabilizer()
+    stabilizer.accept(_reading("0-0", minute=80))
+    kept = stabilizer.accept(_reading("0-0", minute=46))
+    assert kept is not None and kept.minute == 80
+
+
+def test_seed_from_table_blocks_old_answer_after_restart() -> None:
+    stabilizer = live.ScoreStabilizer()
+    stabilizer.seed([{"match_id": MATCH, "status": "finished", "home_goals": 1, "away_goals": 2, "round": 37}])
+    assert stabilizer.accept(_reading("0-1")) is None

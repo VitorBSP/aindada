@@ -350,12 +350,72 @@ def football_data_scores(
 def fetch_football_data(token: str, now: datetime, send: Sender = urllib_sender) -> dict[str, Any]:
     window = {"dateFrom": (now - timedelta(days=1)).date(), "dateTo": (now + timedelta(days=1)).date()}
     query = urllib.parse.urlencode({key: day.isoformat() for key, day in window.items()})
-    headers = {"X-Auth-Token": token, "Accept": "application/json"}
+    headers = {"X-Auth-Token": token, "Accept": "application/json", "Cache-Control": "no-cache"}
     status, text = send("GET", f"{FOOTBALL_DATA_URL}?{query}", headers, None)
     if status >= 300:
         raise RuntimeError(f"football-data.org: HTTP {status}: {text[:200]}")
     payload: dict[str, Any] = json.loads(text)
     return payload
+
+
+STATUS_RANK = {"scheduled": 0, "live": 1, "ht": 1, "finished": 2}
+REGRESSION_CONFIRMATIONS = 3
+
+
+class ScoreStabilizer:
+    """Filtro contra a oscilação da fonte: a football-data.org às vezes devolve uma resposta antiga entre duas novas
+    (gol que some e volta, jogo encerrado que volta a "ao vivo"). Avanço (gol a mais, status à frente) entra na hora;
+    recuo só entra depois de aparecer igual em 3 leituras seguidas (gol anulado de verdade)."""
+
+    def __init__(self) -> None:
+        self.accepted: dict[str, LiveScore] = {}
+        self._pending: dict[str, tuple[LiveScore, int]] = {}
+
+    def seed(self, rows: Sequence[Mapping[str, Any]]) -> None:
+        for row in rows:
+            if row.get("status") in STATUS_RANK and row.get("status") != "scheduled":
+                self.accepted[str(row["match_id"])] = LiveScore(
+                    str(row["match_id"]),
+                    str(row["status"]),
+                    row.get("home_goals"),
+                    row.get("away_goals"),
+                    row.get("minute"),
+                    row.get("round"),
+                )
+
+    @staticmethod
+    def _regresses(previous: LiveScore, reading: LiveScore) -> bool:
+        goals_back = (reading.home_goals or 0) < (previous.home_goals or 0) or (reading.away_goals or 0) < (
+            previous.away_goals or 0
+        )
+        return goals_back or STATUS_RANK[reading.status] < STATUS_RANK[previous.status]
+
+    def accept(self, reading: LiveScore) -> LiveScore | None:
+        """A leitura que pode ser gravada, ou None se ela parece resposta antiga da fonte."""
+        previous = self.accepted.get(reading.match_id)
+        if previous is not None and self._regresses(previous, reading):
+            seen, count = self._pending.get(reading.match_id, (reading, 0))
+            same = (seen.status, seen.home_goals, seen.away_goals) == (
+                reading.status,
+                reading.home_goals,
+                reading.away_goals,
+            )
+            count = count + 1 if same else 1
+            self._pending[reading.match_id] = (reading, count)
+            if count < REGRESSION_CONFIRMATIONS:
+                return None
+        if previous is not None and previous.status == reading.status == "live" and previous.minute and reading.minute:
+            reading = LiveScore(
+                reading.match_id,
+                reading.status,
+                reading.home_goals,
+                reading.away_goals,
+                max(previous.minute, reading.minute),
+                reading.round,
+            )
+        self._pending.pop(reading.match_id, None)
+        self.accepted[reading.match_id] = reading
+        return reading
 
 
 def watch(
@@ -376,7 +436,10 @@ def watch(
         raise LiveScoreError("defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY (ambiente ou .env)")
     client = LiveClient(base_url, service_key, send)
     predictions = read_json(arguments.predictions or PREDICTIONS_URL)
-    sent: dict[str, dict[str, Any]] = {}
+    stabilizer = ScoreStabilizer()
+    if not arguments.dry_run:
+        stabilizer.seed(client.list(int(predictions.get("season", arguments.season))))
+    sent: dict[str, dict[str, Any]] = {key: score.as_row() for key, score in stabilizer.accepted.items()}
     seen_notes: set[str] = set()
     while True:
         now = clock()
@@ -386,7 +449,14 @@ def watch(
                 if note not in seen_notes:
                     seen_notes.add(note)
                     output(f"aviso: {note}")
-            changed = [score for score in scores if sent.get(score.match_id) != score.as_row()]
+            stable: list[LiveScore] = []
+            for reading in scores:
+                score = stabilizer.accept(reading)
+                if score is None:
+                    output(f"segurado (parece resposta antiga da fonte): {describe(reading.as_row())}")
+                else:
+                    stable.append(score)
+            changed = [score for score in stable if sent.get(score.match_id) != score.as_row()]
             if changed and not arguments.dry_run:
                 client.upsert(changed)
             for score in changed:
