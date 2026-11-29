@@ -358,3 +358,41 @@ def test_seed_from_table_blocks_old_answer_after_restart() -> None:
     stabilizer = live.ScoreStabilizer()
     stabilizer.seed([{"match_id": MATCH, "status": "finished", "home_goals": 1, "away_goals": 2, "round": 37}])
     assert stabilizer.accept(_reading("0-1")) is None
+
+
+def _rehearsal_run(responses: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    calls: list[str] = []
+    lines: list[str] = []
+    answers = iter(responses)
+
+    def sender(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+        calls.append(f"{method} {url.split('?', maxsplit=1)[0]}")
+        return 200, json.dumps(next(answers))
+
+    arguments = live.build_parser().parse_args(["--watch", "--competition", "PD"])
+    arguments.once = False
+    rounds = iter(range(len(responses)))
+
+    def sleep(seconds: float) -> None:
+        if next(rounds, None) == len(responses) - 1:
+            raise KeyboardInterrupt
+
+    environ = {"FOOTBALL_DATA_ORG_TOKEN": "token-sintetico"}
+    with pytest.raises(KeyboardInterrupt):
+        live.watch(arguments, environ, sender, sleep=sleep, clock=lambda: SOURCE_NOW, output=lines.append)
+    return calls, lines
+
+
+def _pd_payload(score: dict[str, Any]) -> dict[str, Any]:
+    return {"matches": [_source_match("IN_PLAY", score, minute=60)]}
+
+
+def test_rehearsal_only_reads_the_source() -> None:
+    calls, _ = _rehearsal_run([_pd_payload({"home": 1, "away": 0})])
+    assert calls == ["GET https://api.football-data.org/v4/competitions/PD/matches"]
+
+
+def test_rehearsal_reports_held_stale_answer() -> None:
+    payloads = [_pd_payload({"home": 1, "away": 0}), _pd_payload({"home": 0, "away": 0})]
+    _, lines = _rehearsal_run(payloads)
+    assert any(line.startswith("segurado") and "Sintético 1 x Sintético 2" in line for line in lines)

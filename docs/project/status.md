@@ -4451,3 +4451,7 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Limitações**: a fonte gratuita continua com algum atraso e o minuto é estimado. Sem o token no Vault, só o
   `schedule` do GitHub dispara (pouco confiável).
 - **Próximo responsável**: dono — criar o token, guardar no Vault e aplicar a 0008 antes de 02/12.
+- **Ensaio com outra liga (2026-11-29)**: `--watch --competition PD` (ou PL, SA, BL1, FL1, CL; também no
+  `watch-live-scores.yml`, campo `competition`) lê a mesma fonte e passa pelo mesmo filtro, sem snapshot e sem
+  gravar nada; o log mostra cada placar aceito e cada resposta antiga segurada. Serve para ensaiar fonte, filtro,
+  minuto estimado e o Actions antes de 02/12. A página e o disparo pelo Supabase continuam só da Série A.

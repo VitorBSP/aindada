@@ -27,6 +27,11 @@ on:
         type: boolean
         required: false
         default: false
+      competition:
+        description: "Liga na fonte. Fora de BSA (Série A) é só ensaio: lê e filtra, não grava nada"
+        type: choice
+        options: [BSA, PL, PD, SA, BL1, FL1, CL]
+        default: BSA
       once:
         description: "Fazer apenas uma consulta e encerrar"
         type: boolean
@@ -87,17 +92,19 @@ jobs:
           DURATION_INPUT: ${{ steps.window.outputs.minutes }}
           INTERVAL_INPUT: ${{ inputs.interval_seconds || '30' }}
           ONCE_INPUT: ${{ inputs.once || false }}
+          COMPETITION_INPUT: ${{ inputs.competition || 'BSA' }}
           FOOTBALL_DATA_ORG_TOKEN: ${{ secrets.FOOTBALL_DATA_ORG_TOKEN }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           PYTHONUTF8: "1"
         run: |
+          [[ "$COMPETITION_INPUT" =~ ^(BSA|PL|PD|SA|BL1|FL1|CL)$ ]] || { echo "competition inválida"; exit 1; }
           if [[ "$ONCE_INPUT" == "true" ]]; then
-            python -I -u scripts/update_live_scores.py --watch --interval "$INTERVAL_INPUT" --once
+            python -I -u scripts/update_live_scores.py --watch --interval "$INTERVAL_INPUT" --competition "$COMPETITION_INPUT" --once
             exit 0
           fi
           set +e
-          timeout --signal=INT "${DURATION_INPUT}m" python -I -u scripts/update_live_scores.py --watch --interval "$INTERVAL_INPUT"
+          timeout --signal=INT "${DURATION_INPUT}m" python -I -u scripts/update_live_scores.py --watch --interval "$INTERVAL_INPUT" --competition "$COMPETITION_INPUT"
           code=$?
           set -e
           if [[ "$code" -eq 0 || "$code" -eq 124 || "$code" -eq 130 ]]; then

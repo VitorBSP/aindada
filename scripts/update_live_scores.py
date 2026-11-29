@@ -48,7 +48,8 @@ MAX_ROUND = 38
 HALF_TIME_MINUTE = 45
 BRASILIA_OFFSET = timezone(timedelta(hours=-3))
 TIMEOUT_SECONDS = 15
-FOOTBALL_DATA_URL = "https://api.football-data.org/v4/competitions/BSA/matches"
+FOOTBALL_DATA_URL = "https://api.football-data.org/v4/competitions/{competition}/matches"
+REHEARSAL_COMPETITIONS = ("BSA", "PL", "PD", "SA", "BL1", "FL1", "CL", "DED", "PPL", "ELC")
 PREDICTIONS_URL = "https://vitorbsp.github.io/aindada/data/api/seasons/2026/predictions.json"
 SOURCE_STATUS = {"IN_PLAY": "live", "LIVE": "live", "PAUSED": "ht", "FINISHED": "finished"}
 FIRST_HALF_END = 48
@@ -347,11 +348,14 @@ def football_data_scores(
     return scores, notes
 
 
-def fetch_football_data(token: str, now: datetime, send: Sender = urllib_sender) -> dict[str, Any]:
+def fetch_football_data(
+    token: str, now: datetime, send: Sender = urllib_sender, competition: str = "BSA"
+) -> dict[str, Any]:
     window = {"dateFrom": (now - timedelta(days=1)).date(), "dateTo": (now + timedelta(days=1)).date()}
     query = urllib.parse.urlencode({key: day.isoformat() for key, day in window.items()})
     headers = {"X-Auth-Token": token, "Accept": "application/json", "Cache-Control": "no-cache"}
-    status, text = send("GET", f"{FOOTBALL_DATA_URL}?{query}", headers, None)
+    url = FOOTBALL_DATA_URL.format(competition=competition)
+    status, text = send("GET", f"{url}?{query}", headers, None)
     if status >= 300:
         raise RuntimeError(f"football-data.org: HTTP {status}: {text[:200]}")
     payload: dict[str, Any] = json.loads(text)
@@ -418,6 +422,29 @@ class ScoreStabilizer:
         return reading
 
 
+def rehearsal_scores(payload: Mapping[str, Any], now: datetime) -> tuple[list[LiveScore], dict[str, str]]:
+    """Ensaio com qualquer liga da fonte: as mesmas leituras e o mesmo filtro, sem snapshot nem gravação.
+
+    O `match_id` é só um rótulo local (`<ano>-fd-<id da fonte>`), nunca vai para o banco.
+    """
+    scores: list[LiveScore] = []
+    labels: dict[str, str] = {}
+    for match in payload.get("matches", []):
+        status = SOURCE_STATUS.get(str(match.get("status")))
+        full_time = (match.get("score") or {}).get("fullTime") or {}
+        home, away = full_time.get("home"), full_time.get("away")
+        if status is None or home is None or away is None or not match.get("utcDate"):
+            continue
+        kickoff = datetime.fromisoformat(str(match["utcDate"]).replace("Z", "+00:00"))
+        match_id = f"{kickoff.year}-fd-{match.get('id')}"
+        minute = None
+        if status == "live":
+            minute = _source_minute(match) or estimate_minute(kickoff, now)
+        scores.append(build_score(match_id, status, f"{home}-{away}", minute))
+        labels[match_id] = f"{(match.get('homeTeam') or {}).get('name')} x {(match.get('awayTeam') or {}).get('name')}"
+    return scores, labels
+
+
 def watch(
     arguments: argparse.Namespace,
     environ: Mapping[str, str],
@@ -430,12 +457,17 @@ def watch(
     token = environ.get("FOOTBALL_DATA_ORG_TOKEN", "")
     if not token:
         raise LiveScoreError("--watch precisa de FOOTBALL_DATA_ORG_TOKEN (ambiente ou .env)")
+    rehearsal = arguments.competition != "BSA"
+    if rehearsal:
+        arguments.dry_run = True
+        output(f"ensaio com {arguments.competition}: só leitura e filtro, nada é gravado")
     base_url = environ.get("SUPABASE_URL", "")
     service_key = environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
     if not (base_url and service_key) and not arguments.dry_run:
         raise LiveScoreError("defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY (ambiente ou .env)")
     client = LiveClient(base_url, service_key, send)
-    predictions = read_json(arguments.predictions or PREDICTIONS_URL)
+    predictions: Mapping[str, Any] = {} if rehearsal else read_json(arguments.predictions or PREDICTIONS_URL)
+    labels: dict[str, str] = {}
     stabilizer = ScoreStabilizer()
     if not arguments.dry_run:
         stabilizer.seed(client.list(int(predictions.get("season", arguments.season))))
@@ -444,7 +476,12 @@ def watch(
     while True:
         now = clock()
         try:
-            scores, notes = football_data_scores(fetch_football_data(token, now, send), predictions, now)
+            payload = fetch_football_data(token, now, send, arguments.competition)
+            if rehearsal:
+                scores, labels = rehearsal_scores(payload, now)
+                notes: list[str] = []
+            else:
+                scores, notes = football_data_scores(payload, predictions, now)
             for note in notes:
                 if note not in seen_notes:
                     seen_notes.add(note)
@@ -453,7 +490,8 @@ def watch(
             for reading in scores:
                 score = stabilizer.accept(reading)
                 if score is None:
-                    output(f"segurado (parece resposta antiga da fonte): {describe(reading.as_row())}")
+                    label = f" [{labels[reading.match_id]}]" if reading.match_id in labels else ""
+                    output(f"segurado (parece resposta antiga da fonte): {describe(reading.as_row())}{label}")
                 else:
                     stable.append(score)
             changed = [score for score in stable if sent.get(score.match_id) != score.as_row()]
@@ -461,9 +499,12 @@ def watch(
                 client.upsert(changed)
             for score in changed:
                 sent[score.match_id] = score.as_row()
-                output(f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} {describe(score.as_row())}")
+                label = f" [{labels[score.match_id]}]" if score.match_id in labels else ""
+                output(f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} {describe(score.as_row())}{label}")
             if not scores:
-                output(f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} nenhum jogo da Série A em andamento na fonte")
+                output(
+                    f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} nenhum jogo de {arguments.competition} em andamento"
+                )
         except (RuntimeError, OSError, json.JSONDecodeError) as error:
             output(f"erro (tento de novo em {arguments.interval} s): {error}")
         if arguments.once:
@@ -486,6 +527,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--interval", type=int, default=30, help="segundos entre consultas no --watch (mín. 15)")
     parser.add_argument("--once", action="store_true", help="no --watch, faz uma consulta só")
+    parser.add_argument(
+        "--competition",
+        choices=REHEARSAL_COMPETITIONS,
+        default="BSA",
+        help="no --watch, código da liga na fonte; fora da Série A (BSA) é ensaio: só lê e filtra, não grava",
+    )
     parser.add_argument("--score", help="placar mandante-visitante, ex.: 1-0")
     parser.add_argument("--status", choices=STATUSES, help="scheduled, live, ht (intervalo) ou finished")
     parser.add_argument("--minute", type=int, help="minuto do jogo (obrigatório com live)")
