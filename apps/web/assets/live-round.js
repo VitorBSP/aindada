@@ -37,6 +37,9 @@
   const MAX_CLOCK_DRIFT = 20;
   const FIRST_HALF_CAP = 48;
   const SECOND_HALF_CAP = 95;
+  // Placar "ao vivo" sem nenhuma gravação nova há mais que isso (o intervalo dura ~20 min): o monitor parou ou a fonte
+  // sumiu. A página deixa de chamar de ao vivo e mostra desde quando não há atualização.
+  const STALE_LIVE_MINUTES = 40;
   const FOREIGN_PREFIX = "foreign:";
 
   const engine = () => root.Simulator && root.Simulator.engine;
@@ -207,6 +210,11 @@
 
   /* Junta snapshot e placares ao vivo. `round` é a rodada mostrada; `fixed` são os jogos com placar conhecido fora
      dela; `roundMatches` traz o estado de cada jogo da rodada; `future` são os outros jogos ainda por jogar. */
+  function isStaleRow(row, now = Date.now()) {
+    const updated = Date.parse(row.updated_at || "");
+    return !Number.isNaN(updated) && now - updated > STALE_LIVE_MINUTES * 60000;
+  }
+
   function clockMinute(row, now) {
     if (!Number.isInteger(row.minute)) return null;
     const updated = Date.parse(row.updated_at || "");
@@ -235,14 +243,15 @@
         let state = "scheduled", homeGoals = null, awayGoals = null, minute = null, official = false;
         if (match.status === "finished") { state = "finished"; homeGoals = match.home_goals; awayGoals = match.away_goals; official = true; }
         else if (row && row.status !== "scheduled") { state = row.status; homeGoals = row.home_goals; awayGoals = row.away_goals; minute = row.status === "live" ? clockMinute(row, now) : Number.isInteger(row.minute) ? row.minute : null; }
-        roundMatches.push({ match, state, homeGoals, awayGoals, minute, official, updatedAt: row ? row.updated_at : null });
+        const stale = Boolean(row) && LIVE_STATUSES.has(state) && isStaleRow(row, now);
+        roundMatches.push({ match, state, homeGoals, awayGoals, minute, official, stale, updatedAt: row ? row.updated_at : null });
       } else if (match.status === "finished") {
         fixed.push(match);
       } else {
         future.push(match);
       }
     });
-    const live = roundMatches.filter((item) => LIVE_STATUSES.has(item.state)).length;
+    const live = roundMatches.filter((item) => LIVE_STATUSES.has(item.state) && !item.stale).length;
     const liveFinished = roundMatches.filter((item) => item.state === "finished" && !item.official).length;
     return { snapshot, round, fixed, future, roundMatches, live, liveFinished, ignored };
   }
@@ -481,6 +490,7 @@
 
     function badge(item) {
       if (item.state === "finished") return `<span class="mc-badge is-final">${item.official ? "Encerrado" : "Fim · provisório"}</span>`;
+      if (item.stale) return `<span class="mc-badge is-alert">Sem atualização desde ${brasiliaTime(item.updatedAt, false)}</span>`;
       if (item.state === "ht") return `<span class="mc-badge is-live is-ht"><span class="live-dot" aria-hidden="true"></span>Intervalo</span>`;
       if (item.state === "live") {
         const label = item.minute === null ? "Ao vivo" : `${item.minute}'`;
@@ -668,7 +678,7 @@
       const hasScores = model.live > 0 || model.liveFinished > 0;
       roundShown = model.round;
       main.querySelector("#live-title").textContent = `Ao vivo · R${model.round}`;
-      const rolling = model.roundMatches.filter((item) => LIVE_STATUSES.has(item.state)).length;
+      const rolling = model.roundMatches.filter((item) => LIVE_STATUSES.has(item.state) && !item.stale).length;
       const ended = model.roundMatches.filter((item) => item.state === "finished").length;
       const waiting = model.roundMatches.filter((item) => item.state === "scheduled").length;
       const tally = [rolling ? `${rolling} ao vivo` : "", ended ? `${ended} ${ended === 1 ? "encerrado" : "encerrados"}` : "", waiting ? `${waiting} a jogar` : ""].filter(Boolean).join(" · ");
@@ -761,5 +771,5 @@
 
   function stop() { if (active) active.stop(); }
 
-  root.LiveRound = { render, stop, fetchLiveRows, clockMinute, prepare, tables, simulate, allocateSlots, parseScenario, liveDistribution, outcomeChances, RULES };
+  root.LiveRound = { render, stop, fetchLiveRows, clockMinute, isStaleRow, prepare, tables, simulate, allocateSlots, parseScenario, liveDistribution, outcomeChances, RULES };
 })(typeof window !== "undefined" ? window : globalThis);

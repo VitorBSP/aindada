@@ -2,7 +2,7 @@
 #
 # Disparado pelo Supabase (pg_cron, migração 0008, `auto=true`), manualmente (`workflow_dispatch`) ou sozinho (`schedule`, a cada 15 min das 10h à 0h45 de Brasília),
 # sempre na `main` com `PUBLISH_ENABLED=true`. No agendamento, `--plan-window` lê o snapshot publicado e calcula a
-# janela: 15 min antes do início até 130 min depois do último jogo sem placar oficial. Sem jogo na janela, encerra
+# janela: 15 min antes do início até 150 min depois do último jogo sem placar oficial. Sem jogo na janela, encerra
 # em segundos. Com um monitoramento rodando, o próximo agendamento espera na fila (concurrency) e refaz a conta.
 # Usa apenas a biblioteca padrão do Python (`scripts/update_live_scores.py --watch`), sem precisar
 # instalar dependências: começa a consultar em segundos e encerra com código 0 ao fim da janela.

@@ -2,7 +2,7 @@
 --
 -- Problema: o agendamento do GitHub Actions (schedule) atrasa ou pula execuções. Em 29/11/2026 os jogos das 16h
 -- só foram vigiados a partir das 18h01, já nos acréscimos. Aqui o próprio Supabase confere a cada 5 minutos se há
--- jogo da Série A na janela (15 min antes do início até 130 min depois, sem placar oficial em sim_matches) e, se houver,
+-- jogo da Série A na janela (15 min antes do início até 150 min depois, sem placar oficial em sim_matches) e, se houver,
 -- dispara o workflow pela API do GitHub (workflow_dispatch, que começa em segundos). No máximo um disparo a cada
 -- 20 minutos: o workflow em andamento cobre a janela inteira e os disparos seguintes só ficam na fila do GitHub.
 --
@@ -37,7 +37,7 @@ begin
   from public.sim_matches m
   where m.competition = 'serie-a'
     and m.status not in ('finished', 'cancelled', 'postponed')
-    and m.kickoff_utc between now() - interval '130 minutes' and now() + interval '15 minutes';
+    and m.kickoff_utc between now() - interval '150 minutes' and now() + interval '15 minutes';
   if upcoming = 0 then
     return 'sem jogo na janela';
   end if;

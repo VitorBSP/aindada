@@ -279,19 +279,19 @@ def test_window_is_zero_without_matches_nearby() -> None:
 
 
 def test_window_opens_fifteen_minutes_before_kickoff() -> None:
-    assert live.watch_minutes(_predictions("2099-11-28T23:15:00Z"), NOW) == 146
+    assert live.watch_minutes(_predictions("2099-11-28T23:15:00Z"), NOW) == 166
 
 
 def test_window_covers_match_in_progress() -> None:
-    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z"), NOW) == 71
+    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z"), NOW) == 91
 
 
-def test_window_closes_after_130_minutes() -> None:
-    assert live.watch_minutes(_predictions("2099-11-28T20:49:00Z"), NOW) == 0
+def test_window_closes_after_150_minutes() -> None:
+    assert live.watch_minutes(_predictions("2099-11-28T20:29:00Z"), NOW) == 0
 
 
 def test_window_follows_the_last_kickoff() -> None:
-    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z", "2099-11-28T23:10:00Z"), NOW) == 141
+    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z", "2099-11-28T23:10:00Z"), NOW) == 161
 
 
 def test_window_ignores_finished_matches() -> None:

@@ -1222,7 +1222,8 @@
   let liveTabTimer = null;
   function liveTabCount(rows) {
     const open = new Set(state.snapshot.matches.filter((match) => match.status !== "finished" && !isPostponed(match)).map((match) => match.match_id));
-    return (Array.isArray(rows) ? rows : []).filter((row) => row && open.has(row.match_id) && LIVE_STATES.has(row.status)).length;
+    return (Array.isArray(rows) ? rows : []).filter((row) => row && open.has(row.match_id) && LIVE_STATES.has(row.status)
+      && !(window.LiveRound && window.LiveRound.isStaleRow(row))).length;
   }
   function setLiveTab(rows) {
     const count = liveTabCount(rows);

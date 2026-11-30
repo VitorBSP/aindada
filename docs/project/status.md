@@ -4438,8 +4438,8 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
     começar, lê a tabela para não aceitar resposta antiga depois de um reinício. Pedido à fonte com
     `Cache-Control: no-cache`.
   - `infrastructure/supabase/migrations/0008_live_watch_dispatch.sql` (**não aplicada**; SHA-256
-    `a914385e1944cbb9e29b2148c6e40948b006a3ff97a7a2cddc1da3820bfe1637`): `pg_cron` a cada 5 min confere
-    `sim_matches`; com jogo na janela (15 min antes a 130 min depois do início, sem placar oficial), dispara o
+    `bc57037681ac4ebd0b0cc21608acbde1cfd512da1eff598d0ead9de46236f803`): `pg_cron` a cada 5 min confere
+    `sim_matches`; com jogo na janela (15 min antes a 150 min depois do início, sem placar oficial), dispara o
     `watch-live-scores.yml` pela API do GitHub (`workflow_dispatch`, `auto=true`), no máximo a cada 20 min. Token do
     GitHub no Vault. O `schedule` do GitHub fica como reserva.
   - `watch-live-scores.yml` (e a cópia em `infrastructure/github-workflows/`): input `auto` usa a janela calculada.
@@ -4455,3 +4455,8 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   `watch-live-scores.yml`, campo `competition`) lê a mesma fonte e passa pelo mesmo filtro, sem snapshot e sem
   gravar nada; o log mostra cada placar aceito e cada resposta antiga segurada. Serve para ensaiar fonte, filtro,
   minuto estimado e o Actions antes de 02/12. A página e o disparo pelo Supabase continuam só da Série A.
+- **Ajustes de 2026-11-30**: (1) placar "ao vivo" sem gravação nova há mais de 40 min passa a aparecer como
+  "Sem atualização desde HH:MM", sem bolinha e fora da contagem de jogos ao vivo (em 29/11 o Coritiba x Flamengo
+  ficou "ao vivo 95'" porque o monitor encerrou antes do fim); (2) janela do monitor e do disparo vai de 130 para 150
+  min depois do início. Publicação 121 (29/11) reprovada pela checagem do artefato: a fonte devolveu dados antigos
+  (snapshot 27/11 contra 28/11 no ar); nova publicação manual disparada.

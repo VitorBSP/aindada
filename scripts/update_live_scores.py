@@ -264,12 +264,12 @@ def read_json(source: str) -> Any:
 
 
 WATCH_BEFORE_KICKOFF = timedelta(minutes=15)
-WATCH_AFTER_KICKOFF = timedelta(minutes=130)
+WATCH_AFTER_KICKOFF = timedelta(minutes=150)
 WATCH_MAX_MINUTES = 300
 
 
 def watch_minutes(predictions: Mapping[str, Any], now: datetime) -> int:
-    """Minutos de monitoramento a partir de agora: até 130 min depois do último início de jogo sem placar oficial
+    """Minutos de monitoramento a partir de agora: até 150 min depois do último início de jogo sem placar oficial
     que já começou ou começa em até 15 min. Zero quando nenhum jogo está nessa janela (o agendamento encerra cedo)."""
     ends: list[datetime] = []
     for match in predictions.get("matches", []):
