@@ -48,7 +48,8 @@ MAX_ROUND = 38
 HALF_TIME_MINUTE = 45
 BRASILIA_OFFSET = timezone(timedelta(hours=-3))
 TIMEOUT_SECONDS = 15
-FOOTBALL_DATA_URL = "https://api.football-data.org/v4/competitions/BSA/matches"
+FOOTBALL_DATA_URL = "https://api.football-data.org/v4/competitions/{competition}/matches"
+REHEARSAL_COMPETITIONS = ("BSA", "PL", "PD", "SA", "BL1", "FL1", "CL", "DED", "PPL", "ELC")
 PREDICTIONS_URL = "https://vitorbsp.github.io/aindada/data/api/seasons/2026/predictions.json"
 SOURCE_STATUS = {"IN_PLAY": "live", "LIVE": "live", "PAUSED": "ht", "FINISHED": "finished"}
 FIRST_HALF_END = 48
@@ -263,12 +264,12 @@ def read_json(source: str) -> Any:
 
 
 WATCH_BEFORE_KICKOFF = timedelta(minutes=15)
-WATCH_AFTER_KICKOFF = timedelta(minutes=130)
+WATCH_AFTER_KICKOFF = timedelta(minutes=150)
 WATCH_MAX_MINUTES = 300
 
 
 def watch_minutes(predictions: Mapping[str, Any], now: datetime) -> int:
-    """Minutos de monitoramento a partir de agora: até 130 min depois do último início de jogo sem placar oficial
+    """Minutos de monitoramento a partir de agora: até 150 min depois do último início de jogo sem placar oficial
     que já começou ou começa em até 15 min. Zero quando nenhum jogo está nessa janela (o agendamento encerra cedo)."""
     ends: list[datetime] = []
     for match in predictions.get("matches", []):
@@ -347,15 +348,101 @@ def football_data_scores(
     return scores, notes
 
 
-def fetch_football_data(token: str, now: datetime, send: Sender = urllib_sender) -> dict[str, Any]:
+def fetch_football_data(
+    token: str, now: datetime, send: Sender = urllib_sender, competition: str = "BSA"
+) -> dict[str, Any]:
     window = {"dateFrom": (now - timedelta(days=1)).date(), "dateTo": (now + timedelta(days=1)).date()}
     query = urllib.parse.urlencode({key: day.isoformat() for key, day in window.items()})
-    headers = {"X-Auth-Token": token, "Accept": "application/json"}
-    status, text = send("GET", f"{FOOTBALL_DATA_URL}?{query}", headers, None)
+    headers = {"X-Auth-Token": token, "Accept": "application/json", "Cache-Control": "no-cache"}
+    url = FOOTBALL_DATA_URL.format(competition=competition)
+    status, text = send("GET", f"{url}?{query}", headers, None)
     if status >= 300:
         raise RuntimeError(f"football-data.org: HTTP {status}: {text[:200]}")
     payload: dict[str, Any] = json.loads(text)
     return payload
+
+
+STATUS_RANK = {"scheduled": 0, "live": 1, "ht": 1, "finished": 2}
+REGRESSION_CONFIRMATIONS = 3
+
+
+class ScoreStabilizer:
+    """Filtro contra a oscilação da fonte: a football-data.org às vezes devolve uma resposta antiga entre duas novas
+    (gol que some e volta, jogo encerrado que volta a "ao vivo"). Avanço (gol a mais, status à frente) entra na hora;
+    recuo só entra depois de aparecer igual em 3 leituras seguidas (gol anulado de verdade)."""
+
+    def __init__(self) -> None:
+        self.accepted: dict[str, LiveScore] = {}
+        self._pending: dict[str, tuple[LiveScore, int]] = {}
+
+    def seed(self, rows: Sequence[Mapping[str, Any]]) -> None:
+        for row in rows:
+            if row.get("status") in STATUS_RANK and row.get("status") != "scheduled":
+                self.accepted[str(row["match_id"])] = LiveScore(
+                    str(row["match_id"]),
+                    str(row["status"]),
+                    row.get("home_goals"),
+                    row.get("away_goals"),
+                    row.get("minute"),
+                    row.get("round"),
+                )
+
+    @staticmethod
+    def _regresses(previous: LiveScore, reading: LiveScore) -> bool:
+        goals_back = (reading.home_goals or 0) < (previous.home_goals or 0) or (reading.away_goals or 0) < (
+            previous.away_goals or 0
+        )
+        return goals_back or STATUS_RANK[reading.status] < STATUS_RANK[previous.status]
+
+    def accept(self, reading: LiveScore) -> LiveScore | None:
+        """A leitura que pode ser gravada, ou None se ela parece resposta antiga da fonte."""
+        previous = self.accepted.get(reading.match_id)
+        if previous is not None and self._regresses(previous, reading):
+            seen, count = self._pending.get(reading.match_id, (reading, 0))
+            same = (seen.status, seen.home_goals, seen.away_goals) == (
+                reading.status,
+                reading.home_goals,
+                reading.away_goals,
+            )
+            count = count + 1 if same else 1
+            self._pending[reading.match_id] = (reading, count)
+            if count < REGRESSION_CONFIRMATIONS:
+                return None
+        if previous is not None and previous.status == reading.status == "live" and previous.minute and reading.minute:
+            reading = LiveScore(
+                reading.match_id,
+                reading.status,
+                reading.home_goals,
+                reading.away_goals,
+                max(previous.minute, reading.minute),
+                reading.round,
+            )
+        self._pending.pop(reading.match_id, None)
+        self.accepted[reading.match_id] = reading
+        return reading
+
+
+def rehearsal_scores(payload: Mapping[str, Any], now: datetime) -> tuple[list[LiveScore], dict[str, str]]:
+    """Ensaio com qualquer liga da fonte: as mesmas leituras e o mesmo filtro, sem snapshot nem gravação.
+
+    O `match_id` é só um rótulo local (`<ano>-fd-<id da fonte>`), nunca vai para o banco.
+    """
+    scores: list[LiveScore] = []
+    labels: dict[str, str] = {}
+    for match in payload.get("matches", []):
+        status = SOURCE_STATUS.get(str(match.get("status")))
+        full_time = (match.get("score") or {}).get("fullTime") or {}
+        home, away = full_time.get("home"), full_time.get("away")
+        if status is None or home is None or away is None or not match.get("utcDate"):
+            continue
+        kickoff = datetime.fromisoformat(str(match["utcDate"]).replace("Z", "+00:00"))
+        match_id = f"{kickoff.year}-fd-{match.get('id')}"
+        minute = None
+        if status == "live":
+            minute = _source_minute(match) or estimate_minute(kickoff, now)
+        scores.append(build_score(match_id, status, f"{home}-{away}", minute))
+        labels[match_id] = f"{(match.get('homeTeam') or {}).get('name')} x {(match.get('awayTeam') or {}).get('name')}"
+    return scores, labels
 
 
 def watch(
@@ -370,30 +457,54 @@ def watch(
     token = environ.get("FOOTBALL_DATA_ORG_TOKEN", "")
     if not token:
         raise LiveScoreError("--watch precisa de FOOTBALL_DATA_ORG_TOKEN (ambiente ou .env)")
+    rehearsal = arguments.competition != "BSA"
+    if rehearsal:
+        arguments.dry_run = True
+        output(f"ensaio com {arguments.competition}: só leitura e filtro, nada é gravado")
     base_url = environ.get("SUPABASE_URL", "")
     service_key = environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
     if not (base_url and service_key) and not arguments.dry_run:
         raise LiveScoreError("defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY (ambiente ou .env)")
     client = LiveClient(base_url, service_key, send)
-    predictions = read_json(arguments.predictions or PREDICTIONS_URL)
-    sent: dict[str, dict[str, Any]] = {}
+    predictions: Mapping[str, Any] = {} if rehearsal else read_json(arguments.predictions or PREDICTIONS_URL)
+    labels: dict[str, str] = {}
+    stabilizer = ScoreStabilizer()
+    if not arguments.dry_run:
+        stabilizer.seed(client.list(int(predictions.get("season", arguments.season))))
+    sent: dict[str, dict[str, Any]] = {key: score.as_row() for key, score in stabilizer.accepted.items()}
     seen_notes: set[str] = set()
     while True:
         now = clock()
         try:
-            scores, notes = football_data_scores(fetch_football_data(token, now, send), predictions, now)
+            payload = fetch_football_data(token, now, send, arguments.competition)
+            if rehearsal:
+                scores, labels = rehearsal_scores(payload, now)
+                notes: list[str] = []
+            else:
+                scores, notes = football_data_scores(payload, predictions, now)
             for note in notes:
                 if note not in seen_notes:
                     seen_notes.add(note)
                     output(f"aviso: {note}")
-            changed = [score for score in scores if sent.get(score.match_id) != score.as_row()]
+            stable: list[LiveScore] = []
+            for reading in scores:
+                score = stabilizer.accept(reading)
+                if score is None:
+                    label = f" [{labels[reading.match_id]}]" if reading.match_id in labels else ""
+                    output(f"segurado (parece resposta antiga da fonte): {describe(reading.as_row())}{label}")
+                else:
+                    stable.append(score)
+            changed = [score for score in stable if sent.get(score.match_id) != score.as_row()]
             if changed and not arguments.dry_run:
                 client.upsert(changed)
             for score in changed:
                 sent[score.match_id] = score.as_row()
-                output(f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} {describe(score.as_row())}")
+                label = f" [{labels[score.match_id]}]" if score.match_id in labels else ""
+                output(f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} {describe(score.as_row())}{label}")
             if not scores:
-                output(f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} nenhum jogo da Série A em andamento na fonte")
+                output(
+                    f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} nenhum jogo de {arguments.competition} em andamento"
+                )
         except (RuntimeError, OSError, json.JSONDecodeError) as error:
             output(f"erro (tento de novo em {arguments.interval} s): {error}")
         if arguments.once:
@@ -416,6 +527,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--interval", type=int, default=30, help="segundos entre consultas no --watch (mín. 15)")
     parser.add_argument("--once", action="store_true", help="no --watch, faz uma consulta só")
+    parser.add_argument(
+        "--competition",
+        choices=REHEARSAL_COMPETITIONS,
+        default="BSA",
+        help="no --watch, código da liga na fonte; fora da Série A (BSA) é ensaio: só lê e filtra, não grava",
+    )
     parser.add_argument("--score", help="placar mandante-visitante, ex.: 1-0")
     parser.add_argument("--status", choices=STATUSES, help="scheduled, live, ht (intervalo) ou finished")
     parser.add_argument("--minute", type=int, help="minuto do jogo (obrigatório com live)")

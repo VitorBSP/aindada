@@ -45,6 +45,7 @@ const input = JSON.parse(fs.readFileSync(0, "utf8"));
     });
   }
   if (input.rules) output.rules = live.RULES;
+  if (input.stale) output.stale = input.stale.map(({ row, now }) => live.isStaleRow(row, Date.parse(now)));
   if (input.clock) output.clock = input.clock.map(({ row, now }) => live.clockMinute(row, Date.parse(now)));
   if (input.distribution) {
     const distribution = live.liveDistribution(input.distribution.match, input.distribution.row);
@@ -360,3 +361,17 @@ def test_clock_never_drifts_more_than_twenty_minutes() -> None:
 
 def test_clock_ignores_future_timestamp() -> None:
     assert _clock(30, "2099-11-27T23:10:00Z", "2099-11-27T23:00:00Z") == 30
+
+
+def _stale(updated: str, now: str) -> bool:
+    row = {"status": "live", "minute": 95, "updated_at": updated}
+    result: bool = _node({"stale": [{"row": row, "now": now}]})["stale"][0]
+    return result
+
+
+def test_live_row_without_update_for_hours_is_stale() -> None:
+    assert _stale("2099-11-29T21:08:00Z", "2099-11-30T01:00:00Z") is True
+
+
+def test_half_time_pause_is_not_stale() -> None:
+    assert _stale("2099-11-29T21:00:00Z", "2099-11-29T21:20:00Z") is False

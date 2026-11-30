@@ -259,7 +259,7 @@ def test_watch_reads_source_then_writes_supabase() -> None:
         live.watch(arguments, environ, sender, clock=lambda: SOURCE_NOW, output=lambda line: None)
     finally:
         live.read_json = original
-    assert calls == ["GET", "POST"]
+    assert calls == ["GET", "GET", "POST"]
 
 
 NOW = datetime(2099, 11, 28, 23, 0, tzinfo=UTC)
@@ -279,19 +279,19 @@ def test_window_is_zero_without_matches_nearby() -> None:
 
 
 def test_window_opens_fifteen_minutes_before_kickoff() -> None:
-    assert live.watch_minutes(_predictions("2099-11-28T23:15:00Z"), NOW) == 146
+    assert live.watch_minutes(_predictions("2099-11-28T23:15:00Z"), NOW) == 166
 
 
 def test_window_covers_match_in_progress() -> None:
-    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z"), NOW) == 71
+    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z"), NOW) == 91
 
 
-def test_window_closes_after_130_minutes() -> None:
-    assert live.watch_minutes(_predictions("2099-11-28T20:49:00Z"), NOW) == 0
+def test_window_closes_after_150_minutes() -> None:
+    assert live.watch_minutes(_predictions("2099-11-28T20:29:00Z"), NOW) == 0
 
 
 def test_window_follows_the_last_kickoff() -> None:
-    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z", "2099-11-28T23:10:00Z"), NOW) == 141
+    assert live.watch_minutes(_predictions("2099-11-28T22:00:00Z", "2099-11-28T23:10:00Z"), NOW) == 161
 
 
 def test_window_ignores_finished_matches() -> None:
@@ -301,3 +301,98 @@ def test_window_ignores_finished_matches() -> None:
 def test_window_never_exceeds_limit() -> None:
     late = {"matches": [{"match_id": "m", "status": "scheduled", "kickoff_utc": "2099-11-29T01:14:00Z"}]}
     assert live.watch_minutes(late, datetime(2099, 11, 29, 1, 0, tzinfo=UTC)) <= live.WATCH_MAX_MINUTES
+
+
+def _reading(score: str, status: str = "live", minute: int | None = 70) -> Any:
+    return live.build_score(MATCH, status, score, minute if status == "live" else None, 37)
+
+
+# Padrão visto na fonte em 2026-11-28 (oscilação entre respostas novas e antigas), com IDs sintéticos.
+FLAPPING_SOURCE = [
+    ("0-1", "live"),
+    ("1-1", "live"),
+    ("0-1", "live"),
+    ("1-1", "live"),
+    ("1-2", "live"),
+    ("0-1", "live"),
+    ("1-2", "finished"),
+    ("0-1", "live"),
+    ("1-2", "finished"),
+]
+
+
+def _accepted_sequence(readings: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    stabilizer = live.ScoreStabilizer()
+    accepted = []
+    for score, status in readings:
+        kept = stabilizer.accept(_reading(score, status))
+        if kept is not None:
+            accepted.append((f"{kept.home_goals}-{kept.away_goals}", kept.status))
+    return accepted
+
+
+def test_stale_source_answers_are_held() -> None:
+    assert _accepted_sequence(FLAPPING_SOURCE) == [
+        ("0-1", "live"),
+        ("1-1", "live"),
+        ("1-1", "live"),
+        ("1-2", "live"),
+        ("1-2", "finished"),
+        ("1-2", "finished"),
+    ]
+
+
+def test_disallowed_goal_enters_after_three_readings() -> None:
+    readings = [("1-0", "live"), ("0-0", "live"), ("0-0", "live"), ("0-0", "live")]
+    assert _accepted_sequence(readings)[-1] == ("0-0", "live")
+
+
+def test_minute_never_goes_back_while_live() -> None:
+    stabilizer = live.ScoreStabilizer()
+    stabilizer.accept(_reading("0-0", minute=80))
+    kept = stabilizer.accept(_reading("0-0", minute=46))
+    assert kept is not None and kept.minute == 80
+
+
+def test_seed_from_table_blocks_old_answer_after_restart() -> None:
+    stabilizer = live.ScoreStabilizer()
+    stabilizer.seed([{"match_id": MATCH, "status": "finished", "home_goals": 1, "away_goals": 2, "round": 37}])
+    assert stabilizer.accept(_reading("0-1")) is None
+
+
+def _rehearsal_run(responses: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    calls: list[str] = []
+    lines: list[str] = []
+    answers = iter(responses)
+
+    def sender(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+        calls.append(f"{method} {url.split('?', maxsplit=1)[0]}")
+        return 200, json.dumps(next(answers))
+
+    arguments = live.build_parser().parse_args(["--watch", "--competition", "PD"])
+    arguments.once = False
+    rounds = iter(range(len(responses)))
+
+    def sleep(seconds: float) -> None:
+        if next(rounds, None) == len(responses) - 1:
+            raise KeyboardInterrupt
+
+    environ = {"FOOTBALL_DATA_ORG_TOKEN": "token-sintetico"}
+    with pytest.raises(KeyboardInterrupt):
+        live.watch(arguments, environ, sender, sleep=sleep, clock=lambda: SOURCE_NOW, output=lines.append)
+    return calls, lines
+
+
+def _pd_payload(score: dict[str, Any]) -> dict[str, Any]:
+    return {"matches": [_source_match("IN_PLAY", score, minute=60)]}
+
+
+def test_rehearsal_only_reads_the_source() -> None:
+    calls, _ = _rehearsal_run([_pd_payload({"home": 1, "away": 0})])
+    assert calls == ["GET https://api.football-data.org/v4/competitions/PD/matches"]
+
+
+def test_rehearsal_reports_held_stale_answer() -> None:
+    payloads = [_pd_payload({"home": 1, "away": 0}), _pd_payload({"home": 0, "away": 0})]
+    _, lines = _rehearsal_run(payloads)
+    assert any(line.startswith("segurado") and "Sintético 1 x Sintético 2" in line for line in lines)
