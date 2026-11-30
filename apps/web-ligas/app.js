@@ -205,6 +205,7 @@
       { id: "", label: "Início", render: home },
       { id: "tabela", label: "Tabela", render: table },
       { id: "jogos", label: "Jogos", render: matches },
+      ...(window.AIndaDaLeagueLive ? [window.AIndaDaLeagueLive.route(S)] : []),
       { id: "metodologia", label: "Como calculamos", render: method, after: (data, main) => window.AIndaDaMetodo && window.AIndaDaMetodo.render(main.querySelector("#metodo-elo"), data.competition) },
     ],
   });

@@ -40,8 +40,9 @@ on:
 
 permissions: {}
 
+# Uma fila por liga: um monitor da LaLiga ou da Premier League não segura o da Série A (nem o contrário).
 concurrency:
-  group: watch-live-scores
+  group: watch-live-scores-${{ inputs.competition || 'BSA' }}
   cancel-in-progress: false
 
 jobs:
@@ -75,9 +76,11 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           AUTO_INPUT: ${{ inputs.auto || false }}
+          COMPETITION_INPUT: ${{ inputs.competition || 'BSA' }}
           DURATION_INPUT: ${{ inputs.duration_minutes }}
         run: |
-          if [[ "$EVENT" != "schedule" && "$AUTO_INPUT" != "true" ]]; then
+          # A janela automática lê os jogos da Série A; para as outras ligas vale sempre a duração informada.
+          if [[ "$COMPETITION_INPUT" != "BSA" || ( "$EVENT" != "schedule" && "$AUTO_INPUT" != "true" ) ]]; then
             echo "minutes=$DURATION_INPUT" >> "$GITHUB_OUTPUT"
             exit 0
           fi
