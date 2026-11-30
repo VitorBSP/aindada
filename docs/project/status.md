@@ -4483,3 +4483,6 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Limitações**: desempate aproximado (pontos, saldo, gols pró; o confronto direto não está no forecast); gols
   restantes por Poisson com os gols esperados do modelo; a página fica no forecast da última publicação.
 - **Próximo responsável**: dono — aplicar a 0009 antes das 17h; Agente 06 — revisão.
+- **Ajuste da revisão (2026-11-30)**: o avaliador do dono apontou que rodar PD com `auto=true` usaria a janela da
+  Série A, e que um monitor ativo seguraria os outros. Agora a fila do `watch-live-scores.yml` é uma por liga
+  (`watch-live-scores-<liga>`) e a janela automática só vale para BSA; nas outras ligas vale a duração informada.
