@@ -4486,3 +4486,17 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Ajuste da revisão (2026-11-30)**: o avaliador do dono apontou que rodar PD com `auto=true` usaria a janela da
   Série A, e que um monitor ativo seguraria os outros. Agora a fila do `watch-live-scores.yml` é uma por liga
   (`watch-live-scores-<liga>`) e a janela automática só vale para BSA; nas outras ligas vale a duração informada.
+
+## Primeiro jogo real com placar ao vivo gravado: Espanyol x Getafe, LaLiga (2026-11-30)
+
+- **Execução**: `watch-live-scores` 46497904077 (PD, `auto=false`, 150 min, 30 s), disparada às 16h41 de Brasília;
+  terminou com sucesso às 19h11.
+- **Evidência (log)**: 87 gravações em `live_round_scores` com `competition=la-liga`, nenhum erro do Supabase.
+  Primeira leitura às 17h06 (fonte só mostrou o jogo ~6 min depois do pontapé das 17h); 0-0 do 7' ao 48';
+  intervalo gravado às 17h55; 2º tempo de 46' a 95'; `finished` 0-0 às 19h02. Nenhum recuo de placar para o filtro
+  segurar (o jogo terminou 0-0). A fonte sumiu com o jogo em 17 consultas espalhadas (ex.: 17h11, 17h53, 18h32,
+  18h56); como o monitor não grava nada nessas leituras, a página não piscou. Maior intervalo sem gravação: 10 min
+  (95' até o fim), abaixo dos 40 min do "sem atualização".
+- **Pendente**: confirmar com print do dono que a aba `la-liga/#/ao-vivo` mostrou o jogo (o teste só fecha com banco
+  e página). Avisos "fora do forecast" de 4 jogos já encerrados de 29/11 são esperados (a janela da fonte pega
+  ontem e amanhã) e não afetam nada.
