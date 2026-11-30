@@ -4460,3 +4460,26 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   ficou "ao vivo 95'" porque o monitor encerrou antes do fim); (2) janela do monitor e do disparo vai de 130 para 150
   min depois do início. Publicação 121 (29/11) reprovada pela checagem do artefato: a fonte devolveu dados antigos
   (snapshot 27/11 contra 28/11 no ar); nova publicação manual disparada.
+
+## Ao vivo nas ligas europeias: LaLiga e Premier League (2026-11-30)
+
+- **Pedido do dono**: página ao vivo da LaLiga para Espanyol x Getafe (30/11, 17h de Brasília).
+- **O que mudou**:
+  - `infrastructure/supabase/migrations/0009_live_competition.sql` (**não aplicada**; SHA-256
+    `e69e598524c84246b6cfdcdd130314fbe0a904900d63ae4a95b146fbcdc1dd73`): coluna `competition` em
+    `live_round_scores` (padrão `serie-a`; aceita `serie-a`, `la-liga`, `premier-league`) e índice por liga.
+  - `scripts/update_live_scores.py`: `--watch --competition PD|PL` grava de verdade, com `competition`; acha o jogo no
+    `forecast.json` publicado pelos dois clubes (nomes da fonte → `club_id` por `data/reference/clubs_*.csv`, igual ao
+    `ClubRegistry`). A Série A grava sem a coluna (funciona antes e depois da 0009). Outras ligas continuam ensaio.
+  - `apps/web/assets/league-live.js` e `league-live.css`; aba "Ao vivo" em `apps/web-ligas` (`index.html`, `app.js`):
+    placares com bolinha e relógio, tabela de agora e chances de cada zona do regulamento recalculadas no navegador
+    (20 mil simulações com semente), variação contra o mesmo cálculo sem os placares de agora.
+- **Evidência**: `ruff`, `ruff format --check`, `mypy` sem achados; `pytest -q` 1156 passaram, 1 falhou
+  (`test_match_priors::test_export_writes_parquet_csv_and_manifest`, igual na `main` neste ambiente). Testes novos:
+  8 do `league-live.js` no Node e 8 do monitor das ligas. 0009 num PostgreSQL 16 local por cima da 0007: idempotente;
+  linha antiga vira `serie-a`; gravação da Série A sem a coluna continua; `la-liga` grava; liga desconhecida
+  recusada; `anon` lê e não escreve. Navegador (forecast sintético, Supabase simulado), 375 e 1280 px: sem rolagem
+  horizontal; sem jogos → aviso; 10 ao vivo → bolinha, minuto, tabela com ▲▼ e chances; encerrados → "Fim · provisório".
+- **Limitações**: desempate aproximado (pontos, saldo, gols pró; o confronto direto não está no forecast); gols
+  restantes por Poisson com os gols esperados do modelo; a página fica no forecast da última publicação.
+- **Próximo responsável**: dono — aplicar a 0009 antes das 17h; Agente 06 — revisão.

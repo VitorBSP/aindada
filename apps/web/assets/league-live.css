@@ -1,0 +1,21 @@
+/* Ao vivo das ligas europeias (league-live.js). Reaproveita live-round.css; aqui só o que é próprio desta página. */
+.ll-lede { color: var(--ink-soft); margin: 0 0 12px; max-width: 62ch; }
+.ll-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; font-size: 14px; }
+.ll-refresh { font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.ll-refresh:disabled { opacity: 0.5; cursor: progress; }
+.ll-refresh:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ll-warning { color: var(--danger); font-size: 13px; }
+.ll-table-wrap { max-width: 100%; }
+.ll-table td.pos { white-space: nowrap; }
+.ll-table td.pos .live-move { margin-left: 2px; }
+.ll-table .prob { min-width: 0; padding: 2px 4px; }
+.ll-name-short { display: none; }
+.ll-method { margin-top: 28px; }
+
+@media (max-width: 560px) {
+  .ll-name-long { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ll-name-short { display: inline; }
+  .ll-table { font-size: 12px; }
+  .ll-table th { font-size: 10px; }
+  .ll-table th, .ll-table td { padding: 6px 2px; }
+}

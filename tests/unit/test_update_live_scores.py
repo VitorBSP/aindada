@@ -369,7 +369,7 @@ def _rehearsal_run(responses: list[dict[str, Any]]) -> tuple[list[str], list[str
         calls.append(f"{method} {url.split('?', maxsplit=1)[0]}")
         return 200, json.dumps(next(answers))
 
-    arguments = live.build_parser().parse_args(["--watch", "--competition", "PD"])
+    arguments = live.build_parser().parse_args(["--watch", "--competition", "SA"])
     arguments.once = False
     rounds = iter(range(len(responses)))
 
@@ -389,10 +389,90 @@ def _pd_payload(score: dict[str, Any]) -> dict[str, Any]:
 
 def test_rehearsal_only_reads_the_source() -> None:
     calls, _ = _rehearsal_run([_pd_payload({"home": 1, "away": 0})])
-    assert calls == ["GET https://api.football-data.org/v4/competitions/PD/matches"]
+    assert calls == ["GET https://api.football-data.org/v4/competitions/SA/matches"]
 
 
 def test_rehearsal_reports_held_stale_answer() -> None:
     payloads = [_pd_payload({"home": 1, "away": 0}), _pd_payload({"home": 0, "away": 0})]
     _, lines = _rehearsal_run(payloads)
     assert any(line.startswith("segurado") and "Sintético 1 x Sintético 2" in line for line in lines)
+
+
+LEAGUE_FORECAST = {
+    "season": 2099,
+    "remaining": [
+        {"match_id": "2099-sintetico-a-sintetico-b", "round": 14, "home_id": "sintetico-a", "away_id": "sintetico-b"}
+    ],
+}
+LEAGUE_ALIASES = {"Sintético A CF": "sintetico-a", "Sintético B": "sintetico-b"}
+
+
+def _league_match(home: str = "Sintético A CF", away: str = "Sintético B", **extra: Any) -> dict[str, Any]:
+    match = _source_match("IN_PLAY", {"home": 2, "away": 1}, minute=55)
+    match.update({"homeTeam": {"name": home}, "awayTeam": {"name": away}}, **extra)
+    return match
+
+
+def _league_scores(*matches: dict[str, Any]) -> tuple[list[Any], list[str]]:
+    scores, notes = live.league_scores(
+        {"matches": list(matches)}, LEAGUE_FORECAST, LEAGUE_ALIASES, "la-liga", SOURCE_NOW
+    )
+    return list(scores), list(notes)
+
+
+def test_league_match_found_by_club_names() -> None:
+    score = _league_scores(_league_match())[0][0]
+    assert (score.match_id, score.round, score.home_goals) == ("2099-sintetico-a-sintetico-b", 14, 2)
+
+
+def test_league_row_carries_competition() -> None:
+    assert _league_scores(_league_match())[0][0].as_row()["competition"] == "la-liga"
+
+
+def test_serie_a_row_has_no_competition_column() -> None:
+    assert "competition" not in live.build_score(MATCH, "live", "1-0", 10, 37).as_row()
+
+
+def test_league_unknown_club_is_reported() -> None:
+    scores, notes = _league_scores(_league_match(home="Clube Desconhecido"))
+    assert scores == [] and "fora do forecast" in notes[0]
+
+
+def test_stabilizer_keeps_competition_when_holding_minute() -> None:
+    stabilizer = live.ScoreStabilizer()
+    first = _league_scores(_league_match())[0][0]
+    stabilizer.accept(live.replace(first, minute=80))
+    kept = stabilizer.accept(first)
+    assert kept is not None and kept.competition == "la-liga"
+
+
+def test_league_aliases_cover_source_names() -> None:
+    aliases = live.load_aliases(Path(live.ROOT) / "data" / "reference" / "clubs_la_liga.csv")
+    assert (aliases["RCD Espanyol de Barcelona"], aliases["Getafe CF"]) == ("espanyol", "getafe")
+
+
+def test_league_watch_reads_and_writes_with_competition(tmp_path: Path) -> None:
+    forecast = tmp_path / "forecast.json"
+    forecast.write_text(json.dumps(LEAGUE_FORECAST), encoding="utf-8")
+    calls: list[tuple[str, str, Any]] = []
+
+    def sender(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+        calls.append((method, url, None if body is None else json.loads(body)))
+        return 200, json.dumps({"matches": [_league_match()]} if "football-data" in url else [])
+
+    arguments = live.build_parser().parse_args(
+        ["--watch", "--once", "--competition", "PD", "--predictions", str(forecast)]
+    )
+    environ = {**ENVIRON, "FOOTBALL_DATA_ORG_TOKEN": "token-sintetico"}
+    original = live.load_aliases
+    live.load_aliases = lambda path: LEAGUE_ALIASES
+    try:
+        live.watch(arguments, environ, sender, clock=lambda: SOURCE_NOW, output=lambda line: None)
+    finally:
+        live.load_aliases = original
+    listed, written = calls[0], calls[-1]
+    assert ("competition=eq.la-liga" in listed[1], written[0], written[2][0]["competition"]) == (
+        True,
+        "POST",
+        "la-liga",
+    )

@@ -23,6 +23,7 @@ ou uma lista desses objetos, cada um com "round". Jogo que não começou vai com
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import re
@@ -32,7 +33,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,12 @@ HALF_TIME_MINUTE = 45
 BRASILIA_OFFSET = timezone(timedelta(hours=-3))
 TIMEOUT_SECONDS = 15
 FOOTBALL_DATA_URL = "https://api.football-data.org/v4/competitions/{competition}/matches"
+SITE_URL = "https://vitorbsp.github.io/aindada"
+# Ligas com página ao vivo: código na fonte → (código no site e no banco, arquivo de clubes com os nomes da fonte).
+LIVE_LEAGUES = {
+    "PD": ("la-liga", "clubs_la_liga.csv"),
+    "PL": ("premier-league", "clubs_premier_league.csv"),
+}
 REHEARSAL_COMPETITIONS = ("BSA", "PL", "PD", "SA", "BL1", "FL1", "CL", "DED", "PPL", "ELC")
 PREDICTIONS_URL = "https://vitorbsp.github.io/aindada/data/api/seasons/2026/predictions.json"
 SOURCE_STATUS = {"IN_PLAY": "live", "LIVE": "live", "PAUSED": "ht", "FINISHED": "finished"}
@@ -69,6 +76,7 @@ class LiveScore:
     away_goals: int | None = None
     minute: int | None = None
     round: int | None = None
+    competition: str = "serie-a"
 
     @property
     def season(self) -> int:
@@ -86,6 +94,9 @@ class LiveScore:
         }
         if self.round is not None:
             row["round"] = self.round
+        if self.competition != "serie-a":
+            # Só as ligas mandam a coluna (migração 0009): a Série A grava igual a antes da migração.
+            row["competition"] = self.competition
         return row
 
 
@@ -251,8 +262,10 @@ class LiveClient:
             )
         return dict(rows[0])
 
-    def list(self, season: int) -> list[dict[str, Any]]:
+    def list(self, season: int, competition: str | None = None) -> list[dict[str, Any]]:
         query = {"season": f"eq.{season}", "select": "*", "order": "round.asc,match_id.asc"}
+        if competition is not None:
+            query["competition"] = f"eq.{competition}"
         return list(self._call("GET", query, "count=none") or [])
 
 
@@ -385,6 +398,7 @@ class ScoreStabilizer:
                     row.get("away_goals"),
                     row.get("minute"),
                     row.get("round"),
+                    str(row.get("competition") or "serie-a"),
                 )
 
     @staticmethod
@@ -409,17 +423,60 @@ class ScoreStabilizer:
             if count < REGRESSION_CONFIRMATIONS:
                 return None
         if previous is not None and previous.status == reading.status == "live" and previous.minute and reading.minute:
-            reading = LiveScore(
-                reading.match_id,
-                reading.status,
-                reading.home_goals,
-                reading.away_goals,
-                max(previous.minute, reading.minute),
-                reading.round,
-            )
+            reading = replace(reading, minute=max(previous.minute, reading.minute))
         self._pending.pop(reading.match_id, None)
         self.accepted[reading.match_id] = reading
         return reading
+
+
+def load_aliases(path: Path) -> dict[str, str]:
+    """Nome na fonte → club_id, como `ClubRegistry` (aliases, nome de exibição e o próprio ID)."""
+    index: dict[str, str] = {}
+    with path.open(encoding="utf-8") as clubs_file:
+        for row in csv.DictReader(clubs_file):
+            names = [alias.strip() for alias in row["aliases"].split("|") if alias.strip()]
+            for name in (*names, row["display_name"], row["club_id"]):
+                index[name.strip()] = row["club_id"]
+    return index
+
+
+def league_scores(
+    payload: Mapping[str, Any], forecast: Mapping[str, Any], aliases: Mapping[str, str], competition: str, now: datetime
+) -> tuple[list[LiveScore], list[str]]:
+    """Jogos em andamento ou encerrados de uma liga europeia, com o `match_id` e a rodada do forecast publicado.
+
+    A fonte não traz o nosso ID: o jogo é achado pelos dois clubes (nomes da fonte → club_id pelo arquivo de clubes).
+    Mesmas regras da Série A: jogo sem placar na fonte é pulado, nunca 0 x 0 inventado.
+    """
+    by_pair = {(str(match["home_id"]), str(match["away_id"])): match for match in forecast.get("remaining", [])}
+    scores: list[LiveScore] = []
+    notes: list[str] = []
+    for match in payload.get("matches", []):
+        status = SOURCE_STATUS.get(str(match.get("status")))
+        if status is None:
+            continue
+        home_name = str((match.get("homeTeam") or {}).get("name", "")).strip()
+        away_name = str((match.get("awayTeam") or {}).get("name", "")).strip()
+        home_id, away_id = aliases.get(home_name), aliases.get(away_name)
+        known = by_pair.get((home_id, away_id)) if home_id and away_id else None
+        if known is None:
+            notes.append(f"fonte {match.get('id')} ({home_name} x {away_name}): fora do forecast publicado, ignorado")
+            continue
+        full_time = (match.get("score") or {}).get("fullTime") or {}
+        home, away = full_time.get("home"), full_time.get("away")
+        if home is None or away is None:
+            notes.append(f"{known['match_id']}: fonte ainda sem placar, aguardando")
+            continue
+        minute = None
+        if status == "live":
+            minute = _source_minute(match)
+            if minute is None and match.get("utcDate"):
+                kickoff = datetime.fromisoformat(str(match["utcDate"]).replace("Z", "+00:00"))
+                minute = estimate_minute(kickoff, now)
+            minute = 1 if minute is None else minute
+        score = build_score(str(known["match_id"]), status, f"{home}-{away}", minute, known.get("round"))
+        scores.append(replace(score, competition=competition))
+    return scores, notes
 
 
 def rehearsal_scores(payload: Mapping[str, Any], now: datetime) -> tuple[list[LiveScore], dict[str, str]]:
@@ -457,7 +514,8 @@ def watch(
     token = environ.get("FOOTBALL_DATA_ORG_TOKEN", "")
     if not token:
         raise LiveScoreError("--watch precisa de FOOTBALL_DATA_ORG_TOKEN (ambiente ou .env)")
-    rehearsal = arguments.competition != "BSA"
+    league = LIVE_LEAGUES.get(arguments.competition)
+    rehearsal = arguments.competition != "BSA" and league is None
     if rehearsal:
         arguments.dry_run = True
         output(f"ensaio com {arguments.competition}: só leitura e filtro, nada é gravado")
@@ -466,11 +524,21 @@ def watch(
     if not (base_url and service_key) and not arguments.dry_run:
         raise LiveScoreError("defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY (ambiente ou .env)")
     client = LiveClient(base_url, service_key, send)
-    predictions: Mapping[str, Any] = {} if rehearsal else read_json(arguments.predictions or PREDICTIONS_URL)
+    if league is not None:
+        site_code, clubs_file = league
+        predictions: Mapping[str, Any] = read_json(
+            arguments.predictions or f"{SITE_URL}/{site_code}/data/forecast.json"
+        )
+        aliases = load_aliases(ROOT / "data" / "reference" / clubs_file)
+        output(f"ao vivo de {site_code}: grava em live_round_scores com competition={site_code}")
+    else:
+        predictions = {} if rehearsal else read_json(arguments.predictions or PREDICTIONS_URL)
+        aliases = {}
     labels: dict[str, str] = {}
     stabilizer = ScoreStabilizer()
     if not arguments.dry_run:
-        stabilizer.seed(client.list(int(predictions.get("season", arguments.season))))
+        season = int(predictions.get("season", arguments.season))
+        stabilizer.seed(client.list(season, league[0] if league else None))
     sent: dict[str, dict[str, Any]] = {key: score.as_row() for key, score in stabilizer.accepted.items()}
     seen_notes: set[str] = set()
     while True:
@@ -480,6 +548,8 @@ def watch(
             if rehearsal:
                 scores, labels = rehearsal_scores(payload, now)
                 notes: list[str] = []
+            elif league is not None:
+                scores, notes = league_scores(payload, predictions, aliases, league[0], now)
             else:
                 scores, notes = football_data_scores(payload, predictions, now)
             for note in notes:
