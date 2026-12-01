@@ -684,6 +684,7 @@
       }));
       main.querySelectorAll("[data-open-teams]").forEach((button) => button.addEventListener("click", () => openTeamSheet(() => show(data))));
       if (route.after) route.after(data, main);
+      if (window.AIndaDaLeagueLive && data.remaining) window.AIndaDaLeagueLive.watchTab(data);
       if (section) main.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }

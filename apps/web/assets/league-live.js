@@ -230,6 +230,38 @@
 
   let active = null;
 
+  /* Bolinha na aba (D-055, como na Série A): jogos em andamento vão para `data-live-count` no <html>, e o menu
+     (mobile-nav.js) mostra a pílula e põe "Ao vivo" na barra do celular. Confere a cada minuto, com a aba visível,
+     só enquanto houver jogo que já pode ter começado; sem servidor ou sem rede, a página fica como estava. */
+  const LIVE_TAB_POLL_MS = 60000;
+  let tabTimer = null;
+  let tabData = null;
+
+  function setLiveTab(count) {
+    if (typeof document === "undefined") return;
+    if (count > 0) document.documentElement.dataset.liveCount = String(count);
+    else delete document.documentElement.dataset.liveCount;
+  }
+
+  function mayHaveStarted(data, now = Date.now()) {
+    const today = new Date(now).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    return data.remaining.some((match) => match.status !== "cancelled" && String(match.match_date || "").slice(0, 10) <= today);
+  }
+
+  async function checkLiveTab() {
+    if (!tabData || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
+    try {
+      setLiveTab(prepare(tabData, await fetchLiveRows(tabData.competition, tabData.season)).live);
+    } catch (error) { /* sem rede ou sem servidor: a bolinha fica como estava */ }
+  }
+
+  function watchTab(data) {
+    tabData = data;
+    if (tabTimer || !mayHaveStarted(data)) return;
+    checkLiveTab();
+    tabTimer = setInterval(checkLiveTab, LIVE_TAB_POLL_MS);
+  }
+
   function route(S) {
     const { escapeHtml, pct } = S;
     const KIND_CLASS = { title: "prob-title", up: "prob-lib", down: "prob-danger" };
@@ -361,6 +393,7 @@
         button.disabled = true;
         try {
           controller.rows = await fetchLiveRows(data.competition, data.season);
+          setLiveTab(prepare(data, controller.rows).live);
           controller.updatedAt = Date.now();
           controller.error = "";
         } catch (error) {
@@ -398,5 +431,5 @@
     return { id: "ao-vivo", label: "Ao vivo", render, after };
   }
 
-  root.AIndaDaLeagueLive = { route, prepare, tableNow, simulate, distribution, outcomeChances, clockMinute, isStaleRow, fetchLiveRows };
+  root.AIndaDaLeagueLive = { route, watchTab, setLiveTab, mayHaveStarted, prepare, tableNow, simulate, distribution, outcomeChances, clockMinute, isStaleRow, fetchLiveRows };
 })(typeof window !== "undefined" ? window : globalThis);

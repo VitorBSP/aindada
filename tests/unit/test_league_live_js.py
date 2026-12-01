@@ -139,3 +139,29 @@ def test_settled_round_gives_title_to_leader() -> None:
 def test_zone_probabilities_sum_to_zone_size() -> None:
     result = _run([_row(0, "live", 1, 1)])["result"]
     assert sum(value["top4"] for value in result.values()) == pytest.approx(4)
+
+
+def _may_have_started(now: str) -> bool:
+    assert NODE is not None
+    script = (
+        'const fs=require("fs"),vm=require("vm");const c={setTimeout,console,Math,Date,JSON,Map,Set,Float64Array};'
+        "c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),c);"
+        "const i=JSON.parse(fs.readFileSync(0,'utf8'));"
+        "process.stdout.write(JSON.stringify(c.AIndaDaLeagueLive.mayHaveStarted(i.data,Date.parse(i.now))));"
+    )
+    completed = subprocess.run(
+        [NODE, "-e", script, str(SCRIPT)],
+        input=json.dumps({"data": _forecast(), "now": now}),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return bool(json.loads(completed.stdout))
+
+
+def test_tab_watcher_waits_for_the_day_of_the_first_pending_match() -> None:
+    assert _may_have_started("2099-11-30T12:00:00Z") is False
+
+
+def test_tab_watcher_starts_on_the_match_day() -> None:
+    assert _may_have_started("2099-12-01T15:00:00Z") is True
