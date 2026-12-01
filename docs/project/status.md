@@ -4503,3 +4503,14 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Dados públicos**: o arquivo expõe placares encerrados da rodada, fatos de partida da temporada exibida, com a
   atribuição da fonte (`public_display_derived`; football-data.org e openfootball já creditados no `forecast.json`).
 - **Próximo**: Agente 06 revisar; Agente 05 conferir a aba em 375 px com dados reais depois do próximo `publish-site`.
+
+## Atribuição por jogo nas ligas (Rodadas, 2026-12-01)
+
+- **O que mudou**: `leagues/round_impacts.py` (P(zona | resultado real) − P(zona) por clube, medido nas simulações do
+  ponto anterior do histórico), `history.py` (cada ponto do `history.json` ganha `matches`, campo novo com padrão
+  vazio), `schema.py` (`HistoryMatchImpact`), `gate.py` (clubes e zonas conhecidos), bloco "Jogos que mais mexeram" na
+  aba Rodadas, modo "Por rodada", em `competition.js`/`competition.css` (só aparece onde a disputa tem `zoneId`: ligas).
+- **Limite**: não separa a reavaliação de força da Série A (`results_only`); o texto da página avisa. Não há "Por time"
+  com jornada nem o comparador de 4 clubes.
+- **Evidência**: `pytest` 1187 passando (7 testes novos); `ruff` e `mypy` limpos. Sem dados reais das ligas e sem
+  navegador: a primeira conferência visual é no próximo `publish-site`.

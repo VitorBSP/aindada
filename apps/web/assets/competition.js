@@ -612,9 +612,36 @@
             <span class="rr-pos">${row.entry.position}</span>${crest(row.club.id, 26)}<span class="rr-name">${escapeHtml(row.club.name)}</span>
             <span class="rr-meta">${row.entry.points} pts${deltaHtml(row.delta)}</span>
             <strong class="rr-value">${pct(row.value)}</strong><span class="rr-bar" aria-hidden="true"><i style="width:${(Math.min(1, row.value) * 100).toFixed(1)}%;background:var(--${metric.color || "title"})"></i></span></div>`).join("")}</div>` : '<p class="comp-notice">Nenhum clube com probabilidade relevante nesta rodada.</p>';
-        return `${modeChips}${roundChips}${metricChips}<h2 class="comp-day-title">${escapeHtml(metric.label)} · rodada ${point.round}<span>${escapeHtml(S_formatShort(point.reference_date))}</span></h2>${list}${note}`;
+        return `${modeChips}${roundChips}${metricChips}<h2 class="comp-day-title">${escapeHtml(metric.label)} · rodada ${point.round}<span>${escapeHtml(S_formatShort(point.reference_date))}</span></h2>${list}${matchImpactsBlock(point, metric, clubs)}${note}`;
       })}`;
   }
+  /* Jogos que mais mexeram na disputa escolhida: P(zona | resultado real) − P(zona), nas simulações do ponto anterior. */
+  const IMPACT_MATCHES = 5;
+  const IMPACT_CLUBS = 3;
+  function matchImpactsBlock(point, metric, clubs) {
+    const matches = Array.isArray(point.matches) ? point.matches : [];
+    if (!matches.length || !metric.zoneId) return "";
+    const known = new Set(clubs.map((club) => club.id));
+    const ranked = matches.map((match) => {
+      const moves = Object.entries(match.impacts || {}).filter(([clubId]) => known.has(clubId))
+        .map(([clubId, zones]) => ({ clubId, delta: zones[metric.zoneId] })).filter((item) => typeof item.delta === "number" && Math.abs(item.delta) >= 0.005)
+        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+      return { match, moves, weight: moves.length ? Math.abs(moves[0].delta) : 0 };
+    }).filter((item) => item.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, IMPACT_MATCHES);
+    if (!ranked.length) return `<p class="comp-notice">Nenhum jogo desta rodada mexeu mais de 0,5 ponto percentual nesta disputa.</p>`;
+    const sign = (delta) => `${delta > 0 ? "+" : "−"}${number.format(Math.abs(delta) * 100)} p.p.`;
+    const good = (delta) => ((metric.color === "danger") === (delta < 0) ? "is-up" : "is-down");
+    const items = ranked.map(({ match, moves }) => {
+      const words = match.outcome === "draw" ? "empate" : match.outcome === "home" ? `vitória ${escapeHtml(nameOf(match.home_id))}` : `vitória ${escapeHtml(nameOf(match.away_id))}`;
+      const chips = moves.slice(0, IMPACT_CLUBS).map((item) => `<span class="rd-impact"><b class="${good(item.delta)}">${sign(item.delta)}</b> ${crest(item.clubId, 16)} ${escapeHtml(shortOf(item.clubId))}</span>`).join("");
+      return `<li class="rd-match"><strong>${escapeHtml(shortOf(match.home_id))} ${match.home_goals} × ${match.away_goals} ${escapeHtml(shortOf(match.away_id))}</strong>
+        <span class="rd-hint">${words}, que o modelo dava ${pct(match.outcome_probability)}</span><span class="rd-impacts">${chips}</span></li>`;
+    }).join("");
+    return `<section class="card rd-matches"><h2 class="rd-title">Jogos que mais mexeram · ${escapeHtml(metric.label)}</h2>
+      <ul class="rd-match-list">${items}</ul>
+      <p class="note">Efeito do resultado real de cada jogo na probabilidade, medido nas simulações da rodada anterior, em que o jogo ainda estava em aberto. A reavaliação de força dos clubes e a interação entre jogos não entram nessa conta.</p></section>`;
+  }
+
   const S_formatShort = (iso) => formatDate(iso, { day: "2-digit", month: "2-digit", year: "numeric" });
 
   // Só links http(s): o endereço vem do manifesto da fonte, mas nunca entra como javascript: ou data:.

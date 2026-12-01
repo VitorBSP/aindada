@@ -114,6 +114,15 @@ def check_history(
                 findings.append(f"{label}: zona {zone_id} com probabilidade fora de 0 a 1")
             elif not math.isclose(sum(values), size, abs_tol=HISTORY_TOLERANCE * len(values)):
                 findings.append(f"{label}: soma da zona {zone_id} = {sum(values):.3f}; esperado {size}")
+        for impact in point.matches:
+            if impact.home_id not in club_ids or impact.away_id not in club_ids:
+                findings.append(f"{label}: jogo {impact.match_id} com clube fora da previsão")
+            if any(
+                club not in club_ids
+                or any(zone_id not in zone_sizes or abs(value) > 1 for zone_id, value in zones.items())
+                for club, zones in impact.impacts.items()
+            ):
+                findings.append(f"{label}: impacto do jogo {impact.match_id} fora de clubes, zonas ou de -1 a 1")
         winners = [team.stages["winner"] for team in point.teams.values() if team.stages and "winner" in team.stages]
         if winners and not math.isclose(sum(winners), 1.0, abs_tol=HISTORY_TOLERANCE * len(winners)):
             findings.append(f"{label}: chances de título somam {sum(winners):.3f}")

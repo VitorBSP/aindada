@@ -197,7 +197,7 @@
     },
     history: {
       clubs: (data) => data.teams.map((club) => ({ id: club.club_id, name: club.name })),
-      metrics: (data, history) => history.zones.map((zone) => ({ id: zone.zone_id, label: zone.label, color: COLOR[zone.kind], get: (entry) => entry.zones[zone.zone_id] })),
+      metrics: (data, history) => history.zones.map((zone) => ({ id: zone.zone_id, zoneId: zone.zone_id, label: zone.label, color: COLOR[zone.kind], get: (entry) => entry.zones[zone.zone_id] })),
     },
     edition,
     footer: (data) => `${data.sources.map((source) => `<a href="${S.safeUrl(source.origin)}">${escapeHtml(source.attribution || source.source_name)}</a>`).join("; ")}.`,

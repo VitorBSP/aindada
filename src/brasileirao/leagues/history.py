@@ -15,9 +15,17 @@ import pandas as pd
 from brasileirao.contracts import MatchStatus
 from brasileirao.frame_values import as_int
 from brasileirao.leagues.forecast import prepare
+from brasileirao.leagues.round_impacts import played_between, zone_match_impacts
 from brasileirao.leagues.rules import LeagueRules
-from brasileirao.leagues.schema import CompetitionHistory, HistoryPoint, HistoryTeam, LeagueForecast
+from brasileirao.leagues.schema import (
+    CompetitionHistory,
+    HistoryMatchImpact,
+    HistoryPoint,
+    HistoryTeam,
+    LeagueForecast,
+)
 from brasileirao.pipeline import ModelConfig, is_reconstruction
+from brasileirao.simulation.engine import SimulationResult
 from brasileirao.simulation.summary import position_distribution
 
 HISTORY_FILE_NAME = "history.json"
@@ -57,7 +65,9 @@ def round_end_dates(matches_data: pd.DataFrame, season: int, up_to: date) -> lis
     return monotonic
 
 
-def forecast_point(forecast: LeagueForecast, round_number: int, reconstructed: bool) -> HistoryPoint:
+def forecast_point(
+    forecast: LeagueForecast, round_number: int, reconstructed: bool, matches: list[HistoryMatchImpact] | None = None
+) -> HistoryPoint:
     """O último ponto é a própria previsão publicada: mesmos números do `forecast.json`, sem recalcular."""
     return HistoryPoint(
         round=round_number,
@@ -74,6 +84,7 @@ def forecast_point(forecast: LeagueForecast, round_number: int, reconstructed: b
             )
             for team in forecast.teams
         },
+        matches=matches or [],
     )
 
 
@@ -88,6 +99,7 @@ def build_history(
 ) -> CompetitionHistory:
     """Uma previsão por rodada encerrada antes da data da edição, mais a própria edição como último ponto."""
     final_date = date.fromisoformat(forecast.reference_date)
+    finished = MatchStatus.FINISHED.value
     history_seed = forecast.seed if seed is None else seed
     season_finished = matches_data[
         (matches_data["season"] == rules.season)
@@ -101,6 +113,8 @@ def build_history(
         (number, day) for number, day in round_end_dates(matches_data, rules.season, final_date) if day < last_played
     ]
     points: list[HistoryPoint] = []
+    season_all = matches_data[matches_data["season"] == rules.season]
+    previous: tuple[date, SimulationResult] | None = None
     if earlier:
         _, goals_model, _ = prepare(matches_data, rules, final_date, model_config, first_history_season)
         for round_number, day in earlier:
@@ -120,6 +134,12 @@ def build_history(
                         for zone in rules.zones
                     },
                 )
+            point_matches = (
+                zone_match_impacts(previous[1], rules.zones, played_between(season_all, previous[0], day, finished))
+                if previous
+                else []
+            )
+            previous = (day, result)
             points.append(
                 HistoryPoint(
                     round=round_number,
@@ -128,10 +148,20 @@ def build_history(
                     observed_matches=len(result.observed_matches),
                     n_simulations=n_simulations,
                     teams=teams,
+                    matches=point_matches,
                 )
             )
     if latest_round:
-        points.append(forecast_point(forecast, latest_round, is_reconstruction(matches_data, rules.season, final_date)))
+        final_matches = (
+            zone_match_impacts(previous[1], rules.zones, played_between(season_all, previous[0], final_date, finished))
+            if previous
+            else []
+        )
+        points.append(
+            forecast_point(
+                forecast, latest_round, is_reconstruction(matches_data, rules.season, final_date), final_matches
+            )
+        )
     return CompetitionHistory(
         competition=forecast.competition,
         season=forecast.season,

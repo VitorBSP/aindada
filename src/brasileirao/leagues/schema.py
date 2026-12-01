@@ -104,6 +104,24 @@ class HistoryTeam(BaseModel):
     stages: dict[str, float] | None = None
 
 
+class HistoryMatchImpact(BaseModel):
+    """Efeito do resultado real de um jogo nas zonas, medido nas simulações do ponto anterior (jogo ainda em aberto).
+
+    `impacts[clube][zona]` = P(zona | resultado real) − P(zona). Só entra o que passa de 0,5 p.p. O que sobra é
+    interação entre jogos, reavaliação de força e ruído de Monte Carlo (a força não é separada aqui).
+    """
+
+    match_id: str
+    round: int | None
+    home_id: str
+    away_id: str
+    home_goals: int = Field(ge=0)
+    away_goals: int = Field(ge=0)
+    outcome: Literal["home", "draw", "away"]
+    outcome_probability: float = Field(ge=0, le=1)
+    impacts: dict[str, dict[str, float]]
+
+
 class HistoryPoint(BaseModel):
     round: int = Field(ge=1)
     reference_date: str
@@ -111,6 +129,7 @@ class HistoryPoint(BaseModel):
     observed_matches: int = Field(ge=0)
     n_simulations: int = Field(ge=1)
     teams: dict[str, HistoryTeam]
+    matches: list[HistoryMatchImpact] = Field(default_factory=list)
 
 
 class CompetitionHistory(BaseModel):

@@ -18,7 +18,7 @@ from brasileirao.leagues.history import build_history, round_end_dates
 from brasileirao.leagues.ingest import CompositionError, conference
 from brasileirao.leagues.ranking import add_results, empty_head_to_head, resolve_order, validate_tiebreak_order
 from brasileirao.leagues.rules import Zone, load_league_rules
-from brasileirao.leagues.schema import CompetitionHistory, LeagueForecast
+from brasileirao.leagues.schema import CompetitionHistory, HistoryPoint, LeagueForecast
 from brasileirao.leagues.sources import SourceFormatError, parse_football_data, parse_openfootball
 from brasileirao.pipeline import ModelConfig
 
@@ -401,3 +401,63 @@ def test_artifact_with_unreadable_history_is_rejected(history_inputs: tuple, tmp
     assert any(
         "history.json fora do esquema" in item for item in check_artifact(site, None, TODAY, forecast.competition)
     )
+
+
+# ---------------------------------------------------------------- atribuição por jogo (history.json, `matches`)
+
+
+def test_history_points_after_the_first_carry_match_impacts(history_inputs: tuple) -> None:
+    _, history, _ = history_inputs
+    assert all(point.matches for point in history.points[1:])
+
+
+def test_history_first_point_has_no_previous_simulation_to_measure_against(history_inputs: tuple) -> None:
+    _, history, _ = history_inputs
+    assert history.points[0].matches == []
+
+
+def test_match_impacts_cover_only_games_played_between_the_two_points(history_inputs: tuple) -> None:
+    _, history, matches = history_inputs
+    last, before = history.points[-1], history.points[-2]
+    dates = matches.set_index("match_id")["match_date"].dt.date
+    days = [dates[impact.match_id] for impact in last.matches]
+    assert all(
+        date.fromisoformat(before.reference_date) < day <= date.fromisoformat(last.reference_date) for day in days
+    )
+
+
+def test_match_impacts_use_the_real_result(history_inputs: tuple) -> None:
+    _, history, matches = history_inputs
+    real = matches.set_index("match_id")
+    impact = history.points[-1].matches[0]
+    assert (impact.home_goals, impact.away_goals) == (
+        int(real.loc[impact.match_id, "home_goals"]),
+        int(real.loc[impact.match_id, "away_goals"]),
+    )
+
+
+def test_match_impact_outcome_probability_is_a_probability(history_inputs: tuple) -> None:
+    _, history, _ = history_inputs
+    assert all(0 < impact.outcome_probability <= 1 for point in history.points for impact in point.matches)
+
+
+def test_gate_rejects_impact_for_unknown_zone(history_inputs: tuple) -> None:
+    forecast, history, _ = history_inputs
+    point = history.points[-1].model_copy(deep=True)
+    club = next(iter(point.teams))
+    point.matches[0].impacts[club] = {"inventada": 0.1}
+    assert any(
+        "fora de clubes, zonas" in item for item in _findings(forecast, history, points=[*history.points[:-1], point])
+    )
+
+
+def test_history_without_match_impacts_still_loads() -> None:
+    legacy = {
+        "round": 1,
+        "reference_date": "2099-01-01",
+        "reconstructed": True,
+        "observed_matches": 1,
+        "n_simulations": 5,
+        "teams": {},
+    }
+    assert HistoryPoint.model_validate(legacy).matches == []

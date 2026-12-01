@@ -177,3 +177,12 @@ main p.rd-hint { margin: 0 0 8px; font-family: var(--sans); font-size: 12px; col
 .rd-leaders { margin: 0 0 12px; }
 .rd-tiles { margin: 0 0 12px; }
 main:focus, main:focus-visible { outline: none; }
+
+/* Jogos que mais mexeram numa disputa (Rodadas, por rodada). */
+.rd-matches { margin: 14px 0; padding: 14px 16px 12px; }
+.rd-match-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 12px; }
+.rd-match { display: grid; gap: 4px; }
+.rd-impacts { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.rd-impact { display: inline-flex; align-items: center; gap: 4px; font-size: 0.9rem; }
+.rd-impact .is-up { color: var(--signal); }
+.rd-impact .is-down { color: var(--danger); }
