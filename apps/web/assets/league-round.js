@@ -160,8 +160,14 @@
       if (title) title.textContent = info.label;
       const anyFinished = [...info.listed, ...info.rescheduled].some(hasScore);
       const stamp = info.updatedAt === null ? "" : `<p class="note round-updated"><strong>Atualizado às ${clock(info.updatedAt)} de ${escapeHtml(new Date(info.updatedAt).toLocaleDateString("pt-BR", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" }).replace("-feira", ""))} (horário de Brasília).</strong></p>`;
-      const note = info.inProgress ? `<p class="note">Não é ao vivo: cada placar entra algumas horas depois do apito. Para o placar em tempo real, veja a aba Ao vivo.</p>` : `<p class="note">Esta rodada não muda mais, a não ser que a fonte corrija um placar.</p>`;
-      body.innerHTML = `<h2 class="race-heading">${escapeHtml(headline(info))}</h2>${stamp}${note}${matchesBlock(info, Date.now())}${changesBlock(info, data, anyFinished)}`;
+      // No celular a explicação longa fica recolhida (D-048); a frase curta "não é ao vivo" continua à vista.
+      const note = info.inProgress
+        ? `<details class="note round-howto"><summary>Não é ao vivo: cada placar entra algumas horas depois do apito.</summary>
+          <p class="note">O placar aparece na atualização seguinte do site, quando a fonte de dados registra o resultado e as simulações são refeitas. Recarregue a página para ver a mais recente. Para o placar em tempo real, veja a aba Ao vivo.</p></details>`
+        : `<p class="note">Esta rodada não muda mais, a não ser que a fonte corrija um placar.</p>`;
+      const analysis = !info.inProgress && info.baseline
+        ? `<p class="note"><a href="#/rodadas/${info.number}">Análise completa da rodada ${info.number} em Rodadas</a> (recalculada com os resultados até a véspera de cada rodada; os números podem diferir um pouco dos daqui).</p>` : "";
+      body.innerHTML = `<h2 class="race-heading">${escapeHtml(headline(info))}</h2>${stamp}${note}${matchesBlock(info, Date.now())}${changesBlock(info, data, anyFinished)}${analysis}`;
     }
 
     return { id: "rodada", label: "Rodada atual", render, after };
