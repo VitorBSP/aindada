@@ -128,3 +128,57 @@ class CompetitionHistory(BaseModel):
     seed: int
     zones: list[ZoneInfo]
     points: list[HistoryPoint]
+
+
+CURRENT_ROUND_SCHEMA_VERSION = "1.0"
+CurrentRoundState = Literal["in_progress", "finished"]
+
+
+class CurrentRoundMatch(BaseModel):
+    """Jogo da rodada: encerrado com placar, ou ainda por jogar com as probabilidades do `forecast.json`."""
+
+    match_id: str
+    round: int | None
+    match_date: str
+    kickoff_utc: str | None
+    status: str
+    home_id: str
+    away_id: str
+    home_goals: int | None = Field(default=None, ge=0)
+    away_goals: int | None = Field(default=None, ge=0)
+    p_home: float | None = None
+    p_draw: float | None = None
+    p_away: float | None = None
+
+
+class CurrentRoundBaseline(BaseModel):
+    """Probabilidades das zonas antes do primeiro jogo da rodada (ponto do `history.json`: sempre reconstrução)."""
+
+    reference_date: str
+    n_simulations: int = Field(ge=1)
+    reconstructed: bool
+    zones: dict[str, dict[str, float]]
+
+
+class CurrentRoundInfo(BaseModel):
+    round_number: int = Field(ge=1)
+    state: CurrentRoundState
+    starts_on: str
+    ends_on: str
+    match_ids: list[str]
+    rescheduled_match_ids: list[str]
+    matches: list[CurrentRoundMatch]
+    baseline: CurrentRoundBaseline | None = None
+
+
+class LeagueCurrentRound(BaseModel):
+    """`data/current-round.json` das ligas: a rodada em andamento (ou a última encerrada) e o que mudou nela."""
+
+    schema_version: str = CURRENT_ROUND_SCHEMA_VERSION
+    competition: str
+    season: int
+    updated_at: str
+    reference_date: str
+    model_version: str
+    data_version: str
+    round: CurrentRoundInfo | None = None

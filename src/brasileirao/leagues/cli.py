@@ -12,12 +12,13 @@ from pathlib import Path
 from brasileirao.config import PATHS, SimulationConfig
 from brasileirao.contracts import BRASILIA_TIMEZONE
 from brasileirao.data_pipeline.clubs import load_club_registry
+from brasileirao.leagues.current_round import build_current_round
 from brasileirao.leagues.forecast import LEAGUE_MODEL_CONFIG, LEAGUE_MODEL_VERSION, build_forecast
-from brasileirao.leagues.gate import HISTORY_FILE_NAME, check_artifact, summary_line
+from brasileirao.leagues.gate import CURRENT_ROUND_FILE_NAME, HISTORY_FILE_NAME, check_artifact, summary_line
 from brasileirao.leagues.history import HISTORY_SIMULATIONS, build_history
 from brasileirao.leagues.ingest import LeaguePins, compose, load_league_pins, read_silver, write_silver
 from brasileirao.leagues.rules import LeagueRules, load_league_rules
-from brasileirao.leagues.schema import LeagueForecast
+from brasileirao.leagues.schema import CompetitionHistory, LeagueForecast
 from brasileirao.leagues.sources import fetch_football_data, fetch_openfootball
 from brasileirao.leagues.validation import backtest_summary, run_tuning
 from brasileirao.logging_utils import configure_logging
@@ -164,6 +165,26 @@ def command_history(arguments: argparse.Namespace) -> None:
     print(f"{pins.code}: histórico em {target} ({len(history.points)} pontos, {history.n_simulations} simulações cada)")
 
 
+def command_current_round(arguments: argparse.Namespace) -> None:
+    """Rodada atual (ou última) e o que mudou nela. Opcional: sem o arquivo, o site sai sem a aba."""
+    pins = _pins(arguments.league)
+    forecast_dir = PATHS.league_data(pins.code) / "forecast"
+    target = forecast_dir / CURRENT_ROUND_FILE_NAME
+    target.unlink(missing_ok=True)
+    matches_data, _ = read_silver(PATHS.league_data(pins.code) / "silver")
+    forecast = LeagueForecast.model_validate_json((forecast_dir / "forecast.json").read_text(encoding="utf-8"))
+    history_path = forecast_dir / HISTORY_FILE_NAME
+    history = (
+        CompetitionHistory.model_validate_json(history_path.read_text(encoding="utf-8"))
+        if history_path.exists()
+        else None
+    )
+    current = build_current_round(matches_data, forecast, history)
+    target.write_text(current.model_dump_json() + "\n", encoding="utf-8")
+    label = f"rodada {current.round.round_number} ({current.round.state})" if current.round else "sem rodada"
+    print(f"{pins.code}: rodada atual em {target} ({label})")
+
+
 def command_export_web(arguments: argparse.Namespace) -> None:
     target_dir = Path(arguments.target)
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -173,6 +194,9 @@ def command_export_web(arguments: argparse.Namespace) -> None:
     if (forecast_dir / HISTORY_FILE_NAME).exists():
         shutil.copyfile(forecast_dir / HISTORY_FILE_NAME, target_dir / HISTORY_FILE_NAME)
         print(f"exportado em {target_dir / HISTORY_FILE_NAME}")
+    if (forecast_dir / CURRENT_ROUND_FILE_NAME).exists():
+        shutil.copyfile(forecast_dir / CURRENT_ROUND_FILE_NAME, target_dir / CURRENT_ROUND_FILE_NAME)
+        print(f"exportado em {target_dir / CURRENT_ROUND_FILE_NAME}")
     if copy_examples(forecast_dir, target_dir):
         print(f"exportado em {target_dir / EXAMPLES_FILE_NAME}")
 
@@ -214,6 +238,9 @@ def build_parser() -> argparse.ArgumentParser:
     history.add_argument("--simulations", type=int, default=HISTORY_SIMULATIONS)
     history.add_argument("--seed", type=int, default=None, help="padrão: a semente do forecast.json")
     history.set_defaults(handler=command_history)
+
+    current = commands.add_parser("current-round", help="rodada atual com o que mudou desde o início dela")
+    current.set_defaults(handler=command_current_round)
 
     export = commands.add_parser("export-web", help="copia o forecast.json para a pasta do site")
     export.add_argument("--target", required=True)

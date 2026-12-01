@@ -4486,3 +4486,20 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Ajuste da revisão (2026-11-30)**: o avaliador do dono apontou que rodar PD com `auto=true` usaria a janela da
   Série A, e que um monitor ativo seguraria os outros. Agora a fila do `watch-live-scores.yml` é uma por liga
   (`watch-live-scores-<liga>`) e a janela automática só vale para BSA; nas outras ligas vale a duração informada.
+
+## Rodada atual nas ligas europeias (2026-12-01)
+
+- **Pedido do dono**: levar para as outras competições o que a Série A tem (bolinha de ao vivo, rodada a rodada, rodada atual).
+- **Rodada a rodada**: as ligas já tinham a aba "Rodadas" (`history.json`, `competition.js`); não mudou. Fica de fora a
+  atribuição por jogo da Série A (`results_only` em `build_round_review`), que pede um pipeline próprio para as ligas.
+- **O que mudou**: `src/brasileirao/leagues/current_round.py` e comando `brasileirao.leagues.cli <liga> current-round`
+  (gera `data/current-round.json`: rodada atual ou última encerrada, jogos com placar ou probabilidade e o ponto de
+  partida das zonas vindo do `history.json`); `schema.py` (`LeagueCurrentRound`); `gate.py` (`check_current_round`,
+  arquivo permitido em `data/`); `apps/web/assets/league-round.js` e a aba "Rodada atual" em `apps/web-ligas`;
+  `publish-site.yml` (passo opcional, com cópia em `infrastructure/github-workflows/`); bolinha na aba em
+  `league-live.js`.
+- **Evidência**: `pytest` 1180 passando (14 testes novos do gerador e do gate, 7 do JS em Node); `ruff` e `mypy`
+  limpos. Não rodei o gerador com dados reais das ligas nem abri o navegador.
+- **Dados públicos**: o arquivo expõe placares encerrados da rodada, fatos de partida da temporada exibida, com a
+  atribuição da fonte (`public_display_derived`; football-data.org e openfootball já creditados no `forecast.json`).
+- **Próximo**: Agente 06 revisar; Agente 05 conferir a aba em 375 px com dados reais depois do próximo `publish-site`.

@@ -9,13 +9,21 @@ from pathlib import Path
 from typing import Any
 
 from brasileirao.contracts import BRASILIA_TIMEZONE, PUBLISHABLE_LICENSE_STATUSES, AllowedUse, LicenseStatus
-from brasileirao.leagues.schema import HISTORY_SCHEMA_VERSION, LEAGUE_SCHEMA_VERSION, CompetitionHistory, LeagueForecast
+from brasileirao.leagues.schema import (
+    CURRENT_ROUND_SCHEMA_VERSION,
+    HISTORY_SCHEMA_VERSION,
+    LEAGUE_SCHEMA_VERSION,
+    CompetitionHistory,
+    LeagueCurrentRound,
+    LeagueForecast,
+)
 from brasileirao.ratings.examples import EXAMPLES_FILE_NAME, check_examples_file
 
 TOLERANCE = 1e-6
 FORBIDDEN_DIRS = ("raw", "silver", "gold", "snapshots", "editorial")
 HISTORY_FILE_NAME = "history.json"
-ALLOWED_DATA_FILES = frozenset({"forecast.json", HISTORY_FILE_NAME, EXAMPLES_FILE_NAME})
+CURRENT_ROUND_FILE_NAME = "current-round.json"
+ALLOWED_DATA_FILES = frozenset({"forecast.json", HISTORY_FILE_NAME, CURRENT_ROUND_FILE_NAME, EXAMPLES_FILE_NAME})
 HISTORY_TOLERANCE = 5e-3
 
 
@@ -112,6 +120,49 @@ def check_history(
     return findings
 
 
+def check_current_round(current: LeagueCurrentRound, forecast: LeagueForecast, competition: str) -> list[str]:
+    """Contrato do `current-round.json`: mesma edição do forecast, jogos coerentes e placar só em jogo encerrado."""
+    findings: list[str] = []
+    if current.schema_version != CURRENT_ROUND_SCHEMA_VERSION:
+        findings.append(f"current-round: schema_version {current.schema_version} != {CURRENT_ROUND_SCHEMA_VERSION}")
+    if current.competition != competition:
+        findings.append(f"current-round de {current.competition} publicado em /{competition}/")
+    if (current.model_version, current.data_version, current.reference_date) != (
+        forecast.model_version,
+        forecast.data_version,
+        forecast.reference_date,
+    ):
+        findings.append("current-round: modelo, dados ou data diferentes do forecast.json")
+    info = current.round
+    if info is None:
+        return findings
+    clubs = {team.club_id for team in forecast.teams}
+    zone_ids = {zone.zone_id for zone in forecast.zones}
+    by_id = {match.match_id: match for match in info.matches}
+    if len(by_id) != len(info.matches):
+        findings.append("current-round: match_id repetido")
+    if not set(info.match_ids) | set(info.rescheduled_match_ids) <= set(by_id):
+        findings.append("current-round: lista de jogos cita jogo ausente")
+    for match in info.matches:
+        if not {match.home_id, match.away_id} <= clubs:
+            findings.append(f"current-round {match.match_id}: clube fora da edição")
+        scored = match.home_goals is not None and match.away_goals is not None
+        if (match.status == "finished") != scored:
+            findings.append(f"current-round {match.match_id}: placar e status não batem")
+        if match.status != "finished" and not math.isclose(
+            (match.p_home or -1) + (match.p_draw or -1) + (match.p_away or -1), 1.0, abs_tol=1e-6
+        ):
+            findings.append(f"current-round {match.match_id}: 1X2 ausente ou não soma 1")
+    if info.baseline is not None:
+        if set(info.baseline.zones) != clubs:
+            findings.append("current-round: baseline com clubes diferentes da previsão")
+        elif any(set(values) != zone_ids for values in info.baseline.zones.values()):
+            findings.append("current-round: baseline com zonas diferentes da previsão")
+        if date.fromisoformat(info.baseline.reference_date) >= date.fromisoformat(info.starts_on):
+            findings.append("current-round: baseline não é anterior ao início da rodada")
+    return findings
+
+
 def check_forecast(forecast: LeagueForecast, sources: dict[str, Any], today: date) -> list[str]:
     findings = check_forecast_core(forecast, today)
     reference_date = date.fromisoformat(forecast.reference_date)
@@ -186,6 +237,14 @@ def check_artifact(
                     today,
                 )
             )
+    current_path = site_dir / "data" / CURRENT_ROUND_FILE_NAME
+    if current_path.exists():
+        try:
+            current = LeagueCurrentRound.model_validate_json(current_path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            findings.append(f"current-round.json fora do esquema: {type(error).__name__}")
+        else:
+            findings.extend(check_current_round(current, forecast, competition))
     return findings
 
 

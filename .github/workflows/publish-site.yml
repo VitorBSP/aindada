@@ -237,6 +237,9 @@ jobs:
               # Histórico rodada a rodada (reconstrução, R18): opcional. Se falhar ou passar de 12 min, o site sai sem a aba Rodadas.
               timeout 720 python -m brasileirao.leagues.cli "$league" history --simulations "$COMPETITION_HISTORY_SIMULATIONS" \
                 || echo "::warning::$league: histórico não gerado; o site sai sem a aba Rodadas"
+              # Rodada atual: opcional. Se falhar, a aba mostra o aviso de que não há rodada para mostrar.
+              python -m brasileirao.leagues.cli "$league" current-round \
+                || echo "::warning::$league: rodada atual não gerada"
               rm -rf "$site"
               cp -r apps/web-ligas "$site"
               rm -rf "$site/data"
