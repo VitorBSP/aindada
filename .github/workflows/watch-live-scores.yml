@@ -103,11 +103,11 @@ jobs:
         run: |
           [[ "$COMPETITION_INPUT" =~ ^(BSA|PL|PD|SA|BL1|FL1|CL)$ ]] || { echo "competition inválida"; exit 1; }
           if [[ "$ONCE_INPUT" == "true" ]]; then
-            python -I -u scripts/update_live_scores.py --watch --interval "$INTERVAL_INPUT" --competition "$COMPETITION_INPUT" --once
+            python -I -u scripts/update_live_scores.py --watch --interval "$INTERVAL_INPUT" --competition "$COMPETITION_INPUT" --history --once
             exit 0
           fi
           set +e
-          timeout --signal=INT "${DURATION_INPUT}m" python -I -u scripts/update_live_scores.py --watch --interval "$INTERVAL_INPUT" --competition "$COMPETITION_INPUT"
+          timeout --signal=INT "${DURATION_INPUT}m" python -I -u scripts/update_live_scores.py --watch --interval "$INTERVAL_INPUT" --competition "$COMPETITION_INPUT" --history
           code=$?
           set -e
           if [[ "$code" -eq 0 || "$code" -eq 124 || "$code" -eq 130 ]]; then
