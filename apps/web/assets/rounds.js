@@ -42,6 +42,7 @@
     overviewMode: "race",
     teamMetric: {},
     teamChartMode: "probs",
+    teamRound: {},
     compare: null,
     compareMetric: "title",
     compareRound: null,
@@ -245,13 +246,17 @@
   }) {
     const views = review.rounds;
     const narrow = main.clientWidth < 560;
-    const width = narrow ? 380 : 620;
-    const height = narrow ? 210 : 230;
+    const width = narrow ? 360 : 620;
+    const height = narrow ? 184 : 230;
     const left = 36;
     const right = showEndValues ? (narrow ? 76 : 96) : (narrow ? 56 : 74);
     const top = 14;
     const bottom = 24;
     const [low, high] = domain;
+    const visual = window.AIndaDaVisual;
+    const isShare = low === 0 && high === 1 && !invert;
+    const valid = (value) => Number.isFinite(value) && (!isShare || visual.probability(value));
+    const display = (value) => valid(value) ? (isShare ? visual.formatProbability(value) : format(value)) : "–";
     const x = (index) => left + (views.length <= 1 ? 0 : (index / (views.length - 1)) * (width - left - right));
     const y = (value) => {
       const share = (value - low) / ((high - low) || 1);
@@ -271,13 +276,13 @@
     }).join("");
 
     const endPoints = series.map((item) => {
-      const index = item.values.map((value) => value !== null && value !== undefined).lastIndexOf(true);
+      const index = item.values.map(valid).lastIndexOf(true);
       return index < 0 ? null : { x: x(index), y: y(item.values[index]), value: item.values[index] };
     });
     const labelY = spreadLabels(endPoints.map((point) => point ? point.y : null), 15, top + 6, height - bottom - 2);
     const lines = series.map((item, seriesIndex) => {
       const style = styles[seriesIndex % styles.length];
-      const points = item.values.map((value, index) => value === null || value === undefined ? null : [x(index), y(value)]);
+      const points = item.values.map((value, index) => valid(value) ? [x(index), y(value)] : null);
       let path = "";
       points.forEach((point, index) => {
         if (!point) return;
@@ -288,68 +293,85 @@
       const endText = end
         ? `<text class="series-label" x="${end.x + 8}" y="${labelY[seriesIndex] + 4}" style="fill:${style.color}">${escapeHtml(item.label)}${showEndValues ? ` ${escapeHtml(format(end.value))}` : ""}</text>`
         : "";
-      return `<path d="${path}" fill="none" stroke="${style.color}" stroke-width="2.2" stroke-dasharray="${style.dash}" stroke-linejoin="round" stroke-linecap="round"/>${endDot}${endText}`;
+      const singles = points.map((point, index) => point && !points[index - 1] && !points[index + 1] ? markerShape(style.marker, point[0], point[1], style.color) : "").join("");
+      return `<path d="${path}" fill="none" stroke="${style.color}" stroke-width="2.2" stroke-dasharray="${style.dash}" stroke-linejoin="round" stroke-linecap="round"/>${singles}${endDot}${endText}`;
     }).join("");
 
     const activeIdx = initialIndex !== null && initialIndex >= 0 && initialIndex < views.length ? initialIndex : views.length - 1;
     const sameClub = series.every((item) => item.club && item.club === series[0].club);
 
+    const describe = (index) => {
+      const view = views[index];
+      return `${roundLabel(view)} · ${formatDate(view.reference_date)} · ${series.map((item) => `${item.label}: ${display(item.values[index])}`).join(" · ")}`;
+    };
+    const markers = (index) => series.map((item, seriesIndex) => valid(item.values[index]) ? markerShape(styles[seriesIndex % styles.length].marker, x(index), y(item.values[index]), styles[seriesIndex % styles.length].color) : "").join("");
     const buildReadout = (index) => {
       const view = views[index];
+      const previous = views[index - 1];
       const shared = sameClub && view.round_number !== 0 ? clubMatches(view, series[0].club) : [];
       const clubNow = sameClub && hasTable(view) && view.teams[series[0].club] ? view.teams[series[0].club] : null;
-      const head = sameClub && clubNow
-        ? `<strong>${shortRoundLabel(view)} · ${positionText(clubNow)} (${clubNow.points ?? "–"} pts)</strong>${shared.length ? `<span class="rr-readout-game">${shared.map(escapeHtml).join(" · ")}</span>` : ""}`
-        : `<strong>${roundLabel(view)}</strong><span class="rr-readout-date">${formatShortDate(view.reference_date)}</span>`;
+      const head = `<strong>${roundLabel(view)} · ${formatShortDate(view.reference_date)}</strong>${clubNow ? `<span>${positionText(clubNow)} · ${clubNow.points ?? "–"} pts</span>` : ""}${shared.length ? `<span class="rr-readout-game">${shared.map(escapeHtml).join(" · ")}</span>` : ""}`;
       const items = series.map((item, seriesIndex) => {
         const style = styles[seriesIndex % styles.length];
-        const value = item.values[index] === null || item.values[index] === undefined ? "–" : format(item.values[index]);
-        return `<span class="rr-readout-item"><i class="rr-dot" style="background:${style.color}"></i>${escapeHtml(item.label)} <strong>${escapeHtml(value)}</strong></span>`;
+        const value = item.values[index];
+        const version = view.model_version || review.model_version;
+        const previousVersion = previous?.model_version || review.model_version;
+        const delta = isShare && previous ? visual.comparableDelta(value, item.values[index - 1], version, previousVersion, view.round_number, previous.round_number) : null;
+        const deltaLabel = delta === null ? "" : `<small class="rr-reading-delta">${delta > 0 ? "+" : ""}${delta.toFixed(1).replace(".", ",")} p.p. vs R${previous.round_number}</small>`;
+        return `<div class="rr-readout-item rr-reading-card"><span class="rr-reading-name"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 6H21" stroke="${style.color}" stroke-width="2" stroke-dasharray="${style.dash}"/></svg>${escapeHtml(item.label)}</span><strong data-reading-index="${seriesIndex}"><span aria-hidden="true" data-metric-visible>${escapeHtml(display(value))}</span><span class="visually-hidden" data-metric-final>${escapeHtml(display(value))}</span></strong>${deltaLabel}</div>`;
       }).join("");
-      return `<div class="rr-readout-head">${head}</div><div class="rr-readout-items">${items}</div>`;
+      return `<div class="rr-readout-head">${head}</div><div class="rr-readout-items">${items}</div><small class="rr-reading-source">Revisão por rodada${review.model_version ? ` · modelo ${escapeHtml(review.model_version)}` : ""}${review.data_until ? ` · dados até ${formatDate(review.data_until)}` : ""}</small>`;
     };
 
     const chartId = chartRegistry.push({
       x: views.map((view, index) => x(index)),
-      width,
-      buildReadout,
-      onFocus,
+      width, buildReadout, describe, markers, onFocus, series, display, activeIndex: activeIdx,
     }) - 1;
 
-    const columnWidth = (width - left - right) / Math.max(views.length - 1, 1);
-    const hover = views.map((view, index) => {
-      const desc = series.map((item) => `${item.label}: ${item.values[index] === null || item.values[index] === undefined ? "–" : format(item.values[index])}`).join(" · ");
-      return `<rect class="hit" data-index="${index}" x="${x(index) - columnWidth / 2}" y="${top}" width="${Math.max(columnWidth, 6)}" height="${height - top - bottom}"><title>${roundLabel(view)} (${formatDate(view.reference_date)}): ${escapeHtml(desc)}</title></rect>`;
-    }).join("");
-
     const ruleX = x(activeIdx);
-    return `<div class="series-wrap" data-chart="${chartId}">
-      <svg class="chart series-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(ariaLabel)}">${grid}${ticks}${lines}<line class="tip-rule" x1="${ruleX}" x2="${ruleX}" y1="${top}" y2="${height - bottom}"/>${hover}</svg>
-      ${readout ? `<div class="rr-readout" aria-live="polite">${buildReadout(activeIdx)}</div>` : ""}
+    return `<div class="series-wrap rr-interactive" data-chart="${chartId}">
+      ${readout ? `<div class="rr-readout rr-reading">${buildReadout(activeIdx)}</div>` : ""}
+      <svg class="chart series-chart" viewBox="0 0 ${width} ${height}" role="slider" tabindex="0" aria-label="${escapeHtml(ariaLabel)}" aria-valuemin="0" aria-valuemax="${views.length - 1}" aria-valuenow="${activeIdx}" aria-valuetext="${escapeHtml(describe(activeIdx))}">${grid}${ticks}${lines}<line class="tip-rule" x1="${ruleX}" x2="${ruleX}" y1="${top}" y2="${height - bottom}"/><g class="rr-active-points" aria-hidden="true">${markers(activeIdx)}</g></svg>
+      <p class="rr-chart-instruction">Toque, arraste ou use as setas do teclado. Home/End: primeira/última rodada.</p>
     </div>`;
   }
 
-  function focusChartIndex(wrap, index, notify = true) {
+  function focusChartIndex(wrap, index, notify = true, animate = false) {
     if (!wrap) return;
     const data = chartRegistry[Number(wrap.dataset.chart)];
     if (!data) return;
     const clamped = Math.max(0, Math.min(data.x.length - 1, index));
+    const previous = data.activeIndex;
+    if (previous === clamped) return;
+    data.activeIndex = clamped;
     const rule = wrap.querySelector(".tip-rule");
     if (rule) {
       rule.setAttribute("x1", data.x[clamped]);
       rule.setAttribute("x2", data.x[clamped]);
     }
+    const svg = wrap.querySelector("svg.series-chart");
+    svg.setAttribute("aria-valuenow", String(clamped));
+    svg.setAttribute("aria-valuetext", data.describe(clamped));
+    wrap.querySelector(".rr-active-points").innerHTML = data.markers(clamped);
     const readout = wrap.querySelector(".rr-readout");
-    if (readout) readout.innerHTML = data.buildReadout(clamped);
+    if (readout) {
+      readout.innerHTML = data.buildReadout(clamped);
+      if (animate) readout.querySelectorAll("[data-reading-index]").forEach((element) => {
+        const item = data.series[Number(element.dataset.readingIndex)];
+        window.AIndaDaVisual.animate(element, item.values[clamped], data.display, { from: item.values[previous] });
+      });
+    }
     if (notify && data.onFocus) data.onFocus(clamped);
   }
 
   function bindCharts() {
     main.querySelectorAll(".series-wrap[data-chart]").forEach((wrap) => {
       const data = chartRegistry[Number(wrap.dataset.chart)];
-      if (!data) return;
-      const svg = wrap.querySelector("svg");
-      const pickIndex = (event) => {
+      if (!data || wrap.dataset.bound) return;
+      wrap.dataset.bound = "true";
+      const svg = wrap.querySelector("svg.series-chart");
+      let pointer = null;
+      const pickIndex = (event, animate = false) => {
         const box = svg.getBoundingClientRect();
         if (!box.width) return;
         const localX = ((event.clientX - box.left) / box.width) * data.width;
@@ -357,10 +379,22 @@
         for (let i = 1; i < data.x.length; i += 1) {
           if (Math.abs(data.x[i] - localX) < Math.abs(data.x[best] - localX)) best = i;
         }
-        focusChartIndex(wrap, best, true);
+        focusChartIndex(wrap, best, true, animate);
       };
-      svg.addEventListener("pointermove", pickIndex);
-      svg.addEventListener("pointerdown", pickIndex);
+      svg.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pointer = event.pointerId;
+        svg.setPointerCapture?.(pointer);
+        pickIndex(event, true);
+      });
+      svg.addEventListener("pointermove", (event) => { if (pointer === event.pointerId || event.pointerType === "mouse") pickIndex(event); });
+      for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) svg.addEventListener(eventName, () => { pointer = null; });
+      svg.addEventListener("keydown", (event) => {
+        const next = { ArrowLeft: data.activeIndex - 1, ArrowDown: data.activeIndex - 1, ArrowRight: data.activeIndex + 1, ArrowUp: data.activeIndex + 1, Home: 0, End: data.x.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        focusChartIndex(wrap, next, true, true);
+      });
     });
   }
 
@@ -927,29 +961,33 @@
     const openLabel = metric === "relegation" ? "Queda (Z4)" : METRIC_TITLES[metric];
     const openClass = metric === "relegation" ? "is-danger" : "is-lib";
     const journey = buildTeamJourney(clubId, metric);
+    const selectedIndex = views.findIndex((view) => view.round_number === ui.teamRound[clubId]);
+    const keepRound = { initialIndex: selectedIndex, onFocus: (index) => { ui.teamRound[clubId] = views[index].round_number; } };
 
     const chartHtml = chartMode === "probs"
       ? seriesChart({
           series: [
-            { label: "Título", club: clubId, values: views.map((view) => view.teams[clubId].title) },
-            { label: "G4", club: clubId, values: views.map((view) => view.teams[clubId].top4) },
-            { label: "Z4", club: clubId, values: views.map((view) => view.teams[clubId].relegation) },
+            { label: "Título", club: clubId, values: views.map((view) => view.teams[clubId]?.title ?? null) },
+            { label: "G4", club: clubId, values: views.map((view) => view.teams[clubId]?.top4 ?? null) },
+            { label: "Z4", club: clubId, values: views.map((view) => view.teams[clubId]?.relegation ?? null) },
           ],
           domain: [0, 1],
           format: shareFormat,
           styles: TEAM_SERIES,
+          ...keepRound,
           ariaLabel: `Probabilidades de título, G4 e rebaixamento de ${clubName(clubId)} por rodada`,
           guides: [{ value: 0, label: "0%" }, { value: 0.5, label: "50%" }, { value: 1, label: "100%" }],
         })
       : seriesChart({
           series: [
-            { label: "Real", club: clubId, values: views.map((view) => hasTable(view) ? view.teams[clubId].position : null) },
-            { label: "Proj.", club: clubId, values: views.map((view) => view.teams[clubId].expected_position) },
+            { label: "Real", club: clubId, values: views.map((view) => hasTable(view) ? view.teams[clubId]?.position ?? null : null) },
+            { label: "Proj.", club: clubId, values: views.map((view) => view.teams[clubId]?.expected_position ?? null) },
           ],
           domain: [1, 20],
           invert: true,
           format: positionFormat,
           styles: POS_SERIES,
+          ...keepRound,
           ariaLabel: `Posição real e posição final projetada de ${clubName(clubId)} por rodada`,
           guides: [{ value: 1, label: "1º" }, { value: 4, label: "G4" }, { value: 17, label: "Z4" }, { value: 20, label: "20º" }],
         });
@@ -976,7 +1014,7 @@
             <div class="rr-card-head">
               <div>
                 <h2 class="rr-h">${chartMode === "probs" ? `Probabilidades · ${escapeHtml(clubName(clubId))}` : "Posição real vs. projeção"}</h2>
-                <p class="rr-sub">Passe o mouse ou arraste o dedo para inspecionar</p>
+                <p class="rr-sub">Selecione uma rodada para ler seus valores</p>
               </div>
               <div class="rr-seg" role="group" aria-label="Métrica do gráfico">
                 <button type="button" data-team-chart="probs" aria-pressed="${chartMode === "probs"}">Probabilidades</button>
@@ -1045,9 +1083,9 @@
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.jumpIdx);
         const wrap = main.querySelector("#rr-team-chart-card .series-wrap");
-        focusChartIndex(wrap, idx, false);
+        focusChartIndex(wrap, idx, true, true);
         main.querySelectorAll(".rr-vtl-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
-        if (window.innerWidth < 900 && wrap) wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (window.innerWidth < 900 && wrap) wrap.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest" });
       });
     });
   }
@@ -1181,7 +1219,7 @@
       if (titleEl) titleEl.textContent = rv.round_number === 0 ? "Foto da pré-temporada" : `Foto da Rodada ${rv.round_number}`;
       if (dateEl) dateEl.textContent = formatDate(rv.reference_date);
       if (tbodyEl) tbodyEl.innerHTML = compareSnapshotRowsHtml(roundIdx, selected, metric, ui.compareTableMode);
-      if (sliderEl && Number(sliderEl.value) !== roundIdx) sliderEl.value = String(roundIdx);
+      if (sliderEl) { if (Number(sliderEl.value) !== roundIdx) sliderEl.value = String(roundIdx); sliderEl.setAttribute("aria-valuetext", `${roundLabel(rv)} · ${formatDate(rv.reference_date)}`); }
       if (labelEl) labelEl.textContent = shortRoundLabel(rv);
       if (updateChart) {
         const wrap = main.querySelector("#rr-cmp-chart-card .series-wrap");
@@ -1199,7 +1237,7 @@
           <div class="rr-card-head">
             <div>
               <h2 class="rr-h">Evolução comparada (${escapeHtml(info.short)})</h2>
-              <p class="rr-sub">Passe o mouse ou dê play para acompanhar a foto da rodada</p>
+              <p class="rr-sub">Selecione a rodada; gráfico e tabela permanecem sincronizados</p>
             </div>
           </div>
           ${seriesChart({
@@ -1207,13 +1245,13 @@
             format,
             ariaLabel: `${info.label} por rodada: ${selected.map(clubName).join(", ")}`,
             initialIndex: roundIdx,
-            readout: false,
+            readout: true,
             onFocus: (idx) => { stopPlayback(); updatePlayButton(); syncRound(idx, false); },
             ...chartOptions,
           })}
           <div class="rr-playback">
             <button type="button" class="rr-play-btn" id="rr-cmp-play" ${views.length < 2 ? "disabled" : ""}>▶ Evoluir</button>
-            <input type="range" class="rr-slider" id="rr-cmp-slider" min="0" max="${Math.max(0, views.length - 1)}" value="${roundIdx}" aria-label="Rodada na foto comparada" ${views.length < 2 ? "disabled" : ""}>
+            <input type="range" class="rr-slider" id="rr-cmp-slider" min="0" max="${Math.max(0, views.length - 1)}" value="${roundIdx}" aria-label="Rodada na foto comparada" aria-valuetext="${escapeHtml(roundLabel(roundView))}" ${views.length < 2 ? "disabled" : ""}>
             <strong class="rr-rlabel" id="rr-cmp-rlabel">${shortRoundLabel(roundView)}</strong>
           </div>
         </section>
