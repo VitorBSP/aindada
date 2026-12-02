@@ -308,6 +308,20 @@
     const scenarios = (model.snapshot.scenarios && model.snapshot.scenarios.length ? model.snapshot.scenarios : [{ scenario_id: "none|none|none|none" }])
       .map((scenario) => ({ id: scenario.scenario_id, outcome: parseScenario(scenario.scenario_id) }));
     const { settled, draws } = plan(model, baseline);
+    const constraints = options.conditions || {};
+    const conditioned = [];
+    if (Object.keys(constraints).length) {
+      if (baseline) throw new RangeError("Cenários condicionais não podem alterar a linha de base.");
+      const allowed = new Set(draws.map((item) => item.match.match_id));
+      for (const [matchId, outcome] of Object.entries(constraints)) {
+        if (!allowed.has(matchId)) throw new RangeError("Partida não disponível para simulação.");
+        const item = draws.find((entry) => entry.match.match_id === matchId);
+        const restricted = root.AIndaDaLiveUX.conditionDistribution(item.distribution, outcome);
+        if (!restricted) throw new RangeError("Desfecho sem massa de probabilidade no modelo.");
+        item.distribution = restricted;
+        conditioned.push({ match_id: matchId, outcome, mass: restricted.mass });
+      }
+    }
 
     const basePoints = new Float64Array(size), baseWins = new Float64Array(size), baseBalance = new Float64Array(size), baseScored = new Float64Array(size);
     const duel = new Map();
@@ -425,7 +439,7 @@
         relegation: bucket.n ? bucket.relegation / bucket.n : null,
       }])),
     }));
-    return { simulations, scenarios: scenarios.length, clubs: result, track };
+    return { simulations, scenarios: scenarios.length, clubs: result, track, conditioned };
   }
 
   /* ---------------------------------------------------------------- Página */
@@ -444,6 +458,17 @@
     return rows;
   }
 
+  async function fetchHistoryPage(season, round, lastId = 0) {
+    const { supabaseUrl, supabaseAnonKey } = config();
+    if (!supabaseUrl || !supabaseAnonKey) throw new Error("sem servidor");
+    const query = new URLSearchParams({ competition: "eq.serie-a", season: `eq.${season}`, round: `eq.${round}`, id: `gt.${lastId}`, order: "id.asc", limit: "100" });
+    const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/live_round_snapshots?${query}`, { cache: "no-store", headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}`, Accept: "application/json" } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (!Array.isArray(data)) throw new Error("resposta inesperada");
+    return data;
+  }
+
   const brasiliaTime = (stamp, withSeconds = true) => new Date(stamp).toLocaleTimeString("pt-BR", {
     hour: "2-digit", minute: "2-digit", ...(withSeconds ? { second: "2-digit" } : {}), timeZone: "America/Sao_Paulo",
   });
@@ -455,10 +480,15 @@
     const longName = (clubId) => escapeHtml((teamOf.get(clubId) || { name: clubId }).name);
     const shortName = (clubId) => escapeHtml((teamOf.get(clubId) || {}).short_name || (teamOf.get(clubId) || { name: clubId }).name);
     const clubName = (clubId) => `<span class="live-name-long">${longName(clubId)}</span><span class="live-name-short" aria-hidden="true">${shortName(clubId)}</span>`;
-    const controller = { timer: null, stopped: false, signature: null, baseline: null, run: 0, rows: [], updatedAt: null, error: "" };
+    const ux = root.AIndaDaLiveUX;
+    const controller = { timer: null, stopped: false, signature: null, baseline: null, run: 0, rows: [], updatedAt: null, error: "", refreshing: false, historyRows: [], history: [], historyAvailable: false, historyRound: null, reconstructed: new Set(), selected: "", metric: "", result: null, model: null, historyBusy: false, calculatedAt: null, trackedClub: "" };
+    const matchById = new Map(snapshot.matches.map((match) => [match.match_id, match]));
+    const storage = (() => { try { return context.synthetic ? null : root.sessionStorage; } catch (error) { return null; } })();
     active = controller;
     controller.stop = () => {
       controller.stopped = true;
+      const dialog = document.getElementById("live-analysis-dialog");
+      if (dialog?.open) dialog.close();
       if (controller.timer) clearInterval(controller.timer);
       document.removeEventListener("visibilitychange", controller.onVisibility);
     };
@@ -470,14 +500,311 @@
           <button type="button" class="live-refresh" id="live-refresh">Atualizar</button>
         </div>
         <p class="live-stamp" id="live-stamp" aria-live="polite">Buscando os placares…</p>
+        <section id="live-personal" class="live-personal" aria-labelledby="live-personal-title">
+          <div class="live-personal-head"><h2 id="live-personal-title">Seu time agora</h2><span id="live-personal-status" class="live-local-note"></span></div>
+          <div class="live-personal-controls">
+            <label>Clube <select id="live-club"></select></label>
+            <label>Disputa <select id="live-metric"></select></label>
+          </div>
+          <div id="live-personal-values"><p class="note">Calculando as chances…</p></div>
+          <button type="button" class="live-refresh" id="live-share" disabled>Compartilhar ou baixar card</button>
+          <p id="live-share-status" class="live-local-note" role="status"></p>
+          <div class="live-action-row"><button type="button" class="live-refresh" id="live-scenario" disabled>Simular cenários</button><button type="button" class="live-refresh" id="live-needs" disabled>O que meu time precisa?</button><button type="button" class="live-refresh" id="live-replay" disabled>Replay da rodada</button></div>
+        </section>
+        <div class="live-extensions">
+          <section aria-labelledby="live-timeline-title"><h2 id="live-timeline-title">O que aconteceu na rodada</h2>
+            <label class="live-local-note"><input type="checkbox" id="live-timeline-mine"> Apenas jogos do clube selecionado</label>
+            <div id="live-timeline"><p class="note">Buscando observações…</p></div>
+          </section>
+          <section aria-labelledby="live-radar-title"><h2 id="live-radar-title">Radar de jogos decisivos</h2><div id="live-radar"><p class="note">Calculando…</p></div></section>
+        </div>
         <div id="live-body" aria-busy="true"></div>
         <p class="live-foot">Calculado no seu navegador com os placares de agora · ${SIMULATIONS.toLocaleString("pt-BR")} simulações · não é a edição oficial</p>
-        <details class="live-method"><summary>Como é calculado</summary><p class="note">Provisório: o oficial continua sendo a edição publicada. Jogo em andamento termina no sorteio com o placar atual mais os gols que faltam (Poisson com o xG do modelo, proporcional ao tempo que resta, ${MATCH_MINUTES} minutos com acréscimos); jogo que não começou usa as probabilidades de placar da edição. ${SIMULATIONS.toLocaleString("pt-BR")} simulações com semente fixa; empate que os critérios do Art. 15 não desfazem (cartões, sorteio) é sorteado. Libertadores e Sul-Americana aparecem como faixa entre os cenários dos outros torneios ainda em aberto. As variações comparam com o mesmo cálculo antes da rodada.</p></details>
+        <details class="live-method"><summary>Como é calculado</summary>
+          <div class="live-method-questions">${ux.methodology.map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p class="note">${escapeHtml(answer)}</p></details>`).join("")}</div><p class="note">Provisório: o oficial continua sendo a edição publicada. Jogo em andamento termina no sorteio com o placar atual mais os gols que faltam (Poisson com o xG do modelo, proporcional ao tempo que resta, ${MATCH_MINUTES} minutos com acréscimos); jogo que não começou usa as probabilidades de placar da edição. ${SIMULATIONS.toLocaleString("pt-BR")} simulações com semente fixa; empate que os critérios do Art. 15 não desfazem (cartões, sorteio) é sorteado. Libertadores e Sul-Americana aparecem como faixa entre os cenários dos outros torneios ainda em aberto. As variações comparam com o mesmo cálculo antes da rodada.</p></details>
       </section>`;
     const body = main.querySelector("#live-body");
     const stamp = main.querySelector("#live-stamp");
-    const favorite = context.favorite || "";
+    const favorite = teamOf.has(context.favorite) ? context.favorite : "";
+    controller.selected = favorite || snapshot.teams[0]?.club_id || "";
     controller.filter = "all";
+    const clubSelect = main.querySelector("#live-club");
+    const metricSelect = main.querySelector("#live-metric");
+    const share = main.querySelector("#live-share");
+    clubSelect.innerHTML = [...snapshot.teams].sort((left, right) => left.name.localeCompare(right.name, "pt-BR")).map((team) => `<option value="${escapeHtml(team.club_id)}">${escapeHtml(team.name)}</option>`).join("");
+    clubSelect.value = controller.selected;
+    metricSelect.innerHTML = ux.metrics.map((metric) => `<option value="${metric.key}">${metric.label}</option>`).join("");
+    const selectedMetric = () => ux.metrics.find((metric) => metric.key === controller.metric) || ux.metrics[0];
+
+    function currentShareData() {
+      const result = controller.result;
+      const baseline = controller.baseline;
+      if (!result || !baseline || !controller.model) return null;
+      const metric = selectedMetric();
+      const range = ux.metricRange(result.clubs.get(controller.selected), metric.key);
+      if (!range) return null;
+      const before = ux.metricRange(baseline.clubs.get(controller.selected), metric.key);
+      const latest = controller.historyRows[controller.historyRows.length - 1];
+      return { club: teamOf.get(controller.selected)?.name || controller.selected, metric: metric.label, value: ux.valueText(range, pct), before: ux.valueText(before, pct), observed: latest ? `${brasiliaTime(latest.observed_at)} (Brasília)` : "", round: controller.model.round, url: root.location.href, synthetic: Boolean(context.synthetic) };
+    }
+
+    function updatePersonal() {
+      const result = controller.result;
+      const baseline = controller.baseline;
+      if (!result || !baseline || !controller.model) return;
+      const club = result.clubs.get(controller.selected);
+      if (!club) return;
+      if (!controller.metric) controller.metric = ux.defaultMetric(club);
+      metricSelect.value = controller.metric;
+      const metric = selectedMetric();
+      const range = ux.metricRange(club, metric.key);
+      const before = ux.metricRange(baseline.clubs.get(controller.selected), metric.key);
+      const series = ux.historySeries(controller.history, controller.selected, metric.key);
+      const position = tables(controller.model).find((row) => row.club_id === controller.selected);
+      const isScalar = range && before && range.min === range.max && before.min === before.max;
+      const delta = isScalar ? (range.min - before.min) * 100 : null;
+      const deltaText = delta === null ? "" : `${delta > 0 ? "+" : ""}${delta.toFixed(1).replace(".", ",")} p.p.`;
+      const observations = controller.reconstructed.size;
+      const historyLabel = observations ? `Histórico: ${observations} observações compatíveis recalculadas + registros desta sessão.` : "Histórico desta sessão; não representa toda a rodada.";
+      main.querySelector("#live-personal-status").textContent = controller.calculatedAt ? `Cálculo ${brasiliaTime(controller.calculatedAt)}` : "";
+      main.querySelector("#live-personal-values").innerHTML = `<div class="live-personal-grid">
+        <div><div class="live-hero-label">${crest(controller.selected, 30)} ${longName(controller.selected)} · ${metric.label}</div>
+          <div class="live-hero-value" style="color:${metric.color}">${escapeHtml(ux.valueText(range, pct))}</div>
+          <p>Antes da rodada: <strong>${escapeHtml(ux.valueText(before, pct))}</strong>${deltaText ? ` · ${deltaText}` : ""}</p>
+          <div class="live-personal-summary"><div>Posição provisória<strong>${position ? position.position + "º" : "–"}</strong></div><div>Pontos se acabar assim<strong>${position ? position.points : "–"}</strong></div></div>
+          <p>${gameNote(controller.model, controller.selected)}</p>
+        </div><div><strong>Evolução na rodada</strong>${ux.chartMarkup(series, metric, pct, escapeHtml)}<p class="live-local-note">${historyLabel} ${controller.historyBusy ? "Recuperando histórico…" : ""} Estimativas de 0% ou 100% não são garantia matemática.</p></div></div>`;
+      share.disabled = !range;
+      main.querySelector("#live-scenario").disabled = !controller.model.roundMatches.some((item) => item.state !== "finished");
+      main.querySelector("#live-needs").disabled = controller.trackedClub !== controller.selected || ["libertadores", "sudamericana"].includes(metric.key);
+      updateReplayAvailability();
+      updateRadar();
+    }
+
+    function updateTimeline() {
+      const filter = main.querySelector("#live-timeline-mine").checked ? controller.selected : "";
+      const events = ux.timeline(controller.historyRows, filter, matchById);
+      const slot = main.querySelector("#live-timeline");
+      const oldScroll = slot.querySelector(".live-event-list")?.scrollTop || 0;
+      slot.innerHTML = events.length ? `<p class="live-local-note">Horários de observação do monitor, em Brasília; não são horários exatos dos gols.</p><ul class="live-event-list">${events.map((event) => {
+        const match = matchById.get(event.matchId);
+        if (!match) return "";
+        return `<li><time datetime="${new Date(event.at).toISOString()}">${brasiliaTime(event.at)}${Number.isInteger(event.minute) ? ` · ${event.minute}'` : ""}</time><strong>${longName(match.home_id)} × ${longName(match.away_id)}${event.score ? ` · ${escapeHtml(event.score)}` : ""}</strong><span>${escapeHtml(event.label)}</span></li>`;
+      }).join("")}</ul>` : `<p class="note">${controller.historyAvailable ? "Nenhuma mudança observada neste recorte." : "Histórico central indisponível. A linha do tempo será preenchida quando estiver acessível."}</p>`;
+      const list = slot.querySelector(".live-event-list");
+      if (list) list.scrollTop = oldScroll;
+      updateReplayAvailability();
+    }
+
+    function updateRadar() {
+      const slot = main.querySelector("#live-radar");
+      if (controller.trackedClub !== controller.selected) { slot.innerHTML = '<p class="note">Calculando impacto para este clube…</p>'; return; }
+      const metric = selectedMetric();
+      if (["libertadores", "sudamericana"].includes(metric.key)) { slot.innerHTML = '<p class="note">Selecione Título, G4, Permanência ou Rebaixamento para ver o impacto por resultado. Vagas continentais dependem de cenários externos.</p>'; return; }
+      const items = ux.radar(controller.result?.track, metric.key, matchById).filter((item) => item.spread >= .005).slice(0, 5);
+      slot.innerHTML = items.length ? `<p class="live-local-note">Diferença entre chances condicionadas aos resultados possíveis. Não implica causalidade. Mínimo de ${ux.MIN_OUTCOME_SAMPLES} simulações por desfecho.</p><ol class="live-radar-list">${items.map((item) => `<li><div class="live-radar-head"><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><strong>${(item.spread * 100).toFixed(1).replace(".", ",")} p.p.</strong></div><div class="live-radar-outcomes">${["H", "D", "A"].map((key) => { const option = item.options.find((entry) => entry.outcome === key); const label = key === "H" ? shortName(item.match.home_id) + " vence" : key === "D" ? "Empate" : shortName(item.match.away_id) + " vence"; return `<span>${label}<strong>${option ? pct(option.value) : "–"}</strong></span>`; }).join("")}</div>${item.partial ? '<p class="live-local-note">Amplitude parcial: desfecho raro omitido.</p>' : ""}</li>`).join("")}</ol>` : '<p class="note">Nenhum jogo tem variação estimada relevante com amostras suficientes nesta disputa.</p>';
+    }
+
+    function updateReplayAvailability() {
+      const round = controller.model?.round ?? controller.historyRound;
+      main.querySelector("#live-replay").disabled = !ux.replayObservations(controller.historyRows, snapshot, round).length;
+    }
+
+    const outcomeLabel = (match, outcome) => outcome === "H" ? `${shortName(match.home_id)} vence` : outcome === "A" ? `${shortName(match.away_id)} vence` : "Empate";
+    const dialogId = "live-analysis-dialog";
+    const showAnalysis = (title, content, onReady) => ux.openDialog(document, { id: dialogId, title, content, onReady });
+
+    function showScenario() {
+      const model = controller.model;
+      const metric = selectedMetric();
+      const clubId = controller.selected;
+      if (!model || !controller.result) return;
+      const current = ux.valueText(ux.metricRange(controller.result.clubs.get(clubId), metric.key), pct);
+      const calculated = controller.calculatedAt;
+      const open = model.roundMatches.filter((item) => item.state !== "finished");
+      if (!open.length) return;
+      const options = open.map((item) => `<label class="live-scenario-match"><span><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><small>${item.state === "scheduled" ? "A jogar" : `${item.homeGoals} × ${item.awayGoals} · ${item.minute ?? "–"}'`}</small></span><select data-condition="${escapeHtml(item.match.match_id)}"><option value="">Modelo atual</option>${["H", "D", "A"].map((key) => `<option value="${key}">${outcomeLabel(item.match, key)}</option>`).join("")}</select></label>`).join("");
+      showAnalysis("Simulador condicionado ao Ao vivo", `<p class="note">Cenário hipotético de ${longName(clubId)} · ${metric.label}. Estado congelado às ${brasiliaTime(calculated)}. Partidas encerradas e gols já observados são preservados; somente os desfechos dos jogos em aberto podem ser condicionados.</p><div class="live-scenario-form">${options}</div><button type="button" class="btn-primary live-dialog-action" data-run-scenario>Calcular cenário</button><div class="live-dialog-result" data-scenario-result role="status">Chance atual: <strong>${escapeHtml(current)}</strong></div>`, (dialog) => {
+        const action = dialog.querySelector("[data-run-scenario]");
+        const output = dialog.querySelector("[data-scenario-result]");
+        action.addEventListener("click", async () => {
+          action.disabled = true;
+          output.textContent = "Calculando…";
+          try {
+            const conditions = ux.selectedConditions(open, Object.fromEntries([...dialog.querySelectorAll("[data-condition]")].map((input) => [input.dataset.condition, input.value])));
+            if (!Object.keys(conditions).length) { output.textContent = `Sem restrições: ${current}`; return; }
+            const result = await simulate(model, { conditions });
+            if (!dialog.open) return;
+            const chance = ux.valueText(ux.metricRange(result.clubs.get(clubId), metric.key), pct);
+            const rare = result.conditioned.some((item) => item.mass < .01);
+            output.innerHTML = `<span>Chance no cenário</span><strong class="live-hero-value">${escapeHtml(chance)}</strong><p>Chance na referência: ${escapeHtml(current)} · ${Object.keys(conditions).length} ${Object.keys(conditions).length === 1 ? "jogo condicionado" : "jogos condicionados"}</p><p class="note">Probabilidade condicional, não probabilidade de o cenário acontecer. ${rare ? "Ao menos um desfecho tem menos de 1% de massa no modelo. " : ""}O painel Ao vivo permanece inalterado.</p>`;
+          } catch (error) { output.textContent = error instanceof RangeError ? error.message : "Não foi possível calcular este cenário."; }
+          finally { if (dialog.open) action.disabled = false; }
+        });
+      });
+    }
+
+    function showNeeds() {
+      const clubId = controller.selected;
+      const metric = selectedMetric();
+      const items = ux.needs(controller.result?.track, metric.key, matchById, clubId).slice(0, 6);
+      const list = items.length ? `<ol class="live-radar-list">${items.map((item) => `<li><strong>${item.own ? "Jogo do seu clube · " : ""}${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><div class="live-radar-outcomes">${item.options.map((option) => `<span>${outcomeLabel(item.match, option.outcome)}<strong>${pct(option.value)}</strong></span>`).join("")}</div><p class="note">Desfecho mais favorável entre os estimados: ${outcomeLabel(item.match, item.best.outcome)}. ${item.partial ? "Há desfechos omitidos por amostra insuficiente." : ""}</p></li>`).join("")}</ol>` : '<p class="note">Não há desfecho com diferença relevante e amostra suficiente nesta disputa.</p>';
+      showAnalysis("O que meu time precisa?", `<p><strong>${longName(clubId)} · ${metric.label}</strong></p><p class="note">Os resultados abaixo são os mais favoráveis entre os desfechos estimados, um jogo por vez. Não constituem uma lista de condições necessárias ou suficientes. Para combinar resultados, use o simulador.</p>${list}`);
+    }
+
+    function showReplay() {
+      const round = controller.model?.round ?? controller.historyRound;
+      const observations = ux.replayObservations(controller.historyRows, snapshot, round);
+      if (!observations.length) return;
+      const clubId = controller.selected;
+      const metric = selectedMetric();
+      showAnalysis("Replay da rodada", `<p class="note">${longName(clubId)} · ${metric.label}. Navegue pelas observações compatíveis. Horários em Brasília; resultados reconstruídos, não previsões registradas no instante original.</p><label class="live-replay-control">Observação <input type="range" min="0" max="${observations.length - 1}" value="0" step="1" data-replay-range></label><div class="live-replay-buttons"><button type="button" class="live-refresh" data-replay-prev>Anterior</button><button type="button" class="live-refresh" data-replay-next>Próxima</button><button type="button" class="live-refresh" data-replay-last>Última</button></div><div class="live-dialog-result" data-replay-result aria-live="polite"></div>`, (dialog) => {
+        const slider = dialog.querySelector("[data-replay-range]");
+        const output = dialog.querySelector("[data-replay-result]");
+        const previous = dialog.querySelector("[data-replay-prev]");
+        const next = dialog.querySelector("[data-replay-next]");
+        const last = dialog.querySelector("[data-replay-last]");
+        const cache = new Map();
+        let generation = 0;
+        async function paintReplay() {
+          const request = ++generation;
+          const index = Number(slider.value);
+          const row = observations[index];
+          previous.disabled = index === 0;
+          next.disabled = index >= observations.length - 1;
+          last.disabled = next.disabled;
+          output.innerHTML = `<p>${index + 1}/${observations.length} · ${brasiliaTime(row.observed_at)}</p><p>Recalculando observação…</p>`;
+          try {
+            const model = prepare(snapshot, ux.historicalRows(row), Date.parse(row.observed_at));
+            if (model.round !== round) throw new RangeError("Observação incompatível com a rodada.");
+            if (!cache.has(row.id)) cache.set(row.id, simulate(model, { baseline: row.observation_kind === "baseline" }));
+            const result = await cache.get(row.id);
+            if (!dialog.open || request !== generation) return;
+            const range = ux.metricRange(result.clubs.get(clubId), metric.key);
+            const games = model.roundMatches.map((item) => `<li>${longName(item.match.home_id)} × ${longName(item.match.away_id)} <strong>${item.state === "scheduled" ? "–" : `${item.homeGoals} × ${item.awayGoals}`}</strong></li>`).join("");
+            output.innerHTML = `<p>${index + 1}/${observations.length} · ${brasiliaTime(row.observed_at)} · ${row.observation_kind === "baseline" ? "Antes da rodada" : "Observação do monitor"}</p><strong class="live-hero-value">${escapeHtml(ux.valueText(range, pct))}</strong><ul class="live-replay-games">${games}</ul>${row.gap_seconds > 180 ? '<p class="note">Há uma lacuna de coleta antes deste registro.</p>' : ""}`;
+          } catch (error) { if (dialog.open && request === generation) output.textContent = "Não foi possível reconstruir esta observação."; }
+        }
+        slider.addEventListener("change", paintReplay);
+        previous.addEventListener("click", () => { slider.value = String(Math.max(0, Number(slider.value) - 1)); paintReplay(); });
+        next.addEventListener("click", () => { slider.value = String(Math.min(observations.length - 1, Number(slider.value) + 1)); paintReplay(); });
+        last.addEventListener("click", () => { slider.value = String(observations.length - 1); paintReplay(); });
+        queueMicrotask(paintReplay);
+      });
+    }
+
+    main.querySelector("#live-scenario").addEventListener("click", showScenario);
+    main.querySelector("#live-needs").addEventListener("click", showNeeds);
+    main.querySelector("#live-replay").addEventListener("click", showReplay);
+
+    clubSelect.addEventListener("change", () => {
+      controller.selected = clubSelect.value;
+      controller.metric = "";
+      controller.signature = null;
+      updatePersonal();
+      updateTimeline();
+      refresh(true);
+    });
+    metricSelect.addEventListener("change", () => {
+      controller.metric = metricSelect.value;
+      updatePersonal();
+    });
+    main.querySelector("#live-timeline-mine").addEventListener("change", updateTimeline);
+    share.addEventListener("click", async () => {
+      const data = currentShareData();
+      if (!data) return;
+      const status = main.querySelector("#live-share-status");
+      share.disabled = true;
+      try {
+        const blob = await ux.shareCard(document, data);
+        if (controller.stopped) return;
+        const file = new File([blob], "ainda-da-probabilidades.png", { type: "image/png" });
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], text: ux.shareText(data) });
+          status.textContent = "Card compartilhado.";
+        } else {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = file.name;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          status.textContent = "Card gerado.";
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") status.textContent = "Não foi possível compartilhar o card.";
+      } finally {
+        if (!controller.stopped) share.disabled = false;
+      }
+    });
+
+    async function syncHistory(round) {
+      if (controller.historyRound !== round) {
+        controller.historyRound = round;
+        controller.historyRows = [];
+        controller.history = ux.loadHistory(storage, ux.historyKey(snapshot, round));
+        controller.reconstructed = new Set();
+        controller.baseline = null;
+        controller.result = null;
+        controller.historyAvailable = false;
+      }
+      try {
+        for (let page = 0; page < 12; page += 1) {
+          const lastId = controller.historyRows[controller.historyRows.length - 1]?.id || 0;
+          const incoming = await fetchHistoryPage(snapshot.season, round, lastId);
+          if (controller.stopped || controller.historyRound !== round) return;
+          controller.historyRows = ux.mergeHistoryRows(controller.historyRows, incoming);
+          controller.historyAvailable = true;
+          if (incoming.length < 100 || controller.historyRows[controller.historyRows.length - 1]?.id === lastId) break;
+        }
+      } catch (error) {
+        controller.historyAvailable = false;
+      }
+      if (!controller.stopped) updateTimeline();
+    }
+
+    async function reconstructHistory(model) {
+      if (controller.historyBusy || controller.stopped) return;
+      const compatible = controller.historyRows.filter((row) => ux.historyMatches(snapshot, row) && row.round === model.round);
+      const selected = ux.observationSample(compatible).filter((row) => !controller.reconstructed.has(row.id));
+      if (!selected.length) return;
+      controller.historyBusy = true;
+      try {
+        for (const row of selected) {
+          if (controller.stopped || controller.historyRound !== model.round) break;
+          const at = Date.parse(row.observed_at);
+          const historicModel = prepare(snapshot, ux.historicalRows(row), at);
+          if (historicModel.round !== model.round) continue;
+          const result = await simulate(historicModel, { baseline: row.observation_kind === "baseline" });
+          if (controller.stopped || controller.historyRound !== model.round) break;
+          controller.history = ux.mergeProbabilityHistory(controller.history, ux.recordHistory([], result, at));
+          controller.reconstructed.add(row.id);
+          ux.saveHistory(storage, ux.historyKey(snapshot, model.round), controller.history);
+          updatePersonal();
+        }
+      } catch (error) {
+        if (!controller.stopped) main.querySelector("#live-personal-status").textContent = "Histórico parcialmente recuperado";
+      } finally {
+        controller.historyBusy = false;
+        if (!controller.stopped) updatePersonal();
+      }
+    }
+
+    function preserveBody() {
+      const activeElement = document.activeElement;
+      return { details: body.querySelector(".live-full")?.open || false,
+        filter: activeElement?.dataset?.liveFilter, summaryFocused: activeElement === body.querySelector(".live-full > summary"),
+        scroll: body.querySelector(".live-chips")?.scrollLeft || 0 };
+    }
+
+    function restoreBody(saved) {
+      const details = body.querySelector(".live-full");
+      if (details) details.open = saved.details;
+      const chips = body.querySelector(".live-chips");
+      if (chips) chips.scrollLeft = saved.scroll;
+      if (saved.summaryFocused) details?.querySelector("summary")?.focus({ preventScroll: true });
+      if (saved.filter) [...body.querySelectorAll("[data-live-filter]")].find((button) => button.dataset.liveFilter === saved.filter)?.focus({ preventScroll: true });
+    }
 
     const kickoffText = (match) => {
       if (match.kickoff_utc) {
@@ -587,7 +914,7 @@
       { key: "top4", filter: "top4", label: "G4", short: "G4" },
       { key: "relegation", filter: "z4", label: "queda", short: "Queda" },
     ];
-    const FILTERS = [["all", "Tudo"], ["title", "Título"], ["top4", "G4"], ["z4", "Z4"], ["mine", "Seu time"]];
+    const FILTERS = [["all", "Tudo"], ["title", "Título"], ["top4", "G4"], ["z4", "Z4"], ["libertadores", "Libertadores"], ["sudamericana", "Sul-Americana"], ["mine", "Clube selecionado"]];
 
     // O que o jogo do clube está fazendo, em palavras: vence/empata/perde (passado se acabou), ou ainda não jogou.
     function gameNote(model, clubId) {
@@ -605,10 +932,18 @@
 
     function impactHtml(model, result, baseline) {
       const filter = controller.filter;
-      if (filter === "mine" && !favorite) return `<p class="live-impact-empty">Escolha o seu time na página do clube (estrela ao lado do nome) para ver só ele aqui.</p>`;
+      if (filter === "mine" && !controller.selected) return `<p class="live-impact-empty">Selecione um clube acima.</p>`;
+      if (["libertadores", "sudamericana"].includes(filter)) {
+        const changes = [...result.clubs].map(([clubId, club]) => {
+          const now = ux.metricRange(club, filter);
+          const before = ux.metricRange(baseline.clubs.get(clubId), filter);
+          return { clubId, now, before, distance: now && before ? Math.max(Math.abs(now.min - before.min), Math.abs(now.max - before.max)) : 0 };
+        }).filter((item) => item.distance >= .01).sort((a, b) => b.distance - a.distance).slice(0, 6);
+        return changes.length ? `<ul class="live-impact-list">${changes.map((item) => `<li>${crest(item.clubId, 28)}<span class="live-impact-text"><strong>${longName(item.clubId)}</strong><span>Antes: ${escapeHtml(ux.valueText(item.before, pct))}</span></span><span class="live-impact-value"><strong>${escapeHtml(ux.valueText(item.now, pct))}</strong><span>até ${Math.round(item.distance * 100)} p.p.</span></span></li>`).join("")}</ul>` : '<p class="live-impact-empty">Nenhuma faixa mudou 1 p.p. ou mais.</p>';
+      }
       const moves = [];
       result.clubs.forEach((now, clubId) => {
-        if (filter === "mine" && clubId !== favorite) return;
+        if (filter === "mine" && clubId !== controller.selected) return;
         const before = baseline.clubs.get(clubId);
         METRICS.forEach((metric) => {
           if (filter !== "all" && filter !== "mine" && metric.filter !== filter) return;
@@ -675,7 +1010,26 @@
     async function draw(model) {
       const run = ++controller.run;
       const rows = tables(model);
-      const hasScores = model.live > 0 || model.liveFinished > 0;
+      const hasScores = model.roundMatches.some((item) => item.state !== "scheduled");
+      const trackedClub = controller.selected;
+      body.setAttribute("aria-busy", "true");
+      const track = { clubId: trackedClub, matchIds: model.roundMatches.filter((item) => item.state !== "finished").map((item) => item.match.match_id) };
+      if (!controller.baseline) {
+        controller.baseline = await simulate(model, { baseline: true, ...(!hasScores ? { track } : {}) });
+        controller.baselineTrackedClub = !hasScores ? trackedClub : "";
+      }
+      const result = !hasScores && controller.baselineTrackedClub === trackedClub ? controller.baseline : await simulate(model, { baseline: !hasScores, track });
+      if (controller.stopped || run !== controller.run) return;
+      controller.result = result;
+      controller.model = model;
+      controller.trackedClub = trackedClub;
+      controller.calculatedAt = Date.now();
+      if (hasScores && !controller.error && controller.freshness !== "connected_stale_scores") {
+        controller.history = ux.recordHistory(controller.history, result, controller.calculatedAt);
+        ux.saveHistory(storage, ux.historyKey(snapshot, model.round), controller.history);
+      }
+      updatePersonal();
+      const preserved = preserveBody();
       roundShown = model.round;
       main.querySelector("#live-title").textContent = `Ao vivo · R${model.round}`;
       const rolling = model.roundMatches.filter((item) => LIVE_STATUSES.has(item.state) && !item.stale).length;
@@ -703,16 +1057,14 @@
               <h3>Probabilidades agora</h3><p class="note" id="live-chances-note">Calculando…</p><div id="live-chances"></div>
             </details>
           </section>` : ""}`;
+      restoreBody(preserved);
       body.setAttribute("aria-busy", hasScores ? "true" : "false");
       const bindChips = (result) => body.querySelectorAll("[data-live-filter]").forEach((button) => button.addEventListener("click", () => {
         controller.filter = button.dataset.liveFilter;
         body.querySelectorAll("[data-live-filter]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
         if (result) body.querySelector("#live-impact").innerHTML = impactHtml(model, result, controller.baseline);
       }));
-      if (!hasScores) { bindChips(null); return; }
-      if (!controller.baseline) controller.baseline = await simulate(model, { baseline: true });
-      const result = await simulate(model);
-      if (controller.stopped || run !== controller.run) return;
+      if (!hasScores) { bindChips(null); body.setAttribute("aria-busy", "false"); return; }
       bindChips(result);
       body.querySelector("#live-impact").innerHTML = impactHtml(model, result, controller.baseline);
       body.querySelector("#live-now").innerHTML = compactTable(rows, result, controller.baseline);
@@ -727,9 +1079,11 @@
     }
 
     async function refresh(force) {
-      if (controller.stopped) return;
+      if (controller.stopped || controller.refreshing) return;
+      controller.refreshing = true;
       const button = main.querySelector("#live-refresh");
       if (button) button.disabled = true;
+      try {
       try {
         const rows = await fetchLiveRows(snapshot.season);
         if (controller.stopped) return;
@@ -743,20 +1097,41 @@
           : "Não deu para buscar os placares agora. Tentando de novo em 15 segundos.";
       }
       if (controller.stopped) return;
-      if (button) button.disabled = false;
-      stamp.innerHTML = controller.updatedAt
-        ? `<span class="live-badge">${brasiliaTime(controller.updatedAt)} · a cada 15 s</span> <span class="note">Placar com atraso de alguns minutos (fonte gratuita).</span>${controller.error ? ` <span class="sim-warning">${escapeHtml(controller.error)}</span>` : ""}`
-        : `<span class="sim-warning">${escapeHtml(controller.error)}</span>`;
-      const model = prepare(snapshot, controller.rows);
-      const signature = JSON.stringify([model.round, model.ignored, ...model.roundMatches.map((item) => [item.match.match_id, item.state, item.homeGoals, item.awayGoals, item.minute])]);
-      if (!force && signature === controller.signature) return;
+      let model = prepare(snapshot, controller.rows);
+      if (model.round !== null && (!controller.error || controller.historyRound !== model.round)) await syncHistory(model.round);
+      if (controller.stopped) return;
+      const latest = controller.historyRows[controller.historyRows.length - 1];
+      const freshness = ux.freshness(controller.historyAvailable ? latest : null, controller.updatedAt, controller.error);
+      controller.freshness = freshness;
+      if (controller.error && controller.result) {
+        model = controller.model;
+      } else if (freshness === "connected_stale_scores" && latest) {
+        model = prepare(snapshot, controller.rows, Date.parse(latest.observed_at));
+      }
+      const messages = { connected_fresh: "Monitor com observação recente", connected_stale_scores: "Placares sem observação recente", last_valid_cached: "Exibindo última informação válida", source_unavailable: "Fonte indisponível", history_unavailable: "Sem confirmação do horário de observação", round_not_started: "Aguardando início", round_finished: "Rodada encerrada no monitor" };
+      stamp.innerHTML = `<span class="live-badge">${escapeHtml(messages[freshness])}</span> ${latest ? `<span class="note">Observação: ${brasiliaTime(latest.observed_at)} · </span>` : ""}${controller.updatedAt ? `<span class="note">Consulta: ${brasiliaTime(controller.updatedAt)} · a cada 15 s</span>` : ""}${controller.error ? ` <span class="sim-warning">${escapeHtml(controller.error)}</span>` : ""}`;
+      const signature = JSON.stringify([model.round, model.ignored, controller.selected, freshness, ...model.roundMatches.map((item) => [item.match.match_id, item.state, item.homeGoals, item.awayGoals, item.minute, item.stale])]);
+      if (controller.error && controller.result && controller.trackedClub === controller.selected) return;
+      if (!force && signature === controller.signature) { reconstructHistory(model); return; }
       controller.signature = signature;
       if (model.round === null) {
+        main.querySelector("#live-personal").hidden = true;
         body.innerHTML = `<p class="live-empty" role="status"><strong>Temporada encerrada.</strong> Não há mais jogos para acompanhar ao vivo.</p>`;
         body.setAttribute("aria-busy", "false");
         return;
       }
       await draw(model);
+      reconstructHistory(model);
+      } catch (error) {
+        if (!controller.stopped) {
+          controller.signature = null;
+          body.setAttribute("aria-busy", "false");
+          stamp.textContent = "Não foi possível atualizar o cálculo. A última projeção válida permanece na tela.";
+        }
+      } finally {
+        controller.refreshing = false;
+        if (button && !controller.stopped) button.disabled = false;
+      }
     }
 
     controller.onVisibility = () => { if (!document.hidden) refresh(false); };
@@ -771,5 +1146,5 @@
 
   function stop() { if (active) active.stop(); }
 
-  root.LiveRound = { render, stop, fetchLiveRows, clockMinute, isStaleRow, prepare, tables, simulate, allocateSlots, parseScenario, liveDistribution, outcomeChances, RULES };
+  root.LiveRound = { render, stop, fetchLiveRows, fetchHistoryPage, clockMinute, isStaleRow, prepare, tables, simulate, allocateSlots, parseScenario, liveDistribution, outcomeChances, RULES };
 })(typeof window !== "undefined" ? window : globalThis);

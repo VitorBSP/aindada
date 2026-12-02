@@ -1,0 +1,50 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("../../apps/web/assets/live-ux.js");
+
+const ux = globalThis.AIndaDaLiveUX;
+const now = Date.parse("2026-12-02T20:00:00Z");
+const snapshot = { season: 2026, generated_at: "2026-12-02T12:00:00Z", model: { model_version: "synthetic-v1" }, data_version: "synthetic-data", matches: [{ round: 38, match_id: "a", status: "scheduled", kickoff_utc: new Date(now + 3600000).toISOString() }] };
+const matches = new Map([["a", { home_id: "alpha", away_id: "beta" }]]);
+const observation = (id, offset, score, kind = "change") => ({ id, observed_at: new Date(now + offset).toISOString(), observation_kind: kind, matches: [{ match_id: "a", status: "live", home_goals: score, away_goals: 0, minute: 12 }] });
+const observations = [observation(1, 0, 0), observation(2, 60000, 1), observation(3, 120000, 0, "correction")];
+const result = { clubs: new Map([["alpha", { title: 0.1, top4: 0.4, relegation: 0.25, libertadores: { min: 0.2, max: 0.4 }, sudamericana: { min: 0.1, max: 0.2 } }]]) };
+
+test("shows the decisive-round banner within its feature window", () => assert.equal(ux.roundPresentation(snapshot, [], now).state, "pre"));
+test("does not call stale scores live", () => assert.equal(ux.roundPresentation(snapshot, [{ match_id: "a", status: "live" }], now + 3600000, () => true).state, "waiting"));
+test("recognizes the provisional completion of the round", () => assert.equal(ux.roundPresentation(snapshot, [{ match_id: "a", status: "finished" }], now).state, "final"));
+test("hides the banner after publication of the official final results", () => assert.equal(ux.roundPresentation({ matches: [{ round: 38, status: "finished" }] }, [], now), null));
+test("does not show a premature countdown", () => assert.equal(ux.roundPresentation(snapshot, [], now - 48 * 3600000), null));
+test("does not show a negative countdown", () => assert.equal(ux.countdown(now, now + 1000), "00h 00min 00s"));
+test("uses the complement of relegation for permanence", () => assert.deepEqual(ux.metricRange(result.clubs.get("alpha"), "permanence"), { min: 0.75, max: 0.75 }));
+test("preserves the continental scenario range", () => assert.deepEqual(ux.metricRange(result.clubs.get("alpha"), "libertadores"), { min: 0.2, max: 0.4 }));
+test("deduplicates central observations by id", () => assert.equal(ux.mergeHistoryRows([observations[0]], observations).length, 3));
+test("does not call a reversed goal a new goal", () => assert.equal(ux.timeline(observations, "", matches)[0].type, "correction"));
+test("filters the timeline by club", () => assert.deepEqual(ux.timeline(observations, "gamma", matches), []));
+test("does not manufacture events from a single initial observation", () => assert.deepEqual(ux.timeline([observations[0]], "", matches), []));
+test("rejects out-of-order local observations", () => assert.equal(ux.recordHistory(ux.recordHistory([], result, now), result, now - 1).length, 1));
+test("keeps no more than 240 local records", () => assert.equal(Array.from({ length: 241 }, (_, index) => index).reduce((history, index) => ux.recordHistory(history, result, now + index), []).length, 240));
+test("discards corrupted local history", () => assert.deepEqual(ux.loadHistory({ getItem: () => "{" }, "key"), []));
+test("does not interpolate across long observation gaps", () => assert.equal(ux.chartMarkup([{ at: now, min: .1, max: .1 }, { at: now + 181000, min: .2, max: .2 }], ux.metrics[0], String, String).includes("<polyline"), false));
+test("accepts equivalent ISO timestamp representations", () => assert.equal(ux.historyMatches(snapshot, { season: 2026, competition: "serie-a", model_version: "synthetic-v1", data_version: "synthetic-data", snapshot_generated_at: "2026-12-02T12:00:00+00:00" }), true));
+test("rejects mismatched model versions", () => assert.equal(ux.historyMatches(snapshot, { season: 2026, competition: "serie-a", model_version: "other", snapshot_generated_at: snapshot.generated_at }), false));
+test("recognizes a stale observation despite a successful fetch", () => assert.equal(ux.freshness(observations[0], now + 181000, "", now + 181000), "connected_stale_scores"));
+test("labels cached information after a network error", () => assert.equal(ux.freshness(observations[0], now, "HTTP 503", now + 1000), "last_valid_cached"));
+test("samples historical observations with a bounded calculation cost", () => assert.equal(ux.observationSample(Array.from({ length: 100 }, (_, index) => index)).length, 16));
+const tracked = [{ match_id: "a", outcomes: { H: { n: 1000, relegation: .1 }, D: { n: 500, relegation: .5 }, A: { n: 1, relegation: .9 } } }];
+test("excludes insufficient conditional samples from the radar", () => assert.equal(ux.radar(tracked, "permanence", matches)[0].options.length, 2));
+test("marks the radar as partial when an outcome is omitted", () => assert.equal(ux.radar(tracked, "permanence", matches)[0].partial, true));
+test("does not manufacture conditional continental probabilities", () => assert.deepEqual(ux.radar(tracked, "libertadores", matches), []));
+test("marks synthetic shared content", () => assert.match(ux.shareText({ club: "Alpha", metric: "G4", value: "20%", before: "10%", round: 38, url: "https://example.invalid", synthetic: true }), /^DEMONSTRAÇÃO/));
+
+const outcomeDistribution = { cells: [[0.2, 0, 0], [0.7, 1, 0], [1, 0, 1]], total: 1 };
+test("restricts a score distribution without replacing actual goals", () => assert.deepEqual(ux.conditionDistribution(outcomeDistribution, "H").cells.map((cell) => cell.slice(1)), [[1, 0]]));
+test("records original probability mass of a selected outcome", () => assert.ok(Math.abs(ux.conditionDistribution(outcomeDistribution, "H").mass - 0.5) < 1e-12));
+test("rejects an outcome with no supported scoreline", () => assert.equal(ux.conditionDistribution({ cells: [[1, 2, 1]], total: 1 }, "A"), null));
+test("does not change the distribution when an outcome is unspecified", () => assert.equal(ux.conditionDistribution(outcomeDistribution, "").total, 1));
+test("refuses to condition a finished match", () => assert.throws(() => ux.selectedConditions([{ match: { match_id: "a" }, state: "finished" }], { a: "H" }), RangeError));
+test("accepts a constraint on an open match", () => assert.deepEqual(ux.selectedConditions([{ match: { match_id: "a" }, state: "live" }], { a: "D" }), { a: "D" }));
+test("filters incompatible historical observations", () => assert.deepEqual(ux.replayObservations([{ round: 38, season: 2026 }], snapshot, 38), []));
+test("ranks the least relegation probability as the favorable outcome", () => assert.equal(ux.needs(tracked, "relegation", matches, "alpha")[0].best.outcome, "H"));

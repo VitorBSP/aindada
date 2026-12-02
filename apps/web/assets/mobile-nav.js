@@ -108,17 +108,20 @@
       document.querySelectorAll("[data-mirror]").forEach((element) => {
         if (element.dataset.mirror === href) element.setAttribute("aria-current", "page"); else element.removeAttribute("aria-current");
       });
-      const inSheet = liveCount() > 0 && swapOut ? [...extra.filter((link) => link !== liveLink), swapOut] : extra;
+      const inSheet = promoted() && swapOut ? [...extra.filter((link) => link !== liveLink), swapOut] : extra;
       if (more) more.classList.toggle("is-active", Boolean(href) && inSheet.some((link) => link.getAttribute("href") === href));
     };
     new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
 
     const liveCount = () => Number(document.documentElement.dataset.liveCount) || 0;
+    const promoted = () => liveCount() > 0 || document.documentElement.dataset.liveFeatured === "true";
     const showLive = () => {
       const count = liveCount();
       const live = count > 0;
+      const featured = promoted();
       if (liveLink) {
         liveLink.classList.toggle("is-live", live);
+        liveLink.classList.toggle("is-featured-live", featured && !live);
         liveLink.querySelectorAll(".live-tab-dot, .live-tab-count").forEach((element) => element.remove());
         if (live) {
           liveLink.insertAdjacentHTML("afterbegin", '<span class="live-tab-dot" aria-hidden="true"></span>');
@@ -129,20 +132,21 @@
       document.querySelectorAll(".tabbar [data-mirror]").forEach((element) => {
         if (liveLink && element.dataset.mirror === liveLink.getAttribute("href")) {
           element.classList.toggle("is-live", live);
+          element.classList.toggle("is-featured-live", featured && !live);
           if (live) element.setAttribute("aria-label", `Ao vivo, ${count} ${count === 1 ? "jogo" : "jogos"} agora`); else element.removeAttribute("aria-label");
         }
       });
       if (swapOut) {
-        bar.querySelector("[data-live-item]").hidden = !live;
+        bar.querySelector("[data-live-item]").hidden = !featured;
         const out = [...bar.querySelectorAll("[data-mirror]")].find((element) => element.dataset.mirror === swapOut.getAttribute("href") && !element.hasAttribute("data-live-item"));
-        if (out) out.hidden = live;
-        sheet.querySelector("[data-swap-row]").hidden = !live;
+        if (out) out.hidden = featured;
+        sheet.querySelector("[data-swap-row]").hidden = !featured;
         const liveRow = [...sheet.querySelectorAll("[data-mirror]")].find((element) => element.dataset.mirror === liveLink.getAttribute("href"));
-        if (liveRow) liveRow.hidden = live;
+        if (liveRow) liveRow.hidden = featured;
       }
       sync();
     };
-    new MutationObserver(showLive).observe(document.documentElement, { attributes: true, attributeFilter: ["data-live-count"] });
+    new MutationObserver(showLive).observe(document.documentElement, { attributes: true, attributeFilter: ["data-live-count", "data-live-featured"] });
     showLive();
     return true;
   }
