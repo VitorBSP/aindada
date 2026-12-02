@@ -519,19 +519,21 @@
               <h2 class="live-h" id="live-games-title">Jogos da rodada <span id="live-games-tally"></span></h2>
               <ul class="live-score-list" id="live-games"><li class="note">Buscando jogos…</li></ul>
             </section>
+            <div class="live-sidebar">
             <section class="live-panel live-guidance" id="live-guidance" aria-labelledby="live-guidance-title">
               <h2 class="live-h" id="live-guidance-title">Para quem torcer?</h2>
               <p id="live-guidance-context" class="live-panel-context"></p>
               <div id="live-radar"><p class="note">Calculando…</p></div>
               <button type="button" class="live-text-action" id="live-needs" hidden disabled>Comparar todos os resultados <span aria-hidden="true">›</span></button>
             </section>
-          </div>
-          <div class="live-secondary-grid">
             <section class="live-panel live-standings" aria-labelledby="live-now-title">
               <h2 class="live-h" id="live-now-title">Tabela provisória</h2>
               <p class="live-panel-context" id="live-table-context"></p>
               <div id="live-now"></div>
             </section>
+            </div>
+          </div>
+          <div class="live-secondary-grid">
             <section class="live-panel live-activity" aria-labelledby="live-timeline-title">
               <h2 class="live-h" id="live-timeline-title">Últimos acontecimentos</h2>
               <div id="live-timeline"><p class="note">Buscando observações…</p></div>
@@ -540,7 +542,6 @@
                 <button type="button" class="live-text-action" id="live-replay" hidden disabled>Replay da rodada <span aria-hidden="true">›</span></button>
               </div>
             </section>
-          </div>
           <section class="live-panel live-movements" id="live-movements" aria-labelledby="live-impact-title" hidden>
             <h2 class="live-h" id="live-impact-title">O que mudou <span>desde o início da rodada</span></h2>
             <div id="live-impact-preview"></div>
@@ -550,6 +551,7 @@
               <div id="live-impact"></div>
             </details>
           </section>
+          </div>
           <details class="live-full live-disclosure" id="live-full-table"><summary>Tabela completa e todas as probabilidades</summary>
             <div class="legend"><span class="l-lib">Libertadores (1º–5º)</span><span class="l-sula">Sul-Americana (6º–11º)</span><span class="l-z4">Rebaixamento</span></div>
             <div id="live-table-full"></div>
@@ -634,7 +636,8 @@
 
     function updateTimeline() {
       const events = ux.timeline(controller.historyRows, "", matchById, Infinity).filter((event) => matchById.has(event.matchId));
-      const phase = ux.roundPhase(controller.model?.roundMatches);
+      const latest = controller.historyRows[controller.historyRows.length - 1];
+      const phase = controller.model ? ux.roundPhase(controller.model.roundMatches) : ux.roundPhase(latest?.matches.map((match) => ({ state: match.status })));
       const slot = main.querySelector("#live-timeline");
       const message = ux.timelineMessage(events, controller.historyAvailable, phase, false);
       const markup = events.length ? eventList(events.slice(0, 3)) + (!controller.historyAvailable ? '<p class="live-local-note">Último histórico disponível.</p>' : "") : `<p class="note">${escapeHtml(message)}</p>`;
