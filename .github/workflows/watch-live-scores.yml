@@ -115,3 +115,13 @@ jobs:
             exit 0
           fi
           exit "$code"
+
+      - name: Guardar backup JSONL do histórico (artefato durável)
+        if: always() && steps.window.outputs.minutes != '0'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: live-history-${{ inputs.competition || 'BSA' }}-${{ github.run_id }}
+          path: data/snapshots/live_history_*.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
+
