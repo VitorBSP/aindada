@@ -105,3 +105,44 @@ main p.live-foot { margin: 20px 0 6px; font-family: var(--sans); font-size: 12px
 }
 main h2.live-h { margin: 0 0 10px; padding: 0; border: 0; font-size: 17px; font-weight: 750; }
 .live-mc { align-content: start; }
+
+/* Rodada decisiva: componentes da Série A, preservando os tokens de tema. */
+.decisive-banner { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px; margin:0 0 18px; padding:16px 20px; background:var(--surface); border:1px solid var(--rule); border-left:4px solid var(--signal); border-radius:var(--radius-card,16px); }
+main .decisive-banner h2 { font-family:var(--sans); font-size:clamp(19px,3vw,26px); font-weight:800; border:0; padding:0; margin:4px 0; }
+main .decisive-banner p { font-family:var(--sans); font-size:13px; margin:4px 0; color:var(--ink-soft); }
+main .decisive-banner .decisive-kicker { font-size:11px; letter-spacing:.06em; text-transform:uppercase; font-weight:750; color:var(--signal); }
+.decisive-countdown strong { font-variant-numeric:tabular-nums; color:var(--ink); }
+.decisive-action { text-align:center; min-height:44px; white-space:normal; }
+.masthead nav a.is-featured-live { color:var(--signal); font-weight:750; }
+.tabbar-item.is-featured-live { color:var(--signal); font-weight:750; }
+.live-personal { border:1px solid var(--rule); border-radius:var(--radius-card,16px); background:var(--surface); padding:16px; margin:0 0 18px; min-width:0; }
+.live-personal-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+main .live-personal h2 { font-family:var(--sans); font-size:18px; font-weight:750; margin:0; padding:0; border:0; }
+.live-personal-controls { display:flex; flex-wrap:wrap; gap:8px 12px; }
+.live-personal-controls label { font-size:11px; font-weight:700; color:var(--ink-soft); display:grid; gap:3px; flex:1; min-width:135px; }
+.live-personal-controls select { background:var(--surface-2,var(--surface)); border:1px solid var(--rule); border-radius:var(--radius-control,12px); padding:8px; min-height:44px; color:var(--ink); font:inherit; font-size:14px; max-width:100%; }
+.live-personal-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:16px; align-items:center; margin-top:14px; }
+.live-hero-label { display:flex; align-items:center; gap:8px; font-weight:700; font-size:13px; color:var(--ink-soft); }
+.live-hero-value { font-size:clamp(36px,6vw,64px); font-weight:850; letter-spacing:-.05em; line-height:1.15; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+main .live-personal p, main .live-extensions p { font-family:var(--sans); font-size:13px; margin:5px 0; }
+.live-history-chart { display:block; width:100%; max-height:220px; overflow:visible; }
+.live-history-chart text { fill:var(--ink-soft); font:9px var(--sans); }
+.live-chart-grid { stroke:var(--rule); stroke-dasharray:3 3; }
+.live-personal-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.live-personal-summary > div { border-top:1px solid var(--rule); padding:8px 0; color:var(--ink-soft); font-size:12px; }
+.live-personal-summary strong { display:block; color:var(--ink); font-size:20px; font-variant-numeric:tabular-nums; }
+.live-personal .live-refresh { width:100%; }
+.live-extensions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:0 0 18px; }
+.live-extensions > section { background:var(--surface); border:1px solid var(--rule); padding:14px; border-radius:var(--radius-card,16px); min-width:0; }
+main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8px; border:0; padding:0; }
+.live-event-list, .live-radar-list { list-style:none; padding:0; margin:0; }
+.live-event-list li, .live-radar-list li { padding:10px 0; border-top:1px solid var(--rule); font-size:13px; }
+.live-event-list time { font-size:11px; font-variant-numeric:tabular-nums; color:var(--ink-faint); }
+.live-event-list strong, .live-radar-list strong { display:block; }
+.live-event-list { max-height:300px; overflow:auto; }
+.live-radar-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.live-radar-outcomes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.live-radar-outcomes span { padding:6px; background:var(--surface-2,var(--surface)); border-radius:6px; font-size:11px; min-width:0; overflow-wrap:anywhere; }
+.live-radar-outcomes strong { font-size:15px; }
+.live-local-note { color:var(--ink-faint); font-size:11px; }
+@media(max-width:700px){.decisive-banner,.live-personal-grid,.live-extensions {grid-template-columns:minmax(0,1fr);} .decisive-action{width:100%;} .live-personal{padding:12px;}}
