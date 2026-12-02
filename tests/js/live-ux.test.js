@@ -38,3 +38,13 @@ test("excludes insufficient conditional samples from the radar", () => assert.eq
 test("marks the radar as partial when an outcome is omitted", () => assert.equal(ux.radar(tracked, "permanence", matches)[0].partial, true));
 test("does not manufacture conditional continental probabilities", () => assert.deepEqual(ux.radar(tracked, "libertadores", matches), []));
 test("marks synthetic shared content", () => assert.match(ux.shareText({ club: "Alpha", metric: "G4", value: "20%", before: "10%", round: 38, url: "https://example.invalid", synthetic: true }), /^DEMONSTRAÇÃO/));
+
+const outcomeDistribution = { cells: [[0.2, 0, 0], [0.7, 1, 0], [1, 0, 1]], total: 1 };
+test("restricts a score distribution without replacing actual goals", () => assert.deepEqual(ux.conditionDistribution(outcomeDistribution, "H").cells.map((cell) => cell.slice(1)), [[1, 0]]));
+test("records original probability mass of a selected outcome", () => assert.ok(Math.abs(ux.conditionDistribution(outcomeDistribution, "H").mass - 0.5) < 1e-12));
+test("rejects an outcome with no supported scoreline", () => assert.equal(ux.conditionDistribution({ cells: [[1, 2, 1]], total: 1 }, "A"), null));
+test("does not change the distribution when an outcome is unspecified", () => assert.equal(ux.conditionDistribution(outcomeDistribution, "").total, 1));
+test("refuses to condition a finished match", () => assert.throws(() => ux.selectedConditions([{ match: { match_id: "a" }, state: "finished" }], { a: "H" }), RangeError));
+test("accepts a constraint on an open match", () => assert.deepEqual(ux.selectedConditions([{ match: { match_id: "a" }, state: "live" }], { a: "D" }), { a: "D" }));
+test("filters incompatible historical observations", () => assert.deepEqual(ux.replayObservations([{ round: 38, season: 2026 }], snapshot, 38), []));
+test("ranks the least relegation probability as the favorable outcome", () => assert.equal(ux.needs(tracked, "relegation", matches, "alpha")[0].best.outcome, "H"));
