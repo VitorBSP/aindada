@@ -239,7 +239,7 @@
         <h1 class="race-heading" id="ll-title">Ao vivo</h1>
         <p class="ll-lede">Os placares entram na tabela na hora e as chances de cada zona são recalculadas aqui no seu navegador.</p>
         <div class="ll-toolbar"><span class="ll-stamp" id="ll-stamp" aria-live="polite">Buscando os placares…</span>
-          <button type="button" class="ll-refresh" id="ll-refresh">Atualizar agora</button></div>
+          <div class="ll-head-actions"><button type="button" class="ll-refresh" data-open-live-tv>Modo TV</button><button type="button" class="ll-refresh" id="ll-refresh">Atualizar agora</button></div></div>
         <div id="ll-body" aria-busy="true"><div class="skeleton-page"><span class="skeleton sk-card"></span><span class="skeleton sk-card"></span></div></div>
         <p class="note ll-method">Provisório: o oficial continua sendo a edição publicada. Jogo em andamento termina no sorteio com o placar atual mais os gols que faltam (Poisson com os gols esperados do modelo, proporcional ao tempo que resta, ${MATCH_MINUTES} minutos com acréscimos); jogo que não começou usa os gols esperados do modelo. ${SIMULATIONS.toLocaleString("pt-BR")} simulações com semente fixa. Desempate aproximado: pontos, saldo e gols pró; o confronto direto não está nesta conta. As variações comparam com o mesmo cálculo sem os placares de agora.</p>
       </section>`;
@@ -250,10 +250,18 @@
       const body = main.querySelector("#ll-body");
       const stamp = main.querySelector("#ll-stamp");
       const button = main.querySelector("#ll-refresh");
-      const controller = { stopped: false, signature: null, baseline: null, run: 0, rows: [], updatedAt: null, error: "" };
+      const controller = { stopped: false, signature: null, baseline: null, run: 0, rows: [], updatedAt: null, error: "", refreshing: false, result: null };
       active = controller;
-      controller.stop = () => { controller.stopped = true; clearInterval(controller.timer); document.removeEventListener("visibilitychange", controller.onVisibility); };
+      controller.stop = () => { controller.stopped = true; controller.tv?.dispose(); clearInterval(controller.timer); document.removeEventListener("visibilitychange", controller.onVisibility); };
       const zones = data.zones;
+      const tvMetrics = zones.map((zone) => ({ key: zone.zone_id, label: zone.label, first: zone.first, last: zone.last, kind: zone.kind, color: zone.kind === "down" ? "--danger" : zone.kind === "title" ? "--title" : "--libertadores" }));
+      const relegation = zones.find((zone) => zone.kind === "down");
+      if (relegation) tvMetrics.push({ key: "permanence", label: "Permanência", first: relegation.first, last: relegation.last, kind: "up", color: "--positive" });
+      const getRange = (club, key) => key === "permanence" && relegation && Number.isFinite(club?.[relegation.zone_id]) ? 1 - club[relegation.zone_id] : club?.[key];
+      const favorite = () => { try { return root.localStorage.getItem(`ainda-da:meu-time:${data.competition}`) || ""; } catch (error) { return ""; } };
+      controller.tv = root.AIndaDaLiveTV?.create({ document, host: main, competition: data.competition_name, teams: data.teams, metrics: tvMetrics, escapeHtml, pct, crest: S.crest,
+        getRange, selectedClub: favorite, referenceLabel: "Referência da edição publicada" });
+
 
       function badge(item) {
         if (item.state === "finished") return `<span class="mc-badge is-final">Fim · provisório</span>`;
@@ -352,13 +360,17 @@
         if (!controller.baseline) controller.baseline = await simulate(model, { baseline: true });
         const result = await simulate(model);
         if (controller.stopped || run !== controller.run) return;
+        controller.result = result;
+        controller.tv?.update({ round: model.round, rows, matches: model.roundItems, result, baseline: controller.baseline, calculatedAt: Date.now(), ended: false });
         body.querySelector("#ll-table").innerHTML = tableHtml(rows, result, model.scored ? controller.baseline : null);
         body.setAttribute("aria-busy", "false");
       }
 
       async function refresh(force) {
-        if (controller.stopped) return;
+        if (controller.stopped || controller.refreshing) return;
+        controller.refreshing = true;
         button.disabled = true;
+        try {
         try {
           controller.rows = await fetchLiveRows(data.competition, data.season);
           controller.updatedAt = Date.now();
@@ -369,12 +381,17 @@
             : "Não deu para buscar os placares agora. Tentando de novo em 15 segundos.";
         }
         if (controller.stopped) return;
-        button.disabled = false;
         stamp.innerHTML = controller.updatedAt
           ? `<span class="live-badge">${brasiliaTime(controller.updatedAt)} · a cada 15 s</span> <span class="note">Placar com atraso de alguns minutos (fonte gratuita).</span>${controller.error ? ` <span class="ll-warning">${escapeHtml(controller.error)}</span>` : ""}`
           : `<span class="ll-warning">${escapeHtml(controller.error)}</span>`;
         const model = prepare(data, controller.rows);
+        const latestRecord = model.roundItems.map((item) => Date.parse(item.updatedAt || "")).filter(Number.isFinite).sort((a,b) => b-a)[0] ?? null;
+        const stale = model.roundItems.some((item) => item.stale);
+        const status = controller.error ? (controller.result ? "Falha na consulta · última projeção válida" : "Fonte indisponível") : stale ? "Há placares desatualizados" : "Consulta concluída · observação da fonte não confirmada";
+        controller.tv?.update({ status, warning: Boolean(controller.error || stale), freezeLive: Boolean(controller.error), fetchedAt: controller.updatedAt, recordedAt: latestRecord });
+        if (controller.error && controller.result) return;
         if (model.round === null) {
+          controller.tv?.update({ ended: true, result: null, round: null, status: "Temporada encerrada" });
           body.innerHTML = `<p class="live-empty" role="status"><strong>Temporada encerrada.</strong> Não há mais jogos para acompanhar ao vivo.</p>`;
           body.setAttribute("aria-busy", "false");
           return;
@@ -383,6 +400,17 @@
         if (!force && signature === controller.signature) return;
         controller.signature = signature;
         await paint(model);
+        } catch (error) {
+          if (!controller.stopped) {
+            controller.signature = null;
+            stamp.textContent = "Não foi possível atualizar o cálculo.";
+            controller.tv?.update({ status: "Falha no cálculo · última projeção disponível", warning: true });
+            body.setAttribute("aria-busy", "false");
+          }
+        } finally {
+          controller.refreshing = false;
+          if (!controller.stopped) button.disabled = false;
+        }
       }
 
       controller.onVisibility = () => { if (!document.hidden) refresh(false); };
@@ -398,5 +426,7 @@
     return { id: "ao-vivo", label: "Ao vivo", render, after };
   }
 
-  root.AIndaDaLeagueLive = { route, prepare, tableNow, simulate, distribution, outcomeChances, clockMinute, isStaleRow, fetchLiveRows };
+  function stop() { if (active) active.stop(); }
+
+  root.AIndaDaLeagueLive = { route, stop, prepare, tableNow, simulate, distribution, outcomeChances, clockMinute, isStaleRow, fetchLiveRows };
 })(typeof window !== "undefined" ? window : globalThis);

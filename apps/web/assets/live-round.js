@@ -487,6 +487,7 @@
     active = controller;
     controller.stop = () => {
       controller.stopped = true;
+      controller.tv?.dispose();
       const dialog = document.getElementById("live-analysis-dialog");
       if (dialog?.open) dialog.close();
       if (controller.timer) clearInterval(controller.timer);
@@ -497,7 +498,7 @@
       <section class="live" aria-labelledby="live-title">
         <div class="live-head">
           <h1 id="live-title">Ao vivo</h1>
-          <button type="button" class="live-refresh" id="live-refresh">Atualizar</button>
+          <div class="live-head-actions"><button type="button" class="live-refresh" data-open-live-tv>Modo TV</button><button type="button" class="live-refresh" id="live-refresh">Atualizar</button></div>
         </div>
         <p class="live-stamp" id="live-stamp" aria-live="polite">Buscando os placares…</p>
         <section id="live-personal" class="live-personal" aria-labelledby="live-personal-title">
@@ -576,6 +577,12 @@
     clubSelect.value = controller.selected;
     metricSelect.innerHTML = ux.metrics.map((metric) => `<option value="${metric.key}">${metric.label}</option>`).join("");
     const selectedMetric = () => ux.metrics.find((metric) => metric.key === controller.metric) || ux.metrics[0];
+    const tvZones = { title: [1,1], top4: [1,4], libertadores: [1,5], sudamericana: [6,11], permanence: [17,20], relegation: [17,20] };
+    const tvMetrics = ux.metrics.map((metric) => ({ ...metric, color: metric.color.replace(/^var\((--[^)]+)\)$/, "$1"), first: tvZones[metric.key]?.[0], last: tvZones[metric.key]?.[1], kind: metric.key === "relegation" ? "down" : "up" }));
+    controller.tv = root.AIndaDaLiveTV?.create({ document, host: main, competition: "Brasileirão Série A", teams: snapshot.teams, metrics: tvMetrics, escapeHtml, pct, crest,
+      getRange: ux.metricRange, selectedClub: () => controller.selected, selectedMetric: () => controller.metric, synthetic: Boolean(context.synthetic),
+      chart: (clubId, metric) => ux.chartMarkup(ux.historySeries(controller.history, clubId, metric.key), ux.metrics.find((item) => item.key === metric.key), pct, escapeHtml) });
+
 
     function currentShareData() {
       const result = controller.result;
@@ -624,6 +631,7 @@
       updateReplayAvailability();
       updateRadar();
       updateStandings();
+      controller.tv?.update({});
     }
 
     function eventList(events) {
@@ -1167,6 +1175,7 @@
         ux.saveHistory(storage, ux.historyKey(snapshot, model.round), controller.history);
       }
       controller.tableRows = rows;
+      controller.tv?.update({ round: model.round, rows, matches: model.roundMatches, result, baseline: controller.baseline, calculatedAt: controller.calculatedAt, ended: false });
       roundShown = model.round;
       main.querySelector("#live-title").textContent = `Ao vivo · R${model.round}`;
       main.querySelector("#live-personal").hidden = false;
@@ -1217,14 +1226,17 @@
       const messages = { connected_fresh: "Dados recentes", connected_stale_scores: "Placares desatualizados", last_valid_cached: "Exibindo última informação válida", source_unavailable: "Fonte indisponível", history_unavailable: "Horário da fonte não confirmado", round_not_started: "Aguardando início", round_finished: "Rodada encerrada · provisório" };
       const invalidKnown = controller.rows.some((row) => row && matchById.has(row.match_id) && matchById.get(row.match_id).status !== "finished" && (!validRow(row) || (row.season !== undefined && Number(row.season) !== Number(snapshot.season))));
       const warning = invalidKnown || ["connected_stale_scores", "last_valid_cached", "source_unavailable", "history_unavailable"].includes(freshness);
-      const statusMarkup = `<span class="live-badge${warning ? " is-warning" : ""}">${escapeHtml(invalidKnown && !controller.error ? "Dados incompletos · confira a atualização" : messages[freshness])}</span>${latest ? ` <span class="note">Observação: ${brasiliaTime(latest.observed_at)}</span>` : controller.updatedAt ? ` <span class="note">Consulta: ${brasiliaTime(controller.updatedAt)}</span>` : ""}`;
+      const statusText = invalidKnown && !controller.error ? "Dados incompletos · confira a atualização" : messages[freshness];
+      const statusMarkup = `<span class="live-badge${warning ? " is-warning" : ""}">${escapeHtml(statusText)}</span>${latest ? ` <span class="note">Observação: ${brasiliaTime(latest.observed_at)}</span>` : controller.updatedAt ? ` <span class="note">Consulta: ${brasiliaTime(controller.updatedAt)}</span>` : ""}`;
       if (controller.statusMarkup !== statusMarkup) { stamp.innerHTML = statusMarkup; controller.statusMarkup = statusMarkup; }
       main.querySelector("#live-diagnostics").innerHTML = `<p class="note">${latest ? `Última observação do monitor: ${brasiliaTime(latest.observed_at)}. ` : "Sem horário de observação confirmado. "}${controller.updatedAt ? `Última consulta: ${brasiliaTime(controller.updatedAt)}. ` : ""}Consulta automática a cada 15 segundos. A fonte pode ter atraso. ${controller.error ? escapeHtml(controller.error) : ""}</p>${model.ignored ? `<p class="note">${model.ignored} registro(s) de placar não utilizado(s): identificador desconhecido, temporada diferente ou registro inválido. Confira a cobertura da rodada.</p>` : ""}`;
+      controller.tv?.update({ status: statusText, warning, freezeLive: ["connected_stale_scores", "last_valid_cached", "source_unavailable"].includes(freshness), observedAt: latest?.observed_at ?? null, fetchedAt: controller.updatedAt });
       const signature = JSON.stringify([model.round, model.ignored, controller.selected, freshness, ...model.roundMatches.map((item) => [item.match.match_id, item.state, item.homeGoals, item.awayGoals, item.minute, item.stale])]);
       if (controller.error && controller.result && controller.trackedClub === controller.selected) { updateScoreboard(controller.model); updateTimeline(); return; }
       if (!force && signature === controller.signature) { reconstructHistory(model); return; }
       controller.signature = signature;
       if (model.round === null) {
+        controller.tv?.update({ ended: true, result: null, round: null, status: "Temporada encerrada" });
         main.querySelector("#live-personal").hidden = true;
         body.hidden = true;
         main.querySelector("#live-season-ended").hidden = false;
@@ -1239,6 +1251,7 @@
           body.setAttribute("aria-busy", "false");
           stamp.textContent = "Não foi possível atualizar o cálculo. A última projeção válida permanece na tela.";
           controller.statusMarkup = null;
+          controller.tv?.update({ status: "Falha no cálculo · última projeção válida", warning: true });
         }
       } finally {
         controller.refreshing = false;
