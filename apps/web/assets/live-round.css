@@ -279,3 +279,10 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
   .tv-chart svg{max-height:100px;}
   .tv-moves li{padding:5px 0;}
 }
+
+.tv-table-scroll table{min-width:0;table-layout:fixed;}
+.tv-table-scroll th:first-child{width:12%;}
+.tv-table-scroll th:nth-child(3){width:13%;}
+.tv-table-scroll th:last-child{width:30%;overflow-wrap:anywhere;}
+.tv-table-scroll td:nth-child(2) span{overflow-wrap:anywhere;}
+.tv-table-scroll td:last-child{white-space:normal;}
