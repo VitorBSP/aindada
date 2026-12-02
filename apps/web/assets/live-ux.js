@@ -156,7 +156,7 @@
       ...match, season: row.season, round: row.round, updated_at: row.observed_at,
     }));
   }
-  function timeline(rows, clubId = "", matches = new Map()) {
+  function timeline(rows, clubId = "", matches = new Map(), limit = MAX_EVENTS) {
     const events = [];
     const previous = new Map();
     for (const row of rows) {
@@ -176,7 +176,7 @@
         if (match.status !== old.status && names[match.status]) events.push({ at, matchId: match.match_id, type: "status", label: names[match.status], score: isScored(match) ? `${match.home_goals} × ${match.away_goals}` : "", minute: match.minute });
       }
     }
-    return events.slice(-MAX_EVENTS).reverse();
+    return events.reverse().slice(0, limit);
   }
   function radar(track, metric, matches) {
     if (!PREFERRED_METRICS.includes(metric)) return [];
