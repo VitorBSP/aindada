@@ -717,7 +717,9 @@
       const metric = selectedMetric();
       const clubId = controller.selected;
       if (!model || !controller.result) return;
-      const current = ux.valueText(ux.metricRange(controller.result.clubs.get(clubId), metric.key), pct);
+      const currentRange = ux.metricRange(controller.result.clubs.get(clubId), metric.key);
+      const current = ux.valueText(currentRange, pct);
+      let previousScalar = currentRange?.min === currentRange?.max ? currentRange?.min : null;
       const calculated = controller.calculatedAt;
       const open = model.roundMatches.filter((item) => item.state !== "finished");
       if (!open.length) return;
@@ -733,9 +735,13 @@
             if (!Object.keys(conditions).length) { output.textContent = `Sem restrições: ${current}`; return; }
             const result = await simulate(model, { conditions });
             if (!dialog.open) return;
-            const chance = ux.valueText(ux.metricRange(result.clubs.get(clubId), metric.key), pct);
+            const resultRange = ux.metricRange(result.clubs.get(clubId), metric.key);
+            const chance = ux.valueText(resultRange, pct);
+            const scalar = resultRange?.min === resultRange?.max ? resultRange?.min : null;
             const rare = result.conditioned.some((item) => item.mass < .01);
-            output.innerHTML = `<span>Probabilidade no cenário</span><strong class="live-hero-value">${escapeHtml(chance)}</strong><p>Probabilidade na referência: ${escapeHtml(current)} · ${Object.keys(conditions).length} ${Object.keys(conditions).length === 1 ? "jogo condicionado" : "jogos condicionados"}</p><p class="note">Probabilidade condicional, não probabilidade de o cenário acontecer. ${rare ? "Ao menos um desfecho tem menos de 1% de massa no modelo. " : ""}O painel Ao vivo permanece inalterado.</p>`;
+            output.innerHTML = `<span>Probabilidade no cenário</span><strong class="live-hero-value" data-animated-scenario><span aria-hidden="true" data-metric-visible>${escapeHtml(chance)}</span><span class="visually-hidden" data-metric-final>${escapeHtml(chance)}</span></strong><p>Probabilidade na referência: ${escapeHtml(current)} · ${Object.keys(conditions).length} ${Object.keys(conditions).length === 1 ? "jogo condicionado" : "jogos condicionados"}</p><p class="note">Probabilidade condicional, não probabilidade de o cenário acontecer. ${rare ? "Ao menos um desfecho tem menos de 1% de massa no modelo. " : ""}O painel Ao vivo permanece inalterado.</p>`;
+            if (Number.isFinite(scalar)) root.AIndaDaVisual?.animate(output.querySelector("[data-animated-scenario]"), scalar, pct, { from: previousScalar });
+            previousScalar = scalar;
           } catch (error) { output.textContent = error instanceof RangeError ? error.message : "Não foi possível calcular este cenário."; }
           finally { if (dialog.open) action.disabled = false; }
         });
