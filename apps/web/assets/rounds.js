@@ -377,6 +377,7 @@
       wrap.dataset.bound = "true";
       const svg = wrap.querySelector("svg.series-chart");
       let pointer = null;
+      let touch = null;
       const pickIndex = (event, animate = false) => {
         const box = svg.getBoundingClientRect();
         if (!box.width) return;
@@ -387,14 +388,31 @@
         }
         focusChartIndex(wrap, best, true, animate);
       };
+      /* Toque: só escolhe a rodada num arraste horizontal ou num toque parado; deslizar na vertical rola a página sem mudar nada. */
+      const TOUCH_SLOP = 8;
       svg.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pointer = event.pointerId;
+        if (event.pointerType === "touch") { touch = { x: event.clientX, y: event.clientY, dragging: false }; return; }
         svg.setPointerCapture?.(pointer);
         pickIndex(event, true);
       });
-      svg.addEventListener("pointermove", (event) => { if (pointer === event.pointerId || event.pointerType === "mouse") pickIndex(event); });
-      for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) svg.addEventListener(eventName, () => { pointer = null; });
+      svg.addEventListener("pointermove", (event) => {
+        if (event.pointerType === "mouse") { pickIndex(event); return; }
+        if (pointer !== event.pointerId) return;
+        if (touch && !touch.dragging) {
+          const dx = Math.abs(event.clientX - touch.x);
+          if (dx < TOUCH_SLOP || dx < Math.abs(event.clientY - touch.y)) return;
+          touch.dragging = true;
+          svg.setPointerCapture?.(pointer);
+        }
+        pickIndex(event);
+      });
+      svg.addEventListener("pointerup", (event) => {
+        const tap = touch && !touch.dragging && Math.abs(event.clientX - touch.x) < TOUCH_SLOP && Math.abs(event.clientY - touch.y) < TOUCH_SLOP;
+        if (tap && pointer === event.pointerId) pickIndex(event, true);
+      });
+      for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) svg.addEventListener(eventName, () => { pointer = null; touch = null; });
       svg.addEventListener("keydown", (event) => {
         const next = { ArrowLeft: data.activeIndex - 1, ArrowDown: data.activeIndex - 1, ArrowRight: data.activeIndex + 1, ArrowUp: data.activeIndex + 1, Home: 0, End: data.x.length - 1 }[event.key];
         if (next === undefined) return;

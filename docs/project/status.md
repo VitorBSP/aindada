@@ -4486,3 +4486,32 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Ajuste da revisão (2026-11-30)**: o avaliador do dono apontou que rodar PD com `auto=true` usaria a janela da
   Série A, e que um monitor ativo seguraria os outros. Agora a fila do `watch-live-scores.yml` é uma por liga
   (`watch-live-scores-<liga>`) e a janela automática só vale para BSA; nas outras ligas vale a duração informada.
+
+## Homologação da evolução visual (PR #22): revisão e correções da etapa 1 (2026-12-02)
+
+- **Pedido do dono**: avaliar a branch `homologacao/evolucao-visual-mobile` (originalidade, funcionalidade, código e
+  beleza) e dividir as correções em 3 etapas: esta (código e integridade), depois ajuste visual com verificação no
+  navegador, depois legibilidade do JavaScript e CI.
+- **O que mudou (etapa 1)**:
+  - `live-round.css`: o visitante encostava no placar (`row-reverse` com `flex-end` empurra para a esquerda); agora o
+    placar fica simétrico na lista do Ao vivo e no Modo TV.
+  - `rounds.js`, `visual-landing.js` e o laboratório: no toque, a rodada só muda num arraste horizontal ou num toque
+    parado; deslizar na vertical sobre o gráfico rola a página sem trocar a rodada. Mouse e teclado sem mudança.
+  - `/conhecer/` sem edição: o card de partida não fica mais em "Carregando…", o CTA vira "Abrir as probabilidades ›"
+    e o texto deixa de falar em "ambiente"; "Queda" passa a "Rebaixamento", como no resto do produto.
+  - `league-live.js`: "chances" → "probabilidades" no texto visível e na legenda para leitor de tela (D-046); o Modo
+    TV das ligas abre na disputa mais indefinida do clube na edição publicada (o líder não abre em "Permanência >99,9%").
+  - Textos: "Simular cenários da rodada" no título do diálogo; "Ainda não jogou na rodada" com maiúscula.
+- **Evidência**: `node --test tests/js/*.test.js` 152/152; `tests/browser/visual-lab.cjs` 628/0; Playwright (dados
+  sintéticos, Supabase simulado): placar do visitante a 584–609 px numa coluna de 429–638 px (antes 429–453); deslize
+  vertical em 320 e 390 px rola 185 px sem trocar a rodada (antes trocava em 320 px), arraste horizontal e toque
+  continuam escolhendo a rodada; zero erro de console.
+- **Pendências do dono**:
+  - `/conhecer/` mostra Título da edição (20 mil simulações) ao lado do gráfico por rodada (`rounds.json`, menos
+    simulações) com valores diferentes para a mesma data: usar o valor da edição no último ponto ou explicar.
+  - Direção visual da `/conhecer/` (manchete gigante, rótulos numerados, gráfico decorativo): pede mockup A/B.
+  - Atribuições do G4 agora ficam dentro de um `<details>` fechado no rodapé; o gate passa (texto no HTML), mas deixam
+    de ficar visíveis.
+  - Rodapé editorial, landing, Modo TV e destaque da aba ainda sem registro em `docs/brand/BRAND_DECISIONS.md`.
+- **Próximos responsáveis**: etapa 2 (ajuste visual verificado no navegador) e etapa 3 (legibilidade do JS novo e
+  suíte WebKit no CI), na ordem, sobre esta branch; Agente 06 revisa ao fim.

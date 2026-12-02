@@ -17,7 +17,7 @@
     return new Set(parts.includes("todos")?names:names.filter(name=>parts.includes(name)));
   }
   let activeEffects=experiments?effectSet(params.get("efeitos")):new Set();
-  let data=null,clubId="",metric="title",selected=[],roundIndex=0,lastValue=null,lastScenario=null,pointer=null,chartWidth=0;
+  let data=null,clubId="",metric="title",selected=[],roundIndex=0,lastValue=null,lastScenario=null,pointer=null,touchStart=null,chartWidth=0;
   let chartGeometry={width:640,left:44,right:20};
   function effects(next){
     activeEffects=new Set(next);
@@ -49,7 +49,7 @@
     $("hero-metric").textContent=metrics[metric];
     visual.animate($("hero-number"),visual.probability(value)?value:null,pct,{from:lastValue,enabled:animate});
     lastValue=visual.probability(value)?value:null;
-    $("hero-facts").innerHTML=`<div><small>Libertadores</small><strong>${range(current.libertadores)}</strong></div><div><small>Queda</small><strong>${pct(current.relegation)}</strong></div><div><small>Posição projetada</small><strong>${Number.isFinite(current.expected_position)?current.expected_position.toFixed(1).replace(".",",")+"º":"–"}</strong></div>`;
+    $("hero-facts").innerHTML=`<div><small>Libertadores</small><strong>${range(current.libertadores)}</strong></div><div><small>Rebaixamento</small><strong>${pct(current.relegation)}</strong></div><div><small>Posição projetada</small><strong>${Number.isFinite(current.expected_position)?current.expected_position.toFixed(1).replace(".",",")+"º":"–"}</strong></div>`;
     $("hero-position").textContent=Number.isInteger(current.current_position)?`${current.current_position}º lugar · ${current.current_points??"–"} pontos`:"Classificação indisponível";
     $("data-note").textContent=`${data.synthetic?"Amostra fictícia · ":""}Modelo ${data.model_version} · ${Number.isFinite(data.simulations)?data.simulations.toLocaleString("pt-BR")+" simulações":"Simulações não informadas"} · ${data.reference}`;
     const next=match();
@@ -117,9 +117,10 @@
     $("club-select").addEventListener("change",()=>{clubId=$("club-select").value;selected=[clubId,...selected.filter(id=>id!==clubId)].slice(0,4);updateHero();renderComparison();drawChart();});
     $("metric-select").addEventListener("change",()=>{metric=$("metric-select").value;lastValue=null;updateHero(false);drawChart();});
     const svg=$("history-chart");
-    svg.addEventListener("pointerdown",event=>{if(event.button!==0)return;pointer=event.pointerId;svg.setPointerCapture?.(pointer);choosePointer(event);});
-    svg.addEventListener("pointermove",event=>{if(event.pointerType==="mouse"||event.pointerId===pointer)choosePointer(event);});
-    for(const type of ["pointerup","pointercancel","lostpointercapture"])svg.addEventListener(type,()=>{pointer=null;});
+    svg.addEventListener("pointerdown",event=>{if(event.button!==0)return;pointer=event.pointerId;if(event.pointerType==="touch"){touchStart={x:event.clientX,y:event.clientY,dragging:false};return;}svg.setPointerCapture?.(pointer);choosePointer(event);});
+    svg.addEventListener("pointermove",event=>{if(event.pointerType==="mouse"){choosePointer(event);return;}if(event.pointerId!==pointer)return;if(touchStart&&!touchStart.dragging){const dx=Math.abs(event.clientX-touchStart.x);if(dx<8||dx<Math.abs(event.clientY-touchStart.y))return;touchStart.dragging=true;svg.setPointerCapture?.(pointer);}choosePointer(event);});
+    svg.addEventListener("pointerup",event=>{if(touchStart&&!touchStart.dragging&&event.pointerId===pointer&&Math.abs(event.clientX-touchStart.x)<8&&Math.abs(event.clientY-touchStart.y)<8)choosePointer(event);});
+    for(const type of ["pointerup","pointercancel","lostpointercapture"])svg.addEventListener(type,()=>{pointer=null;touchStart=null;});
     svg.addEventListener("keydown",event=>{const next={ArrowLeft:roundIndex-1,ArrowDown:roundIndex-1,ArrowRight:roundIndex+1,ArrowUp:roundIndex+1,Home:0,End:data.rounds.length-1}[event.key];if(next!==undefined){event.preventDefault();chooseRound(next,true);}});
     $("round-range").addEventListener("input",()=>chooseRound(Number($("round-range").value),true));
     $("match-open").addEventListener("click",()=>{const next=match();if(!next)return;$("match-dialog-title").textContent=`${next.home_name} × ${next.away_name}`;$("match-dialog-values").innerHTML=[["H","Mandante vence"],["D","Empate"],["A","Visitante vence"]].map(([key,label])=>`<div class="landing-reading"><span>${label}</span><strong>${pct(next[key])}</strong></div>`).join("");$("match-dialog").showModal();});
@@ -151,6 +152,6 @@
   if(fixture?.synthetic===true)init(fixture);
   else{
     const read=async(path)=>{try{const response=await fetch(path,{cache:"no-store"});return response.ok?await response.json():null;}catch(error){return null;}};
-    Promise.all([read("../data/api/seasons/2026/predictions.json"),read("../data/api/seasons/2026/rounds.json")]).then(([snapshot,review])=>{const normalized=normalize(snapshot,review);if(normalized)init(normalized);else {$("loading").textContent="A edição publicada não está disponível neste ambiente. Abra o produto para consultar os dados oficiais.";document.querySelector('a[href="#explorar"]').href="../#/classificacao";};});
+    Promise.all([read("../data/api/seasons/2026/predictions.json"),read("../data/api/seasons/2026/rounds.json")]).then(([snapshot,review])=>{const normalized=normalize(snapshot,review);if(normalized)init(normalized);else {$("loading").textContent="Não conseguimos carregar a edição agora. As probabilidades continuam disponíveis no app.";const explore=document.querySelector('a[href="#explorar"]');explore.href="../#/classificacao";explore.textContent="Abrir as probabilidades ›";$("match-name").textContent="Edição indisponível";$("match-open").disabled=true;};});
   }
 })(window);

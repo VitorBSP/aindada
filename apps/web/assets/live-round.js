@@ -622,7 +622,7 @@
           <div class="live-hero-value" style="color:${metric.color}">${escapeHtml(ux.valueText(range, pct))}</div>
           ${phase !== "pre" ? `<p>Antes da rodada: <strong>${escapeHtml(ux.valueText(before, pct))}</strong>${deltaText ? ` · ${deltaText}` : ""}</p>` : ""}
           <div class="live-personal-summary"><div>${phase === "pre" ? "Posição atual" : "Posição provisória"}<strong>${position ? position.position + "º" : "–"}</strong></div><div>${phase === "pre" ? "Pontos atuais" : "Pontos se acabar assim"}<strong>${position ? position.points : "–"}</strong></div></div>
-          <p>${gameNote(controller.model, controller.selected)}</p>
+          <p>${((note) => note.charAt(0).toUpperCase() + note.slice(1))(gameNote(controller.model, controller.selected))}</p>
         </div>${series.length >= 2 ? `<div class="live-personal-chart"><strong>Evolução na rodada</strong>${ux.chartMarkup(series, metric, pct, escapeHtml)}<p class="live-local-note">${historyLabel}${controller.historyBusy ? " Recuperando histórico…" : ""}</p></div>` : `<div class="live-personal-chart is-empty"><p class="note">${phase === "pre" ? "A evolução começa com as atualizações da rodada." : "Aguardando registros suficientes para mostrar a evolução."}</p></div>`}</div><p class="live-local-note">Probabilidade não é certeza; 0% e 100% são estimativas.</p>`;
       share.disabled = !range;
       const scenario = main.querySelector("#live-scenario");
@@ -732,7 +732,7 @@
       const open = model.roundMatches.filter((item) => item.state !== "finished");
       if (!open.length) return;
       const options = open.map((item) => `<label class="live-scenario-match"><span><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><small>${item.state === "scheduled" ? "A jogar" : `${item.homeGoals} × ${item.awayGoals} · ${item.minute ?? "–"}'`}</small></span><select data-condition="${escapeHtml(item.match.match_id)}"><option value="">Modelo atual</option>${["H", "D", "A"].map((key) => `<option value="${key}">${outcomeLabel(item.match, key)}</option>`).join("")}</select></label>`).join("");
-      showAnalysis("Simulador condicionado ao Ao vivo", `<p class="note">Cenário hipotético de ${longName(clubId)} · ${metric.label}. Estado congelado às ${brasiliaTime(calculated)}. Partidas encerradas e gols já observados são preservados; somente os desfechos dos jogos em aberto podem ser condicionados.</p><div class="live-scenario-form">${options}</div><button type="button" class="btn-primary live-dialog-action" data-run-scenario>Calcular cenário</button><div class="live-dialog-result" data-scenario-result role="status">Probabilidade atual: <strong>${escapeHtml(current)}</strong></div>`, (dialog) => {
+      showAnalysis("Simular cenários da rodada", `<p class="note">Cenário hipotético de ${longName(clubId)} · ${metric.label}. Estado congelado às ${brasiliaTime(calculated)}. Partidas encerradas e gols já observados são preservados; somente os desfechos dos jogos em aberto podem ser condicionados.</p><div class="live-scenario-form">${options}</div><button type="button" class="btn-primary live-dialog-action" data-run-scenario>Calcular cenário</button><div class="live-dialog-result" data-scenario-result role="status">Probabilidade atual: <strong>${escapeHtml(current)}</strong></div>`, (dialog) => {
         const action = dialog.querySelector("[data-run-scenario]");
         const output = dialog.querySelector("[data-scenario-result]");
         action.addEventListener("click", async () => {

@@ -209,7 +209,7 @@ main .live-panel-context { font: 12px/1.4 var(--sans); color: var(--ink-soft); m
 .live-score-row.is-own { background: var(--libertadores-soft); box-shadow: inset 3px 0 var(--libertadores); }
 .live-score-team { display: flex; gap: 5px; align-items: center; min-width: 0; }
 .live-score-team > span { overflow-wrap: anywhere; }
-.live-score-team:nth-of-type(3) { justify-content: flex-end; flex-direction: row-reverse; text-align: right; }
+.live-score-team:nth-of-type(3) { justify-content: flex-start; flex-direction: row-reverse; text-align: right; }
 .live-score-team .crest, .live-score-team .crest-spacer, .live-score-team img { flex: none; width: 22px; height: 22px; object-fit: contain; }
 .live-score-center { display: grid; gap: 2px; text-align: center; justify-items: center; }
 .live-score-center strong { font-size: 19px; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -305,7 +305,7 @@ main .live-guidance-label, .live-dialog .live-guidance-label { font: 12px var(--
 .tv-game.is-own{border-color:var(--libertadores);background:var(--libertadores-soft);}
 .tv-game-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:5px;}
 .tv-game-score>span{display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere;font-weight:650;font-size:clamp(12px,.9vw,17px);}
-.tv-game-score>span:last-child{justify-content:flex-end;text-align:right;flex-direction:row-reverse;}
+.tv-game-score>span:last-child{justify-content:flex-start;text-align:right;flex-direction:row-reverse;}
 .tv-game-score img,.tv-table-scroll td img,.tv-club img{flex:none;object-fit:contain;}
 .tv-game-score>strong{font:800 clamp(19px,1.6vw,31px)/1 var(--sans);white-space:nowrap;}
 .tv-game-state{display:block;text-align:center;font-size:clamp(10px,.73vw,14px);color:var(--ink-soft);margin-top:4px;}

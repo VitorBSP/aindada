@@ -237,7 +237,7 @@
     function render() {
       return `<section class="ll" aria-labelledby="ll-title">
         <h1 class="race-heading" id="ll-title">Ao vivo</h1>
-        <p class="ll-lede">Os placares entram na tabela na hora e as chances de cada zona são recalculadas aqui no seu navegador.</p>
+        <p class="ll-lede">Os placares entram na tabela na hora e as probabilidades de cada zona são recalculadas aqui no seu navegador.</p>
         <div class="ll-toolbar"><span class="ll-stamp" id="ll-stamp" aria-live="polite">Buscando os placares…</span>
           <div class="ll-head-actions"><button type="button" class="ll-refresh" data-open-live-tv>Modo TV</button><button type="button" class="ll-refresh" id="ll-refresh">Atualizar agora</button></div></div>
         <div id="ll-body" aria-busy="true"><div class="skeleton-page"><span class="skeleton sk-card"></span><span class="skeleton sk-card"></span></div></div>
@@ -258,9 +258,14 @@
       const relegation = zones.find((zone) => zone.kind === "down");
       if (relegation) tvMetrics.push({ key: "permanence", label: "Permanência", first: relegation.first, last: relegation.last, kind: "up", color: "--positive" });
       const getRange = (club, key) => key === "permanence" && relegation && Number.isFinite(club?.[relegation.zone_id]) ? 1 - club[relegation.zone_id] : club?.[key];
+      /* Disputa mais indefinida do clube na edição publicada (mais perto de 50%); o líder não abre em "Permanência >99,9%". */
+      const openestMetric = (team) => tvMetrics
+        .map((metric) => ({ key: metric.key, value: metric.key === "permanence" ? 1 - team?.zones?.[relegation?.zone_id] : team?.zones?.[metric.key] }))
+        .filter(({ value }) => Number.isFinite(value))
+        .sort((left, right) => Math.abs(left.value - 0.5) - Math.abs(right.value - 0.5))[0]?.key || "";
       const favorite = () => { try { return root.localStorage.getItem(`ainda-da:meu-time:${data.competition}`) || ""; } catch (error) { return ""; } };
       controller.tv = root.AIndaDaLiveTV?.create({ document, host: main, competition: data.competition_name, teams: data.teams, metrics: tvMetrics, escapeHtml, pct, crest: S.crest,
-        getRange, selectedClub: favorite, referenceLabel: "Referência da edição publicada" });
+        getRange, selectedClub: favorite, selectedMetric: () => openestMetric(data.teams.find((team) => team.club_id === favorite()) || data.teams[0]), referenceLabel: "Referência da edição publicada" });
 
 
       function badge(item) {
@@ -331,7 +336,7 @@
           return `<td><span class="prob ${KIND_CLASS[zone.kind] || ""}" style="--p:${Math.min(1, value)}">${pct(value)}</span>${delta(value, before, zone.kind === "down")}</td>`;
         }).join("");
         return `<div class="ll-table-wrap"><table class="live-table ll-table">
-          <caption class="visually-hidden">Tabela e chances com os placares de agora</caption>
+          <caption class="visually-hidden">Tabela e probabilidades com os placares de agora</caption>
           <thead><tr><th scope="col">#</th><th scope="col" class="left">Clube</th><th scope="col">Pts</th><th scope="col">SG</th>${head}</tr></thead>
           <tbody>${rows.map((row) => `<tr class="${zoneRowClass(row.position)}">
             <td class="pos"><span>${row.position}</span> ${movement(row)}</td>
