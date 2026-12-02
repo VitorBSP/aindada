@@ -89,6 +89,7 @@
     const metricSelect = dialog.querySelector("[data-tv-metric]");
     const link = dialog.querySelector("[data-tv-link]");
     const full = dialog.querySelector("[data-tv-full]");
+    const fullscreenTarget = dialog.querySelector(".tv-shell");
     const content = dialog.querySelector("[data-tv-content]");
     const status = dialog.querySelector("[data-tv-status]");
     const reference = dialog.querySelector("[data-tv-reference]");
@@ -152,7 +153,7 @@
       paint();
     }
     function updateFullscreen() {
-      full.textContent=document.fullscreenElement===dialog ? "Sair da tela cheia" : "Tela cheia";
+      full.textContent=document.fullscreenElement===fullscreenTarget ? "Sair da tela cheia" : "Tela cheia";
     }
     function open() {
       if (disposed || dialog.open) return;
@@ -171,7 +172,7 @@
       paint();
     }
     function onClose() {
-      if (document.fullscreenElement===dialog && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+      if (document.fullscreenElement===fullscreenTarget && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
       if (!disposed && openedByRoute && parseHash(root.location.hash)) {
         try {root.history.replaceState(root.history.state,"","#/ao-vivo");} catch(error) { /* Sem efeito na leitura. */ }
       }
@@ -179,7 +180,7 @@
       if (!disposed && previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
     }
     function close() {
-      if (document.fullscreenElement===dialog && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+      if (document.fullscreenElement===fullscreenTarget && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
       if (dialog.open && typeof dialog.close==="function") dialog.close();
       else if(dialog.open){dialog.removeAttribute("open");onClose();}
     }
@@ -189,11 +190,11 @@
     dialog.querySelector("[data-tv-exit]").addEventListener("click",close);
     dialog.addEventListener("close",onClose);
     document.addEventListener("fullscreenchange",updateFullscreen);
-    full.hidden=!dialog.requestFullscreen||!document.fullscreenEnabled;
+    full.hidden=!fullscreenTarget.requestFullscreen||!document.fullscreenEnabled;
     full.addEventListener("click",async()=>{
       try {
-        if(document.fullscreenElement===dialog) await document.exitFullscreen();
-        else await dialog.requestFullscreen();
+        if(document.fullscreenElement===fullscreenTarget) await document.exitFullscreen();
+        else await fullscreenTarget.requestFullscreen();
         updateFullscreen();
       } catch(error) {full.textContent="Tela cheia indisponível";}
     });
