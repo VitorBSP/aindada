@@ -41,12 +41,12 @@
   function team(){return data.teams.find(team=>team.club_id===clubId);}
   function getRound(){return data.rounds[roundIndex];}
   function match(){return data.matches.find(match=>[match.home_id,match.away_id].includes(clubId));}
-  function updateHero(){
+  function updateHero(animate=true){
     const current=team(),value=current[metric];
     $("edition").textContent=data.synthetic?"DEMONSTRAÇÃO · TEMPORADA FICTÍCIA 2099":`SÉRIE A · EDIÇÃO ${data.reference}`;
     $("hero-team").textContent=current.name;
     $("hero-metric").textContent=metrics[metric];
-    visual.animate($("hero-number"),visual.probability(value)?value:null,pct,{from:lastValue});
+    visual.animate($("hero-number"),visual.probability(value)?value:null,pct,{from:lastValue,enabled:animate});
     lastValue=visual.probability(value)?value:null;
     $("hero-facts").innerHTML=`<div><small>Libertadores</small><strong>${range(current.libertadores)}</strong></div><div><small>Queda</small><strong>${pct(current.relegation)}</strong></div><div><small>Posição projetada</small><strong>${Number.isFinite(current.expected_position)?current.expected_position.toFixed(1).replace(".",",")+"º":"–"}</strong></div>`;
     $("hero-position").textContent=Number.isInteger(current.current_position)?`${current.current_position}º lugar · ${current.current_points??"–"} pontos`:"Classificação indisponível";
@@ -82,7 +82,7 @@
     const w=640,h=240,left=44,right=20,top=14,bottom=32;
     const x=index=>left+(w-left-right)*(rows.length===1?.5:index/(rows.length-1)),y=value=>top+(1-value)*(h-top-bottom);
     const lines=series(),current=getRound(),previous=rows[roundIndex-1];
-    const previousValues=[...$("chart-values").querySelectorAll("[data-series]")].map(node=>[node.dataset.series,Number(node.dataset.value)]),before=new Map(previousValues);
+    const previousValues=[...$("chart-values").querySelectorAll("[data-series]")].map(node=>[node.dataset.series,node.dataset.value===""?null:Number(node.dataset.value)]),before=new Map(previousValues);
     $("chart-round").textContent=`Rodada ${current.round_number}${data.synthetic?" · fictícia":current.reference_date?" · "+current.reference_date:""}`;
     $("chart-values").innerHTML=lines.map(line=>{
       const value=line.values[roundIndex],prior=previous?line.values[roundIndex-1]:null;
@@ -105,8 +105,8 @@
     data=dataset;clubId=data.teams[0].club_id;selected=[clubId];roundIndex=Math.max(0,data.rounds.length-1);
     $("loading").hidden=true;$("demo").hidden=false;
     $("club-select").innerHTML=data.teams.map(current=>`<option value="${esc(current.club_id)}">${esc(current.name)}</option>`).join("");
-    $("club-select").addEventListener("change",()=>{clubId=$("club-select").value;selected=[clubId,...selected.filter(id=>id!==clubId)].slice(0,4);lastValue=null;updateHero();renderComparison();drawChart();});
-    $("metric-select").addEventListener("change",()=>{metric=$("metric-select").value;lastValue=null;updateHero();drawChart();});
+    $("club-select").addEventListener("change",()=>{clubId=$("club-select").value;selected=[clubId,...selected.filter(id=>id!==clubId)].slice(0,4);updateHero();renderComparison();drawChart();});
+    $("metric-select").addEventListener("change",()=>{metric=$("metric-select").value;lastValue=null;updateHero(false);drawChart();});
     const svg=$("history-chart");
     svg.addEventListener("pointerdown",event=>{if(event.button!==0)return;pointer=event.pointerId;svg.setPointerCapture?.(pointer);choosePointer(event);});
     svg.addEventListener("pointermove",event=>{if(event.pointerType==="mouse"||event.pointerId===pointer)choosePointer(event);});
@@ -115,6 +115,7 @@
     $("round-range").addEventListener("input",()=>chooseRound(Number($("round-range").value),true));
     $("match-open").addEventListener("click",()=>{const next=match();if(!next)return;$("match-dialog-title").textContent=`${next.home_name} × ${next.away_name}`;$("match-dialog-values").innerHTML=[["H","Mandante vence"],["D","Empate"],["A","Visitante vence"]].map(([key,label])=>`<div class="landing-reading"><span>${label}</span><strong>${pct(next[key])}</strong></div>`).join("");$("match-dialog").showModal();});
     $("match-close").addEventListener("click",()=>$("match-dialog").close());
+    $("match-dialog").addEventListener("close",()=>$("match-open").focus({preventScroll:true}));
     $("scenario-run").addEventListener("click",()=>{
       const value=data.scenarios?.[clubId]?.[$("scenario-choice").value]?.[metric];
       $("scenario-result").innerHTML=`<small>Probabilidade de ${metrics[metric].toLowerCase()} no cenário fictício</small><strong id="scenario-number"><span aria-hidden="true" data-metric-visible>${range(value)}</span><span class="visually-hidden" data-metric-final>${range(value)}</span></strong><span>Referência: ${pct(team()[metric])} · hipótese, não previsão oficial.</span>`;
@@ -132,11 +133,13 @@
   $("effect-toolbar").hidden=!experiments;
   $("variant-a").addEventListener("click",()=>effects([]));$("variant-b").addEventListener("click",()=>effects(names));
   document.querySelectorAll("[data-effect]").forEach(control=>control.addEventListener("change",()=>effects(control.checked?[...activeEffects,control.dataset.effect]:[...activeEffects].filter(name=>name!==control.dataset.effect))));
-  $("landing-theme").addEventListener("click",()=>{const light=document.documentElement.dataset.theme==="light";document.documentElement.dataset.theme=light?"dark":"light";$("landing-theme").setAttribute("aria-pressed",String(!light));});
+  function theme(value){document.documentElement.dataset.theme=value;$("landing-theme").setAttribute("aria-pressed",String(value==="light"));$("landing-theme").textContent=value==="light"?"Tema escuro":"Tema claro";}
+  try{theme(root.localStorage.getItem("ainda-da:tema")==="light"?"light":"dark");}catch(error){theme("dark");}
+  $("landing-theme").addEventListener("click",()=>{const value=document.documentElement.dataset.theme==="light"?"dark":"light";theme(value);if(!fixture){try{root.localStorage.setItem("ainda-da:tema",value);}catch(error){}}});
   effects(activeEffects);
   if(fixture?.synthetic===true)init(fixture);
   else{
     const read=async(path)=>{try{const response=await fetch(path,{cache:"no-store"});return response.ok?await response.json():null;}catch(error){return null;}};
-    Promise.all([read("../data/api/seasons/2026/predictions.json"),read("../data/api/seasons/2026/rounds.json")]).then(([snapshot,review])=>{const normalized=normalize(snapshot,review);if(normalized)init(normalized);else $("loading").textContent="A edição publicada não está disponível neste ambiente. Abra o produto para consultar os dados oficiais.";});
+    Promise.all([read("../data/api/seasons/2026/predictions.json"),read("../data/api/seasons/2026/rounds.json")]).then(([snapshot,review])=>{const normalized=normalize(snapshot,review);if(normalized)init(normalized);else {$("loading").textContent="A edição publicada não está disponível neste ambiente. Abra o produto para consultar os dados oficiais.";document.querySelector('a[href="#explorar"]').href="../#/classificacao";};});
   }
 })(window);
