@@ -1247,9 +1247,86 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
   .live-scenario-match { grid-template-columns:minmax(0,1fr); gap:6px; }
 }
 
+
+/* Segunda tela: a apresentação usa os mesmos tokens da interface. */
+.live-head-actions,.ll-head-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.live-tv{position:fixed;inset:0;margin:0;width:100%;height:100%;width:100dvw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;background:var(--paper);color:var(--ink);overflow:auto;font:16px/1.35 var(--sans);font-variant-numeric:tabular-nums;}
+.live-tv:not([open]){display:none;}
+.live-tv::backdrop{background:var(--paper);}
+.tv-shell{min-height:100%;display:flex;flex-direction:column;padding:clamp(12px,1.6vw,32px);gap:clamp(12px,1.2vw,24px);}
+.tv-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+.tv-heading{min-width:0;flex:1 1 350px;}
+.tv-eyebrow{font-size:clamp(12px,.9vw,17px);font-weight:700;color:var(--ink-soft);margin:0;}
+.tv-heading h1{font:800 clamp(28px,2.6vw,50px)/1.1 var(--sans);letter-spacing:-.04em;margin:4px 0 8px;}
+.tv-status{font-size:clamp(12px,.95vw,18px);color:var(--ink-soft);margin:0;overflow-wrap:anywhere;}
+.tv-status.is-warning{color:var(--sudamericana);font-weight:700;}
+.tv-toolbar{display:flex;align-items:end;flex-wrap:wrap;gap:8px;}
+.tv-toolbar label{display:grid;gap:4px;font-size:12px;color:var(--ink-soft);font-weight:650;}
+.tv-toolbar select,.tv-button{font:650 15px var(--sans);color:var(--ink);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--radius-control);min-height:44px;padding:9px 12px;}
+.tv-toolbar select{max-width:220px;}
+.tv-button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;}
+.tv-button:hover,.tv-toolbar select:hover{background:var(--surface-3);}
+.tv-button[hidden]{display:none;}
+.tv-exit{border-color:var(--ink-faint);}
+.tv-grid{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1.1fr) minmax(0,1fr);gap:clamp(10px,1.1vw,24px);flex:1;align-items:stretch;min-height:0;}
+.tv-panel{min-width:0;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-card);padding:clamp(12px,1.25vw,24px);overflow:auto;}
+.tv-panel h2{font:750 clamp(20px,1.55vw,30px)/1.15 var(--sans);letter-spacing:-.025em;margin:0 0 12px;border:0;padding:0;}
+.tv-panel h2 small{font:500 12px var(--sans);color:var(--ink-faint);margin-left:4px;}
+.tv-panel h3{font:750 clamp(17px,1.2vw,24px) var(--sans);margin:18px 0 8px;}
+.tv-note{font-size:clamp(12px,.9vw,16px);color:var(--ink-soft);margin:5px 0 10px;}
+.tv-games{list-style:none;margin:0;padding:0;display:grid;gap:6px;}
+.tv-game{border:1px solid var(--rule);border-radius:var(--radius-control);padding:clamp(6px,.6vw,12px) 8px;}
+.tv-game.is-own{border-color:var(--libertadores);background:var(--libertadores-soft);}
+.tv-game-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:5px;}
+.tv-game-score>span{display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere;font-weight:650;font-size:clamp(12px,.9vw,17px);}
+.tv-game-score>span:last-child{justify-content:flex-end;text-align:right;flex-direction:row-reverse;}
+.tv-game-score img,.tv-table-scroll td img,.tv-club img{flex:none;object-fit:contain;}
+.tv-game-score>strong{font:800 clamp(19px,1.6vw,31px)/1 var(--sans);white-space:nowrap;}
+.tv-game-state{display:block;text-align:center;font-size:clamp(10px,.73vw,14px);color:var(--ink-soft);margin-top:4px;}
+.tv-game-state.is-live{color:var(--live-ink);font-weight:750;}
+.tv-game-state.is-warning{color:var(--sudamericana);font-weight:750;}
+.tv-table-scroll{overflow-x:auto;}
+.tv-table-scroll table{border-collapse:collapse;width:100%;font-size:clamp(13px,1vw,20px);table-layout:auto;}
+.tv-table-scroll th{color:var(--ink-soft);font-weight:650;text-align:right;font-size:clamp(11px,.85vw,15px);}
+.tv-table-scroll th:nth-child(2){text-align:left;}
+.tv-table-scroll th,.tv-table-scroll td{padding:clamp(8px,1vw,18px) 4px;border-bottom:1px solid var(--rule);}
+.tv-table-scroll td{text-align:right;white-space:nowrap;}
+.tv-table-scroll td:nth-child(2){text-align:left;white-space:normal;}
+.tv-table-scroll td:nth-child(2) img{vertical-align:middle;margin-right:4px;}
+.tv-table-scroll td small{display:block;color:var(--ink-soft);font-size:11px;}
+.tv-table-scroll tr.is-own{background:var(--libertadores-soft);}
+.tv-club{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.tv-club h2{margin:0;}
+.tv-probability{display:block;font:850 clamp(34px,4vw,80px)/1.05 var(--sans);letter-spacing:-.045em;overflow-wrap:anywhere;margin:8px 0;}
+.tv-comparison{font-size:clamp(13px,1.05vw,20px);color:var(--ink-soft);}
+.tv-comparison strong{color:var(--ink);}
+.tv-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-block:1px solid var(--rule);padding:12px 0;margin:14px 0;}
+.tv-summary span{font-size:clamp(12px,.9vw,16px);color:var(--ink-soft);}
+.tv-summary strong{display:block;font:800 clamp(24px,2.3vw,44px) var(--sans);color:var(--ink);}
+.tv-chart svg{max-height:180px;}
+.tv-moves{list-style:none;margin:0;padding:0;}
+.tv-moves li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 0;border-top:1px solid var(--rule);font-size:clamp(13px,1.05vw,20px);}
+.tv-moves strong{white-space:nowrap;}
+.tv-moves .is-favorable{color:var(--positive);}
+.tv-moves .is-unfavorable{color:var(--danger);}
+.tv-footer{margin-top:auto;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--ink-soft);font-size:clamp(11px,.8vw,15px);}
+@media(max-width:1100px){.tv-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}.tv-feature{grid-column:1/-1;}.tv-chart svg{max-height:220px;}}
+@media(max-width:700px){.tv-grid{grid-template-columns:minmax(0,1fr);}.tv-feature{grid-column:auto;grid-row:1;}.tv-heading{flex-basis:100%;}.tv-toolbar{width:100%;}.tv-toolbar label{flex:1 1 120px;}.tv-toolbar select{max-width:none;width:100%;}.tv-toolbar .tv-button{flex:1 1 auto;}.tv-shell{padding-bottom:calc(12px + env(safe-area-inset-bottom));}.tv-game-score>span{font-size:13px;}.tv-probability{font-size:48px;}}
+@media(prefers-reduced-motion:reduce){.live-tv *{scroll-behavior:auto;}}
+
+.tv-brand-slot:empty{display:none;}
+.tv-brand-slot{margin-bottom:6px;}
+.tv-brand-slot img{display:block;width:auto;height:clamp(26px,2vw,38px);}
+.tv-brand-slot .logo-light{display:none;}
+:root[data-theme="light"] .tv-brand-slot .logo-light{display:block;}
+:root[data-theme="light"] .tv-brand-slot .logo-dark{display:none;}
+@media(min-width:1101px) and (max-height:820px){.tv-shell{padding:12px;gap:10px;}.tv-heading h1{font-size:26px;margin:2px 0 4px;}.tv-brand-slot img{height:24px;}.tv-panel{padding:10px;}.tv-game{padding:5px 7px;}.tv-games{gap:4px;}.tv-game-score>strong{font-size:20px;}.tv-chart svg{max-height:125px;}.tv-summary{margin:8px 0;padding:8px 0;}.tv-panel h3{margin:8px 0 4px;}.tv-moves li{padding:6px 0;}.tv-table-scroll td,.tv-table-scroll th{padding:9px 4px;}}
+
+.tv-shell:fullscreen{width:100%;height:100%;min-height:100%;overflow:auto;background:var(--paper);color:var(--ink);}
+
 </style></head>
 <body><header class="masthead"><div class="wrap demo-top"><a class="demo-wordmark" href="#/">AInda dá<b>?</b></a><nav aria-label="Navegação da demonstração"><a href="#/" data-route="home">Início</a><a href="#/ao-vivo" data-route="ao-vivo">Ao vivo</a></nav><button type="button" class="live-refresh" id="demo-theme">Tema claro/escuro</button></div></header>
-<aside class="demo-notice"><div class="wrap"><p><strong>PREVIEW ISOLADO · DADOS FICTÍCIOS · TEMPORADA 2099</strong></p><p>P04–P17 e P19 · mesmo motor e componentes da branch de desenvolvimento. Os clubes são rótulos de exemplo; placares, classificação e horários não correspondem ao Brasileirão real. Nenhuma consulta ao Supabase. Baixe este HTML e abra no navegador; não depende de um visualizador externo.</p><div class="demo-controls"><button class="chip" type="button" data-demo-mode="pre" aria-pressed="false">Pré-jogo</button><button class="chip" type="button" data-demo-mode="live" aria-pressed="true">Em andamento</button><button class="chip" type="button" data-demo-mode="final" aria-pressed="false">Encerrada</button><button class="live-refresh" type="button" id="demo-advance">Avançar placar</button><button class="live-refresh" type="button" id="demo-fail" aria-pressed="false">Simular falha da fonte</button></div></div></aside>
+<aside class="demo-notice"><div class="wrap"><p><strong>PREVIEW ISOLADO · DADOS FICTÍCIOS · TEMPORADA 2099</strong></p><p>P04–P17, P19 e P20 · mesmo motor e componentes da branch de desenvolvimento. Os clubes são rótulos de exemplo; placares, classificação e horários não correspondem ao Brasileirão real. Nenhuma consulta ao Supabase. Baixe este HTML e abra no navegador; não depende de um visualizador externo.</p><div class="demo-controls"><button class="chip" type="button" data-demo-mode="pre" aria-pressed="false">Pré-jogo</button><button class="chip" type="button" data-demo-mode="live" aria-pressed="true">Em andamento</button><button class="chip" type="button" data-demo-mode="final" aria-pressed="false">Encerrada</button><button class="live-refresh" type="button" id="demo-advance">Avançar placar</button><button class="live-refresh" type="button" id="demo-fail" aria-pressed="false">Simular falha da fonte</button></div></div></aside>
 <main id="main" class="wrap" tabindex="-1"><h1>Carregando demonstração da rodada decisiva</h1><p>Se a página não for executada pelo visualizador, baixe este arquivo HTML e abra-o diretamente no navegador.</p><noscript>É necessário habilitar JavaScript para a demonstração.</noscript></main>
 <footer class="wrap site-footer site-footer-v2">
     <div class="footer-grid">
@@ -1826,6 +1903,217 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
 
 </script>
 <script>
+(function liveTV(root) {
+  "use strict";
+  const isProbability = (value) => Number.isFinite(value) && value >= 0 && value <= 1;
+  const safeRange = (value) => isProbability(value) ? { min: value, max: value } : value && isProbability(value.min) && isProbability(value.max) && value.min <= value.max ? { min: value.min, max: value.max } : null;
+  const formatRange = (range, pct) => !range ? "–" : range.min === range.max ? pct(range.min) : `${pct(range.min)} – ${pct(range.max)}`;
+  const scalarDelta = (current, previous) => current && previous && current.min === current.max && previous.min === previous.max ? (current.min - previous.min) * 100 : null;
+  const pp = (value) => value === null ? "–" : `${value > 0 ? "+" : ""}${value.toFixed(1).replace(".", ",")} p.p.`;
+  const validTime = (stamp) => stamp !== null && stamp !== undefined && stamp !== "" && Number.isFinite(new Date(stamp).getTime());
+  const timestamp = (stamp) => validTime(stamp) ? new Date(stamp).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "–";
+  const timeOnly = (stamp) => validTime(stamp) ? new Date(stamp).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "–";
+  const colors = new Set(["--title","--ink","--positive","--libertadores","--sudamericana","--danger"]);
+  const metricColor = (metric) => colors.has(metric.color) ? `var(${metric.color})` : "var(--ink)";
+  function parseHash(hash) {
+    const match = /^#\/ao-vivo\/tv(?:\?([^#]*))?$/.exec(hash || "");
+    if (!match) return null;
+    const params = {};
+    for (const pair of (match[1] || "").split("&")) {
+      const [key, value = ""] = pair.split("=");
+      if (!["clube", "disputa"].includes(key)) continue;
+      try { params[key] = decodeURIComponent(value.replace(/\+/g, " ")); } catch (error) { params[key] = ""; }
+    }
+    return { club: params.clube || "", metric: params.disputa || "" };
+  }
+  const tvHash = (club, metric) => `#/ao-vivo/tv?clube=${encodeURIComponent(club)}&disputa=${encodeURIComponent(metric)}`;
+  const chooseMetric = (metrics, requested) => metrics.find((metric) => metric.key === requested) || metrics.find((metric) => metric.key === "permanence") || metrics[0];
+  function standingsSlice(rows, metric, clubId, maxRows = 8) {
+    const ordered = [...rows].sort((left, right) => left.position - right.position);
+    if (ordered.length <= maxRows) return ordered;
+    const selected = ordered.find((row) => row.club_id === clubId);
+    const first = Number.isInteger(metric.first) ? metric.first : 1;
+    const last = Number.isInteger(metric.last) ? metric.last : first;
+    const anchor = metric.kind === "down" || metric.key === "permanence" ? first : last;
+    const start = Math.max(0, Math.min(ordered.length - maxRows, anchor - Math.ceil(maxRows / 2)));
+    const window = ordered.slice(start, start + maxRows);
+    if (selected && !window.some((row) => row.club_id === clubId)) {
+      window[selected.position < window[0].position ? 0 : window.length - 1] = selected;
+    }
+    return window.sort((left, right) => left.position - right.position);
+  }
+  function matchPresentation(item) {
+    if (item.state === "scheduled") return { score: "–", label: validTime(item.match.kickoff_utc) ? `${timeOnly(item.match.kickoff_utc)} · A jogar` : "A jogar", tone: "neutral" };
+    if (!Number.isInteger(item.homeGoals) || !Number.isInteger(item.awayGoals)) return { score: "–", label: "Sem placar válido", tone: "warning" };
+    const score = `${item.homeGoals} × ${item.awayGoals}`;
+    if (item.stale) return { score, label: "Placar desatualizado", tone: "warning" };
+    if (item.state === "finished") return { score, label: item.official ? "Encerrado" : "Fim · provisório", tone: "neutral" };
+    if (item.state === "ht") return { score, label: "Intervalo", tone: "live" };
+    if (item.state === "live") return { score, label: Number.isInteger(item.minute) ? `${item.minute}' · Em jogo` : "Em jogo", tone: "live" };
+    return { score, label: "Estado não confirmado", tone: "warning" };
+  }
+  function movements(rows, metric, current, baseline, getRange) {
+    return rows.flatMap((row) => {
+      const now = safeRange(getRange(current?.clubs.get(row.club_id), metric.key));
+      const before = safeRange(getRange(baseline?.clubs.get(row.club_id), metric.key));
+      const delta = scalarDelta(now, before);
+      if (delta === null || Math.abs(delta) < 1) return [];
+      return [{ clubId: row.club_id, delta, favorable: metric.kind === "down" ? delta < 0 : delta > 0 }];
+    }).sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta)).slice(0, 4);
+  }
+  function create(options) {
+    const { document, host, competition, teams, metrics, escapeHtml, pct, crest, getRange, selectedClub, selectedMetric, chart, referenceLabel = "Antes da rodada" } = options;
+    const opener = host.querySelector("[data-open-live-tv]");
+    if (!opener || !teams.length || !metrics.length) return null;
+    const teamById = new Map(teams.map((team) => [team.club_id, team]));
+    const name = (id) => escapeHtml(teamById.get(id)?.name || id);
+    const short = (id) => escapeHtml(teamById.get(id)?.short_name || teamById.get(id)?.name || id);
+    const route = parseHash(root.location.hash);
+    let clubId = teamById.has(route?.club) ? route.club : teamById.has(selectedClub?.()) ? selectedClub() : teams[0].club_id;
+    let metric = chooseMetric(metrics, route?.metric || selectedMetric?.());
+    let data = {};
+    let disposed = false;
+    let lastMarkup = "";
+    let previousFocus = null;
+    let hasOpened = false;
+    let openedByRoute = Boolean(route);
+    const dialog = document.createElement("dialog");
+    dialog.className = "live-tv";
+    dialog.setAttribute("aria-labelledby", "live-tv-title");
+    dialog.innerHTML = `<div class="tv-shell"><header class="tv-header"><div class="tv-heading"><div class="tv-brand-slot" data-tv-brand></div><p class="tv-eyebrow">${escapeHtml(competition)} · Segunda tela${options.synthetic ? " · DEMONSTRAÇÃO" : ""}</p><h1 id="live-tv-title">Modo TV</h1><p class="tv-status" data-tv-status role="status">Buscando placares…</p></div>
+      <div class="tv-toolbar"><label>Clube<select data-tv-club>${[...teams].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")).map((team)=>`<option value="${escapeHtml(team.club_id)}">${escapeHtml(team.name)}</option>`).join("")}</select></label><label>Disputa<select data-tv-metric>${metrics.map((item)=>`<option value="${escapeHtml(item.key)}">${escapeHtml(item.label)}</option>`).join("")}</select></label>
+      <a class="tv-button" data-tv-link target="_blank" rel="noopener noreferrer">Outra tela ↗</a><button type="button" class="tv-button" data-tv-full>Tela cheia</button><button type="button" class="tv-button tv-exit" data-tv-exit>Voltar</button></div></header>
+      <div class="tv-grid" data-tv-content aria-busy="true"><p>Carregando as probabilidades…</p></div>
+      <footer class="tv-footer"><span>Projeções provisórias · probabilidade não é certeza · p.p. = pontos percentuais</span><span data-tv-reference>Horários de Brasília</span></footer></div>`;
+    if (!options.synthetic) {
+      const brand = document.querySelector(".masthead .brand");
+      if (brand) brand.querySelectorAll("img.logo-light, img.logo-dark").forEach((image) => dialog.querySelector("[data-tv-brand]").append(image.cloneNode(true)));
+    }
+    document.body.append(dialog);
+    const clubSelect = dialog.querySelector("[data-tv-club]");
+    const metricSelect = dialog.querySelector("[data-tv-metric]");
+    const link = dialog.querySelector("[data-tv-link]");
+    const full = dialog.querySelector("[data-tv-full]");
+    const fullscreenTarget = dialog.querySelector(".tv-shell");
+    const content = dialog.querySelector("[data-tv-content]");
+    const status = dialog.querySelector("[data-tv-status]");
+    const reference = dialog.querySelector("[data-tv-reference]");
+    function updateLink() {
+      link.href = root.location.href.split("#")[0] + tvHash(clubId, metric.key);
+      if (openedByRoute && parseHash(root.location.hash)) {
+        try { root.history.replaceState(root.history.state, "", link.href); } catch (error) { /* O link ainda está disponível. */ }
+      }
+    }
+    function updateStatus() {
+      const parts = [data.status || "Buscando placares…"];
+      if (validTime(data.observedAt)) parts.push(`Observação: ${timestamp(data.observedAt)}`);
+      else if (validTime(data.recordedAt)) parts.push(`Registro do placar: ${timestamp(data.recordedAt)}`);
+      if (validTime(data.fetchedAt)) parts.push(`Consulta: ${timestamp(data.fetchedAt)}`);
+      if (validTime(data.calculatedAt)) parts.push(`Cálculo: ${timestamp(data.calculatedAt)}`);
+      const text = parts.join(" · ");
+      if (status.textContent !== text) status.textContent = text;
+      status.classList.toggle("is-warning", Boolean(data.warning));
+      reference.textContent = `${data.round != null ? `Rodada ${data.round} · ` : ""}${data.result?.simulations ? `${data.result.simulations.toLocaleString("pt-BR")} simulações · ` : ""}Horários de Brasília`;
+    }
+    function paint() {
+      if (!dialog.open) return;
+      updateStatus();
+      if (!data.result || !Array.isArray(data.rows) || !Array.isArray(data.matches)) {
+        if (data.ended) { content.textContent = "Temporada encerrada. Não há jogos restantes para acompanhar."; lastMarkup = ""; content.setAttribute("aria-busy", "false"); }
+        return;
+      }
+      const current = safeRange(getRange(data.result.clubs.get(clubId), metric.key));
+      const previous = safeRange(getRange(data.baseline?.clubs.get(clubId), metric.key));
+      const delta = scalarDelta(current, previous);
+      const row = data.rows.find((item) => item.club_id === clubId);
+      const visible = standingsSlice(data.rows, metric, clubId);
+      const games = data.matches.map((item) => {
+        const presentation = matchPresentation(data.freezeLive && ["live", "ht"].includes(item.state) ? { ...item, stale: true } : item);
+        const own = [item.match.home_id,item.match.away_id].includes(clubId);
+        return `<li class="tv-game${own ? " is-own" : ""}"><div class="tv-game-score"><span>${crest(item.match.home_id,26)}${short(item.match.home_id)}</span><strong>${escapeHtml(presentation.score)}</strong><span>${crest(item.match.away_id,26)}${short(item.match.away_id)}</span></div><small class="tv-game-state is-${presentation.tone}">${escapeHtml(presentation.label)}${item.match.round !== data.round ? ` · R${escapeHtml(item.match.round ?? "–")}` : ""}</small></li>`;
+      }).join("");
+      const tableRows = visible.map((item) => {
+        const value = safeRange(getRange(data.result.clubs.get(item.club_id),metric.key));
+        const move = Number.isInteger(item.before) ? item.before-item.position : 0;
+        return `<tr${item.club_id === clubId ? ' class="is-own"' : ""}><td>${item.position}${move ? `<small aria-label="${move > 0 ? "subiu" : "caiu"} ${Math.abs(move)}">${move > 0 ? "▲" : "▼"}${Math.abs(move)}</small>` : ""}</td><td>${crest(item.club_id,25)}<span>${short(item.club_id)}</span></td><td>${item.points}</td><td><strong>${escapeHtml(formatRange(value,pct))}</strong></td></tr>`;
+      }).join("");
+      const changes = movements(data.rows,metric,data.result,data.baseline,getRange);
+      const changeMarkup = changes.length ? `<ul class="tv-moves">${changes.map((item)=>`<li><span>${name(item.clubId)}</span><strong class="${item.favorable ? "is-favorable" : "is-unfavorable"}">${pp(item.delta)}</strong></li>`).join("")}</ul>` : '<p class="tv-note">Nenhuma variação escalar de 1 p.p. ou mais.</p>';
+      const chartMarkup = chart ? chart(clubId,metric) : "";
+      const markup = `<section class="tv-panel tv-games-panel" aria-labelledby="tv-games-title"><h2 id="tv-games-title">Jogos <small>${data.matches.length} partidas</small></h2>${games ? `<ul class="tv-games">${games}</ul>` : '<p class="tv-note">Sem jogos nesta rodada.</p>'}</section>
+        <section class="tv-panel tv-standings" aria-labelledby="tv-table-title"><h2 id="tv-table-title">Tabela provisória</h2><p class="tv-note">Recorte: ${visible.length} de ${data.rows.length} clubes · se os placares observados terminassem assim</p><div class="tv-table-scroll"><table><thead><tr><th scope="col">#</th><th scope="col">Clube</th><th scope="col">Pts</th><th scope="col">${escapeHtml(metric.label)}</th></tr></thead><tbody>${tableRows}</tbody></table></div><p class="tv-note">Probabilidades: todos os jogos restantes, não apenas a tabela parcial.</p></section>
+        <section class="tv-panel tv-feature" aria-labelledby="tv-club-title"><div class="tv-club">${crest(clubId,44)}<h2 id="tv-club-title">${name(clubId)}</h2></div><span class="tv-note">${escapeHtml(metric.label)}</span><strong class="tv-probability" style="color:${metricColor(metric)}">${escapeHtml(formatRange(current,pct))}</strong><p class="tv-comparison">${escapeHtml(referenceLabel)}: <strong>${escapeHtml(formatRange(previous,pct))}</strong>${delta === null ? "" : ` · ${pp(delta)}`}</p>${row ? `<div class="tv-summary"><span>Posição provisória<strong>${row.position}º</strong></span><span>Pontos<strong>${row.points}</strong></span></div>` : ""}${chartMarkup ? `<div class="tv-chart">${chartMarkup}</div>` : ""}<h3>O que mudou</h3>${changeMarkup}${current && current.min !== current.max ? '<p class="tv-note">Faixa entre cenários externos, não intervalo de confiança.</p>' : ""}</section>`;
+      if (markup !== lastMarkup) {
+        const scrolls = [...content.querySelectorAll(".tv-panel")].map((panel)=>panel.scrollTop);
+        content.innerHTML = markup;
+        [...content.querySelectorAll(".tv-panel")].forEach((panel,index)=>{panel.scrollTop=scrolls[index]||0;});
+        lastMarkup=markup;
+      }
+      content.setAttribute("aria-busy","false");
+    }
+    function choose() {
+      if (teamById.has(clubSelect.value)) clubId=clubSelect.value;
+      metric=chooseMetric(metrics,metricSelect.value);
+      updateLink();
+      paint();
+    }
+    function updateFullscreen() {
+      full.textContent=document.fullscreenElement===fullscreenTarget ? "Sair da tela cheia" : "Tela cheia";
+    }
+    function open() {
+      if (disposed || dialog.open) return;
+      if (!openedByRoute && !hasOpened) {
+        const requested=selectedClub?.();
+        if (teamById.has(requested)) clubId=requested;
+        metric=chooseMetric(metrics,selectedMetric?.()||metric.key);
+      }
+      hasOpened = true;
+      previousFocus=document.activeElement;
+      clubSelect.value=clubId;
+      metricSelect.value=metric.key;
+      updateLink();
+      if (typeof dialog.showModal==="function") dialog.showModal();
+      else dialog.setAttribute("open","");
+      paint();
+    }
+    function onClose() {
+      if (document.fullscreenElement===fullscreenTarget && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+      if (!disposed && openedByRoute && parseHash(root.location.hash)) {
+        try {root.history.replaceState(root.history.state,"","#/ao-vivo");} catch(error) { /* Sem efeito na leitura. */ }
+      }
+      openedByRoute=false;
+      if (!disposed && previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
+    }
+    function close() {
+      if (document.fullscreenElement===fullscreenTarget && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+      if (dialog.open && typeof dialog.close==="function") dialog.close();
+      else if(dialog.open){dialog.removeAttribute("open");onClose();}
+    }
+    opener.addEventListener("click",open);
+    clubSelect.addEventListener("change",choose);
+    metricSelect.addEventListener("change",choose);
+    dialog.querySelector("[data-tv-exit]").addEventListener("click",close);
+    dialog.addEventListener("close",onClose);
+    document.addEventListener("fullscreenchange",updateFullscreen);
+    full.hidden=!fullscreenTarget.requestFullscreen||!document.fullscreenEnabled;
+    full.addEventListener("click",async()=>{
+      try {
+        if(document.fullscreenElement===fullscreenTarget) await document.exitFullscreen();
+        else await fullscreenTarget.requestFullscreen();
+        updateFullscreen();
+      } catch(error) {full.textContent="Tela cheia indisponível";}
+    });
+    if(openedByRoute) open();
+    return {
+      update(patch) {if(!disposed){data={...data,...patch};paint();}},
+      dispose(){disposed=true;close();document.removeEventListener("fullscreenchange",updateFullscreen);opener.removeEventListener("click",open);dialog.remove();},
+    };
+  }
+  root.AIndaDaLiveTV={create,parseHash,tvHash,safeRange,scalarDelta,standingsSlice,matchPresentation,movements,chooseMetric};
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
 /* Modo Ao vivo (#/ao-vivo). Aplica os placares parciais de `live_round_scores` (Supabase, migração 0007) sobre o
    snapshot publicado e recalcula, no navegador, a tabela e as chances de título, G4, Libertadores, Sul-Americana e
    rebaixamento. Não depende do publish-site.yml: o snapshot continua o oficial; este modo é uma leitura provisória.
@@ -2315,6 +2603,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
     active = controller;
     controller.stop = () => {
       controller.stopped = true;
+      controller.tv?.dispose();
       const dialog = document.getElementById("live-analysis-dialog");
       if (dialog?.open) dialog.close();
       if (controller.timer) clearInterval(controller.timer);
@@ -2325,7 +2614,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
       <section class="live" aria-labelledby="live-title">
         <div class="live-head">
           <h1 id="live-title">Ao vivo</h1>
-          <button type="button" class="live-refresh" id="live-refresh">Atualizar</button>
+          <div class="live-head-actions"><button type="button" class="live-refresh" data-open-live-tv>Modo TV</button><button type="button" class="live-refresh" id="live-refresh">Atualizar</button></div>
         </div>
         <p class="live-stamp" id="live-stamp" aria-live="polite">Buscando os placares…</p>
         <section id="live-personal" class="live-personal" aria-labelledby="live-personal-title">
@@ -2363,6 +2652,12 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
     clubSelect.value = controller.selected;
     metricSelect.innerHTML = ux.metrics.map((metric) => `<option value="${metric.key}">${metric.label}</option>`).join("");
     const selectedMetric = () => ux.metrics.find((metric) => metric.key === controller.metric) || ux.metrics[0];
+    const tvZones = { title: [1,1], top4: [1,4], libertadores: [1,5], sudamericana: [6,11], permanence: [17,20], relegation: [17,20] };
+    const tvMetrics = ux.metrics.map((metric) => ({ ...metric, color: metric.color.replace(/^var\((--[^)]+)\)$/, "$1"), first: tvZones[metric.key]?.[0], last: tvZones[metric.key]?.[1], kind: metric.key === "relegation" ? "down" : "up" }));
+    controller.tv = root.AIndaDaLiveTV?.create({ document, host: main, competition: "Brasileirão Série A", teams: snapshot.teams, metrics: tvMetrics, escapeHtml, pct, crest,
+      getRange: ux.metricRange, selectedClub: () => controller.selected, selectedMetric: () => controller.metric, synthetic: Boolean(context.synthetic),
+      chart: (clubId, metric) => ux.chartMarkup(ux.historySeries(controller.history, clubId, metric.key), ux.metrics.find((item) => item.key === metric.key), pct, escapeHtml) });
+
 
     function currentShareData() {
       const result = controller.result;
@@ -2407,6 +2702,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
       main.querySelector("#live-needs").disabled = controller.trackedClub !== controller.selected || ["libertadores", "sudamericana"].includes(metric.key);
       updateReplayAvailability();
       updateRadar();
+      controller.tv?.update({});
     }
 
     function updateTimeline() {
@@ -2856,6 +3152,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
         controller.history = ux.recordHistory(controller.history, result, controller.calculatedAt);
         ux.saveHistory(storage, ux.historyKey(snapshot, model.round), controller.history);
       }
+      controller.tv?.update({ round: model.round, rows, matches: model.roundMatches, result, baseline: controller.baseline, calculatedAt: controller.calculatedAt, ended: false });
       updatePersonal();
       const preserved = preserveBody();
       roundShown = model.round;
@@ -2938,11 +3235,14 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
       }
       const messages = { connected_fresh: "Monitor com observação recente", connected_stale_scores: "Placares sem observação recente", last_valid_cached: "Exibindo última informação válida", source_unavailable: "Fonte indisponível", history_unavailable: "Sem confirmação do horário de observação", round_not_started: "Aguardando início", round_finished: "Rodada encerrada no monitor" };
       stamp.innerHTML = `<span class="live-badge">${escapeHtml(messages[freshness])}</span> ${latest ? `<span class="note">Observação: ${brasiliaTime(latest.observed_at)} · </span>` : ""}${controller.updatedAt ? `<span class="note">Consulta: ${brasiliaTime(controller.updatedAt)} · a cada 15 s</span>` : ""}${controller.error ? ` <span class="sim-warning">${escapeHtml(controller.error)}</span>` : ""}`;
+      const tvWarning = ["connected_stale_scores", "last_valid_cached", "source_unavailable", "history_unavailable"].includes(freshness);
+      controller.tv?.update({ status: messages[freshness], warning: tvWarning, freezeLive: ["connected_stale_scores", "last_valid_cached", "source_unavailable"].includes(freshness), observedAt: latest?.observed_at ?? null, fetchedAt: controller.updatedAt });
       const signature = JSON.stringify([model.round, model.ignored, controller.selected, freshness, ...model.roundMatches.map((item) => [item.match.match_id, item.state, item.homeGoals, item.awayGoals, item.minute, item.stale])]);
       if (controller.error && controller.result && controller.trackedClub === controller.selected) return;
       if (!force && signature === controller.signature) { reconstructHistory(model); return; }
       controller.signature = signature;
       if (model.round === null) {
+        controller.tv?.update({ ended: true, result: null, round: null, status: "Temporada encerrada" });
         main.querySelector("#live-personal").hidden = true;
         body.innerHTML = `<p class="live-empty" role="status"><strong>Temporada encerrada.</strong> Não há mais jogos para acompanhar ao vivo.</p>`;
         body.setAttribute("aria-busy", "false");
@@ -2955,6 +3255,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
           controller.signature = null;
           body.setAttribute("aria-busy", "false");
           stamp.textContent = "Não foi possível atualizar o cálculo. A última projeção válida permanece na tela.";
+          controller.tv?.update({ status: "Falha no cálculo · última projeção válida", warning: true });
         }
       } finally {
         controller.refreshing = false;
@@ -3070,7 +3371,19 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
     const isLive = root.location.hash.startsWith("#/ao-vivo");
     document.querySelectorAll(".masthead nav a").forEach((link)=>link.setAttribute("aria-current",link.dataset.route === (isLive ? "ao-vivo" : "home") ? "page" : "false"));
     live.stop();
-    if (isLive) live.render(main,{ snapshot, escapeHtml:esc, pct, crest, favorite, synthetic:true });
+    if (isLive) {
+      live.render(main,{ snapshot, escapeHtml:esc, pct, crest, favorite, synthetic:true });
+      const toolbar = document.querySelector(".live-tv .tv-toolbar");
+      if (toolbar) {
+        const controls = [["Avançar placar fictício","demo-advance"],["Alternar falha fictícia","demo-fail"]];
+        controls.forEach(([label,id]) => {
+          const button = document.createElement("button");
+          button.type="button"; button.className="tv-button"; button.textContent=label;
+          button.addEventListener("click",()=>document.getElementById(id).click());
+          toolbar.append(button);
+        });
+      }
+    }
     else main.innerHTML = `<div id="demo-home-banner"></div><section class="live-personal"><div class="live-hero-label">${crest(favorite,44)} Internacional · clube favorito</div><h2>O que a última rodada significa para o seu time?</h2><p class="note">A central personalizada acompanha as probabilidades, a posição provisória e os resultados decisivos.</p><a href="#/ao-vivo" class="btn-primary">Abrir central da rodada ›</a></section><section class="live-personal"><h2>Explore a prévia</h2><p>Escolha Pré-jogo, Em andamento ou Encerrada no painel acima. Alterne os estados e acompanhe o comportamento da navegação.</p></section>`;
     refreshBanner();
   }
