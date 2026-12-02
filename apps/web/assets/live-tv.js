@@ -70,15 +70,20 @@
     let disposed = false;
     let lastMarkup = "";
     let previousFocus = null;
+    let hasOpened = false;
     let openedByRoute = Boolean(route);
     const dialog = document.createElement("dialog");
     dialog.className = "live-tv";
     dialog.setAttribute("aria-labelledby", "live-tv-title");
-    dialog.innerHTML = `<div class="tv-shell"><header class="tv-header"><div class="tv-heading"><p class="tv-eyebrow">${escapeHtml(competition)} · Segunda tela${options.synthetic ? " · DEMONSTRAÇÃO" : ""}</p><h1 id="live-tv-title">Modo TV</h1><p class="tv-status" data-tv-status role="status">Buscando placares…</p></div>
+    dialog.innerHTML = `<div class="tv-shell"><header class="tv-header"><div class="tv-heading"><div class="tv-brand-slot" data-tv-brand></div><p class="tv-eyebrow">${escapeHtml(competition)} · Segunda tela${options.synthetic ? " · DEMONSTRAÇÃO" : ""}</p><h1 id="live-tv-title">Modo TV</h1><p class="tv-status" data-tv-status role="status">Buscando placares…</p></div>
       <div class="tv-toolbar"><label>Clube<select data-tv-club>${[...teams].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")).map((team)=>`<option value="${escapeHtml(team.club_id)}">${escapeHtml(team.name)}</option>`).join("")}</select></label><label>Disputa<select data-tv-metric>${metrics.map((item)=>`<option value="${escapeHtml(item.key)}">${escapeHtml(item.label)}</option>`).join("")}</select></label>
       <a class="tv-button" data-tv-link target="_blank" rel="noopener noreferrer">Outra tela ↗</a><button type="button" class="tv-button" data-tv-full>Tela cheia</button><button type="button" class="tv-button tv-exit" data-tv-exit>Voltar</button></div></header>
       <div class="tv-grid" data-tv-content aria-busy="true"><p>Carregando as probabilidades…</p></div>
       <footer class="tv-footer"><span>Projeções provisórias · probabilidade não é certeza · p.p. = pontos percentuais</span><span data-tv-reference>Horários de Brasília</span></footer></div>`;
+    if (!options.synthetic) {
+      const brand = document.querySelector(".masthead .brand");
+      if (brand) brand.querySelectorAll("img.logo-light, img.logo-dark").forEach((image) => dialog.querySelector("[data-tv-brand]").append(image.cloneNode(true)));
+    }
     document.body.append(dialog);
     const clubSelect = dialog.querySelector("[data-tv-club]");
     const metricSelect = dialog.querySelector("[data-tv-metric]");
@@ -108,7 +113,7 @@
       if (!dialog.open) return;
       updateStatus();
       if (!data.result || !Array.isArray(data.rows) || !Array.isArray(data.matches)) {
-        if (data.ended) { content.textContent = "Temporada encerrada. Não há jogos restantes para acompanhar."; content.setAttribute("aria-busy", "false"); }
+        if (data.ended) { content.textContent = "Temporada encerrada. Não há jogos restantes para acompanhar."; lastMarkup = ""; content.setAttribute("aria-busy", "false"); }
         return;
       }
       const current = safeRange(getRange(data.result.clubs.get(clubId), metric.key));
@@ -117,7 +122,7 @@
       const row = data.rows.find((item) => item.club_id === clubId);
       const visible = standingsSlice(data.rows, metric, clubId);
       const games = data.matches.map((item) => {
-        const presentation = matchPresentation(item);
+        const presentation = matchPresentation(data.freezeLive && ["live", "ht"].includes(item.state) ? { ...item, stale: true } : item);
         const own = [item.match.home_id,item.match.away_id].includes(clubId);
         return `<li class="tv-game${own ? " is-own" : ""}"><div class="tv-game-score"><span>${crest(item.match.home_id,26)}${short(item.match.home_id)}</span><strong>${escapeHtml(presentation.score)}</strong><span>${crest(item.match.away_id,26)}${short(item.match.away_id)}</span></div><small class="tv-game-state is-${presentation.tone}">${escapeHtml(presentation.label)}${item.match.round !== data.round ? ` · R${escapeHtml(item.match.round ?? "–")}` : ""}</small></li>`;
       }).join("");
@@ -151,11 +156,12 @@
     }
     function open() {
       if (disposed || dialog.open) return;
-      if (!openedByRoute) {
+      if (!openedByRoute && !hasOpened) {
         const requested=selectedClub?.();
         if (teamById.has(requested)) clubId=requested;
         metric=chooseMetric(metrics,selectedMetric?.()||metric.key);
       }
+      hasOpened = true;
       previousFocus=document.activeElement;
       clubSelect.value=clubId;
       metricSelect.value=metric.key;
