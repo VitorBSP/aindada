@@ -253,3 +253,5 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
 :root[data-theme="light"] .tv-brand-slot .logo-light{display:block;}
 :root[data-theme="light"] .tv-brand-slot .logo-dark{display:none;}
 @media(min-width:1101px) and (max-height:820px){.tv-shell{padding:12px;gap:10px;}.tv-heading h1{font-size:26px;margin:2px 0 4px;}.tv-brand-slot img{height:24px;}.tv-panel{padding:10px;}.tv-game{padding:5px 7px;}.tv-games{gap:4px;}.tv-game-score>strong{font-size:20px;}.tv-chart svg{max-height:125px;}.tv-summary{margin:8px 0;padding:8px 0;}.tv-panel h3{margin:8px 0 4px;}.tv-moves li{padding:6px 0;}.tv-table-scroll td,.tv-table-scroll th{padding:9px 4px;}}
+
+.tv-shell:fullscreen{width:100%;height:100%;min-height:100%;overflow:auto;background:var(--paper);color:var(--ink);}
