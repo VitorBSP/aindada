@@ -37,6 +37,7 @@
     if (!finite(initial) || !finite(target) || initial === target || options.enabled === false || root.matchMedia?.("(prefers-reduced-motion: reduce)").matches || typeof root.requestAnimationFrame !== "function") { finish(); return; }
     const duration = 380;
     const start = root.performance.now();
+    visible.textContent = format(initial);
     state = { current: initial, frame: null };
     frames.set(element, state);
     function step(now) {
