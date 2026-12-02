@@ -6,25 +6,6 @@
   "simulations": 2000,
   "teams": [
     {
-      "club_id": "demo-1",
-      "name": "Clube Aurora",
-      "short_name": "Aurora",
-      "title": 0,
-      "top4": 0,
-      "relegation": 0,
-      "libertadores": {
-        "min": 0.0915,
-        "max": 0.0915
-      },
-      "sudamericana": {
-        "min": 0.9085,
-        "max": 0.9085
-      },
-      "current_position": 6,
-      "current_points": 58,
-      "expected_position": null
-    },
-    {
       "club_id": "demo-2",
       "name": "Clube Horizonte",
       "short_name": "Horizonte",
@@ -41,6 +22,25 @@
       },
       "current_position": 2,
       "current_points": 70,
+      "expected_position": null
+    },
+    {
+      "club_id": "demo-1",
+      "name": "Clube Aurora",
+      "short_name": "Aurora",
+      "title": 0,
+      "top4": 0,
+      "relegation": 0,
+      "libertadores": {
+        "min": 0.0915,
+        "max": 0.0915
+      },
+      "sudamericana": {
+        "min": 0.9085,
+        "max": 0.9085
+      },
+      "current_position": 6,
+      "current_points": 58,
       "expected_position": null
     },
     {
@@ -146,7 +146,7 @@
       "teams": {
         "demo-1": {
           "title": 0,
-          "top4": 0.0245,
+          "top4": null,
           "relegation": null,
           "position": 7
         },
@@ -321,24 +321,120 @@
   ],
   "scenarios": {
     "demo-1": {
-      "H": 0,
-      "D": 0,
-      "A": 0
+      "H": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 0.1935,
+          "max": 0.1935
+        }
+      },
+      "D": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 0,
+          "max": 0
+        }
+      },
+      "A": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 0,
+          "max": 0
+        }
+      }
     },
     "demo-2": {
-      "H": 0,
-      "D": 0,
-      "A": 0
+      "H": {
+        "title": 0,
+        "top4": 1,
+        "relegation": 0,
+        "libertadores": {
+          "min": 1,
+          "max": 1
+        }
+      },
+      "D": {
+        "title": 0.272,
+        "top4": 1,
+        "relegation": 0,
+        "libertadores": {
+          "min": 1,
+          "max": 1
+        }
+      },
+      "A": {
+        "title": 0.473,
+        "top4": 1,
+        "relegation": 0,
+        "libertadores": {
+          "min": 1,
+          "max": 1
+        }
+      }
     },
     "demo-3": {
-      "H": 0,
-      "D": 0,
-      "A": 0
+      "H": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 0,
+          "max": 0
+        }
+      },
+      "D": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 0,
+          "max": 0
+        }
+      },
+      "A": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 0,
+          "max": 0
+        }
+      }
     },
     "demo-4": {
-      "H": 0,
-      "D": 0,
-      "A": 0
+      "H": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 1,
+          "max": 1
+        }
+      },
+      "D": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 1,
+          "max": 1
+        }
+      },
+      "A": {
+        "title": 0,
+        "top4": 0,
+        "relegation": 0,
+        "libertadores": {
+          "min": 0.552,
+          "max": 0.552
+        }
+      }
     }
   },
   "fixture_note": "Simulações com motor da Série A, 20 clubes e placares fictícios, semente fixa do motor; histórico de uma série contém lacuna intencional para QA. Não corresponde a qualquer campeonato."
