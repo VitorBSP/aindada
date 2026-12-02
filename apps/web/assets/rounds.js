@@ -246,10 +246,11 @@
   }) {
     const views = review.rounds;
     const narrow = main.clientWidth < 560;
-    const width = narrow ? 360 : 620;
-    const height = narrow ? 184 : 230;
-    const left = 36;
-    const right = showEndValues ? (narrow ? 76 : 96) : (narrow ? 56 : 74);
+    const compact = main.clientWidth < 500;
+    const width = compact ? Math.max(240, main.clientWidth - 60) : narrow ? 460 : 620;
+    const height = compact ? 180 : 230;
+    const left = compact ? 32 : 36;
+    const right = compact ? 14 : showEndValues ? 96 : 74;
     const top = 14;
     const bottom = 24;
     const [low, high] = domain;
@@ -271,7 +272,7 @@
     const step = views.length > 24 ? 5 : views.length > 10 ? 2 : 1;
     const ticks = views.map((view, index) => {
       const isLast = index === views.length - 1;
-      const show = isLast || (view.round_number % step === 0 && (views.length - 1 - index) >= 3);
+      const show = isLast || (view.round_number % (compact ? Math.max(2, step) : step) === 0 && (views.length - 1 - index) >= 3);
       return show ? `<text x="${x(index)}" y="${height - 6}" text-anchor="middle">${shortRoundLabel(view)}</text>` : "";
     }).join("");
 
@@ -286,14 +287,19 @@
       let path = "";
       points.forEach((point, index) => {
         if (!point) return;
-        path += `${path && points[index - 1] ? "L" : "M"}${point[0].toFixed(1)},${point[1].toFixed(1)}`;
+        const contiguous = points[index - 1] && views[index].round_number - views[index - 1].round_number === 1;
+        path += `${path && contiguous ? "L" : "M"}${point[0].toFixed(1)},${point[1].toFixed(1)}`;
       });
       const end = endPoints[seriesIndex];
       const endDot = end ? markerShape(style.marker, end.x, end.y, style.color) : "";
-      const endText = end
+      const endText = end && !compact
         ? `<text class="series-label" x="${end.x + 8}" y="${labelY[seriesIndex] + 4}" style="fill:${style.color}">${escapeHtml(item.label)}${showEndValues ? ` ${escapeHtml(format(end.value))}` : ""}</text>`
         : "";
-      const singles = points.map((point, index) => point && !points[index - 1] && !points[index + 1] ? markerShape(style.marker, point[0], point[1], style.color) : "").join("");
+      const singles = points.map((point, index) => {
+        const previous = points[index - 1] && views[index].round_number - views[index - 1].round_number === 1;
+        const next = points[index + 1] && views[index + 1].round_number - views[index].round_number === 1;
+        return point && !previous && !next ? markerShape(style.marker, point[0], point[1], style.color) : "";
+      }).join("");
       return `<path d="${path}" fill="none" stroke="${style.color}" stroke-width="2.2" stroke-dasharray="${style.dash}" stroke-linejoin="round" stroke-linecap="round"/>${singles}${endDot}${endText}`;
     }).join("");
 
@@ -1291,6 +1297,7 @@
       ui.compare = ui.compare.filter((c) => c !== btn.dataset.removeClub);
       updateHash();
       renderCompare("");
+      (main.querySelector("#rr-add-club") || main.querySelector("[data-remove-club]"))?.focus({ preventScroll: true });
     }));
 
     const addBtn = document.getElementById("rr-add-club");
@@ -1304,6 +1311,7 @@
           }
           updateHash();
           renderCompare("");
+          (main.querySelector("#rr-add-club") || main.querySelector("[data-remove-club]"))?.focus({ preventScroll: true });
         });
       });
     }
@@ -1351,7 +1359,9 @@
 
   function bindPicker(attribute, onChange) {
     main.querySelectorAll(`[data-${attribute}]`).forEach((button) => button.addEventListener("click", () => {
-      onChange(button.getAttribute(`data-${attribute}`));
+      const value = button.getAttribute(`data-${attribute}`);
+      onChange(value);
+      [...main.querySelectorAll(`[data-${attribute}]`)].find((item) => item.getAttribute(`data-${attribute}`) === value)?.focus({ preventScroll: true });
     }));
   }
 
