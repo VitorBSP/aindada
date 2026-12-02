@@ -1,0 +1,345 @@
+{
+  "synthetic": true,
+  "season": 2099,
+  "model_version": "synthetic-engine-fixture-v1",
+  "reference": "Rodada fictícia 37",
+  "simulations": 2000,
+  "teams": [
+    {
+      "club_id": "demo-1",
+      "name": "Clube Aurora",
+      "short_name": "Aurora",
+      "title": 0,
+      "top4": 0,
+      "relegation": 0,
+      "libertadores": {
+        "min": 0.0915,
+        "max": 0.0915
+      },
+      "sudamericana": {
+        "min": 0.9085,
+        "max": 0.9085
+      },
+      "current_position": 6,
+      "current_points": 58,
+      "expected_position": null
+    },
+    {
+      "club_id": "demo-2",
+      "name": "Clube Horizonte",
+      "short_name": "Horizonte",
+      "title": 0.224,
+      "top4": 1,
+      "relegation": 0,
+      "libertadores": {
+        "min": 1,
+        "max": 1
+      },
+      "sudamericana": {
+        "min": 0,
+        "max": 0
+      },
+      "current_position": 2,
+      "current_points": 70,
+      "expected_position": null
+    },
+    {
+      "club_id": "demo-3",
+      "name": "Clube Vale",
+      "short_name": "Vale",
+      "title": 0,
+      "top4": 0,
+      "relegation": 0,
+      "libertadores": {
+        "min": 0,
+        "max": 0
+      },
+      "sudamericana": {
+        "min": 1,
+        "max": 1
+      },
+      "current_position": 8,
+      "current_points": 57,
+      "expected_position": null
+    },
+    {
+      "club_id": "demo-4",
+      "name": "Clube Atlântico",
+      "short_name": "Atlântico",
+      "title": 0,
+      "top4": 0,
+      "relegation": 0,
+      "libertadores": {
+        "min": 0.9085,
+        "max": 0.9085
+      },
+      "sudamericana": {
+        "min": 0.0915,
+        "max": 0.0915
+      },
+      "current_position": 5,
+      "current_points": 61,
+      "expected_position": null
+    }
+  ],
+  "rounds": [
+    {
+      "round_number": 31,
+      "teams": {
+        "demo-1": {
+          "title": 0.0015,
+          "top4": 0.086,
+          "relegation": 0,
+          "position": 7
+        },
+        "demo-2": {
+          "title": 0.0835,
+          "top4": 0.5855,
+          "relegation": 0,
+          "position": 3
+        },
+        "demo-3": {
+          "title": 0.0045,
+          "top4": 0.1735,
+          "relegation": 0,
+          "position": 6
+        },
+        "demo-4": {
+          "title": 0.09,
+          "top4": 0.653,
+          "relegation": 0,
+          "position": 4
+        }
+      }
+    },
+    {
+      "round_number": 32,
+      "teams": {
+        "demo-1": {
+          "title": 0.001,
+          "top4": 0.083,
+          "relegation": 0,
+          "position": 7
+        },
+        "demo-2": {
+          "title": 0.17,
+          "top4": 0.8395,
+          "relegation": 0,
+          "position": 2
+        },
+        "demo-3": {
+          "title": 0.0015,
+          "top4": 0.1505,
+          "relegation": 0,
+          "position": 6
+        },
+        "demo-4": {
+          "title": 0.06,
+          "top4": 0.55,
+          "relegation": 0,
+          "position": 4
+        }
+      }
+    },
+    {
+      "round_number": 33,
+      "teams": {
+        "demo-1": {
+          "title": 0,
+          "top4": 0.0245,
+          "relegation": null,
+          "position": 7
+        },
+        "demo-2": {
+          "title": 0.334,
+          "top4": 0.925,
+          "relegation": 0,
+          "position": 1
+        },
+        "demo-3": {
+          "title": 0.0035,
+          "top4": 0.235,
+          "relegation": 0,
+          "position": 6
+        },
+        "demo-4": {
+          "title": 0.0225,
+          "top4": 0.3415,
+          "relegation": 0,
+          "position": 5
+        }
+      }
+    },
+    {
+      "round_number": 34,
+      "teams": {
+        "demo-1": {
+          "title": 0,
+          "top4": 0.071,
+          "relegation": 0,
+          "position": 7
+        },
+        "demo-2": {
+          "title": 0.593,
+          "top4": 0.9975,
+          "relegation": 0,
+          "position": 1
+        },
+        "demo-3": {
+          "title": 0,
+          "top4": 0.1125,
+          "relegation": 0,
+          "position": 6
+        },
+        "demo-4": {
+          "title": 0.0045,
+          "top4": 0.349,
+          "relegation": 0,
+          "position": 5
+        }
+      }
+    },
+    {
+      "round_number": 35,
+      "teams": {
+        "demo-1": {
+          "title": 0,
+          "top4": 0.0045,
+          "relegation": 0,
+          "position": 7
+        },
+        "demo-2": {
+          "title": 0.3075,
+          "top4": 1,
+          "relegation": 0,
+          "position": 1
+        },
+        "demo-3": {
+          "title": 0,
+          "top4": 0.018,
+          "relegation": 0,
+          "position": 6
+        },
+        "demo-4": {
+          "title": 0,
+          "top4": 0.0875,
+          "relegation": 0,
+          "position": 5
+        }
+      }
+    },
+    {
+      "round_number": 36,
+      "teams": {
+        "demo-1": {
+          "title": 0,
+          "top4": 0,
+          "relegation": 0,
+          "position": 7
+        },
+        "demo-2": {
+          "title": 0.1565,
+          "top4": 0.9995,
+          "relegation": 0,
+          "position": 2
+        },
+        "demo-3": {
+          "title": 0,
+          "top4": 0,
+          "relegation": 0,
+          "position": 6
+        },
+        "demo-4": {
+          "title": 0,
+          "top4": 0.1015,
+          "relegation": 0,
+          "position": 5
+        }
+      }
+    },
+    {
+      "round_number": 37,
+      "teams": {
+        "demo-1": {
+          "title": 0,
+          "top4": 0,
+          "relegation": 0,
+          "position": 6
+        },
+        "demo-2": {
+          "title": 0.224,
+          "top4": 1,
+          "relegation": 0,
+          "position": 2
+        },
+        "demo-3": {
+          "title": 0,
+          "top4": 0,
+          "relegation": 0,
+          "position": 8
+        },
+        "demo-4": {
+          "title": 0,
+          "top4": 0,
+          "relegation": 0,
+          "position": 5
+        }
+      }
+    }
+  ],
+  "matches": [
+    {
+      "match_id": "synthetic-38-0",
+      "home_id": "demo-1",
+      "away_id": "demo-2",
+      "home_name": "Clube Aurora",
+      "away_name": "Clube Horizonte",
+      "H": 0.452054540997326,
+      "D": 0.20719243073478824,
+      "A": 0.3407530282678857
+    },
+    {
+      "match_id": "synthetic-38-1",
+      "home_id": "demo-20",
+      "away_id": "demo-3",
+      "home_name": "Clube Vila Nova",
+      "away_name": "Clube Vale",
+      "H": 0.29013292346264385,
+      "D": 0.2321504224280492,
+      "A": 0.47771665410930697
+    },
+    {
+      "match_id": "synthetic-38-2",
+      "home_id": "demo-4",
+      "away_id": "demo-19",
+      "home_name": "Clube Atlântico",
+      "away_name": "Clube Montanha",
+      "H": 0.6111823703511583,
+      "D": 0.19879332302487537,
+      "A": 0.1900243066239663
+    }
+  ],
+  "scenarios": {
+    "demo-1": {
+      "H": 0,
+      "D": 0,
+      "A": 0
+    },
+    "demo-2": {
+      "H": 0,
+      "D": 0,
+      "A": 0
+    },
+    "demo-3": {
+      "H": 0,
+      "D": 0,
+      "A": 0
+    },
+    "demo-4": {
+      "H": 0,
+      "D": 0,
+      "A": 0
+    }
+  },
+  "fixture_note": "Simulações com motor da Série A, 20 clubes e placares fictícios, semente fixa do motor; histórico de uma série contém lacuna intencional para QA. Não corresponde a qualquer campeonato."
+}
