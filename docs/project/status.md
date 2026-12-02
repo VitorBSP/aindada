@@ -4574,3 +4574,21 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   - Validação em aparelhos físicos Android e iOS (os testes acima são emulação Playwright).
   - Registro das evoluções visuais pendentes em `docs/brand/BRAND_DECISIONS.md`, etapa 3 (legibilidade do JS novo e suíte
     WebKit no CI) e revisão final do Agente 06 antes de merge na `main` ou deploy.
+
+## Homologação da evolução visual (PR #22): etapa 3 (2026-12-02)
+
+- **Contexto**: o Codex não conseguiu clonar o repositório (falha de DNS no ambiente dele); a etapa foi feita aqui.
+- **O que mudou**: `live-ux.js`, `live-round.js`, `visual-landing.js` e `live-tv.js` formatados com Prettier 3.3.3
+  (`--print-width 120`), um commit por arquivo; no Modo TV os painéis (jogos, tabela, destaque) e na landing a leitura
+  do gráfico foram divididos em partes nomeadas. `visual-qa.yml` ganhou o job `homologation` (Chromium + WebKit,
+  Playwright 1.51.0 isolado), espelhado em `infrastructure/github-workflows/`.
+- **Evidência de que nada mudou**: minificado pelo esbuild idêntico antes/depois em `live-ux.js` e `live-round.js`;
+  DOM de 26 cenários (Ao vivo 1280/390, troca de disputa, Modo TV pelo botão e pela rota, cenário com chip calculado,
+  falha 503, `/conhecer/` com e sem edição, Ao vivo e TV da Premier League e da LaLiga) idêntico byte a byte ao de
+  antes; `node --test` 152/152; `visual-lab.cjs` 628/0; CI `quality` e `visual-lab` verdes.
+- **Job `homologation` vermelho (54 falhas) — falha da suíte, não do site**: `build_synthetic_api` monta uma API falsa
+  fora do contrato (sem `points_interval_90` nos times, sem `clubs` no `rounds.json`, campos do simulador ausentes,
+  que viram "undefined"). Com o export real as mesmas rotas não têm erro nem rolagem horizontal em 320 e 375 px.
+  Até a suíte usar dados no formato do export, ela não serve de evidência de Safari/WebKit.
+- **Pendente**: corrigir os dados da suíte; decisões do dono listadas na entrada anterior; revisão dos Agentes 00 e 06
+  antes de publicar.
