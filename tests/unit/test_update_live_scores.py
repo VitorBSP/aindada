@@ -8,7 +8,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -18,6 +18,11 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "update_live_scores.py"
 MATCH = "2099-sintetico-01-sintetico-02"
 ENVIRON = {"SUPABASE_URL": "https://exemplo.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "chave-sintetica"}
+
+
+@pytest.fixture(autouse=True)
+def _isolated_state_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(ENVIRON, "LIVE_STATE_FILE", str(tmp_path / "live_manual_locks.json"))
 
 
 def _load_script() -> ModuleType:
@@ -476,3 +481,186 @@ def test_league_watch_reads_and_writes_with_competition(tmp_path: Path) -> None:
         "POST",
         "la-liga",
     )
+
+
+def test_replay_20_payloads_rejects_regression_after_goal() -> None:
+    payloads = [
+        ("0-0", "live", 5),
+        ("0-0", "live", 12),
+        ("1-0", "live", 18),
+        ("0-0", "live", 19),
+        ("1-0", "live", 25),
+        ("1-0", "live", 33),
+        ("1-0", "ht", None),
+        ("0-0", "live", 45),
+        ("1-0", "ht", None),
+        ("1-0", "live", 47),
+        ("1-1", "live", 58),
+        ("1-0", "live", 59),
+        ("1-1", "live", 64),
+        ("2-1", "live", 77),
+        ("1-1", "live", 78),
+        ("2-1", "live", 84),
+        ("2-1", "live", 90),
+        ("2-1", "finished", None),
+        ("2-1", "live", 90),
+        ("2-1", "finished", None),
+    ]
+    assert len(payloads) == 20
+    stabilizer = live.ScoreStabilizer()
+    accepted = [stabilizer.accept(_reading(score, status, minute)) for score, status, minute in payloads]
+    accepted_scores = [(item.home_goals, item.away_goals, item.status) for item in accepted if item is not None]
+    assert (0, 0, "live") not in accepted_scores[3:]
+    assert accepted_scores[-1] == (2, 1, "finished")
+
+
+def test_goal_confirmation_window_holds_single_reading() -> None:
+    stabilizer = live.ScoreStabilizer(goal_confirmations=2, goal_window_seconds=90)
+    t0 = SOURCE_NOW
+    assert stabilizer.accept(_reading("0-0", "live", 10), now=t0) is not None
+    assert stabilizer.accept(_reading("1-0", "live", 15), now=t0 + timedelta(seconds=30)) is None
+    confirmed = stabilizer.accept(_reading("1-0", "live", 16), now=t0 + timedelta(seconds=60))
+    assert confirmed is not None and (confirmed.home_goals, confirmed.away_goals) == (1, 0)
+
+
+def test_manual_origin_blocks_watch_until_release(tmp_path: Path) -> None:
+    state_file = tmp_path / "manual_locks.json"
+    predictions = tmp_path / "predictions.json"
+    predictions.write_text(json.dumps(SYNTHETIC_PREDICTIONS), encoding="utf-8")
+    sender = FakeSender([_row(round=37, score=None, home_goals=1, away_goals=0)])
+    manual_args = live.build_parser().parse_args(
+        ["--match", MATCH, "--score", "1-0", "--status", "live", "--minute", "34", "--state-file", str(state_file)]
+    )
+    manual_out = live.run(manual_args, ENVIRON, sender)
+    assert "[origin: manual]" in manual_out[0]
+
+    watch_calls: list[str] = []
+    watch_lines: list[str] = []
+
+    def watch_sender(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+        watch_calls.append(method)
+        if "football-data" in url:
+            return 200, json.dumps({"matches": [_source_match("IN_PLAY", {"home": 0, "away": 0}, minute=40)]})
+        return 200, json.dumps([])
+
+    watch_args = live.build_parser().parse_args(
+        ["--watch", "--once", "--predictions", str(predictions), "--state-file", str(state_file)]
+    )
+    live.watch(
+        watch_args,
+        {**ENVIRON, "FOOTBALL_DATA_ORG_TOKEN": "token-sintetico"},
+        watch_sender,
+        clock=lambda: SOURCE_NOW,
+        output=watch_lines.append,
+    )
+    assert "POST" not in watch_calls
+    assert any("bloqueado (origin: manual)" in line for line in watch_lines)
+
+    release_args = live.build_parser().parse_args(["--release", MATCH, "--state-file", str(state_file)])
+    release_out = live.run(release_args, ENVIRON, sender)
+    assert "trava manual liberada" in release_out[0]
+
+
+def test_live_source_kill_switch_stops_watch() -> None:
+    lines: list[str] = []
+    called = False
+
+    def fail_sender(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+        nonlocal called
+        called = True
+        return 200, "{}"
+
+    arguments = live.build_parser().parse_args(["--watch", "--once"])
+    live.watch(arguments, {"LIVE_SOURCE": "off"}, fail_sender, output=lines.append)
+    assert called is False
+    assert "fonte automática desligada" in lines[0]
+
+
+def test_espn_scores_skips_pre_game_and_parses_live_and_finished() -> None:
+    espn_payload = {
+        "events": [
+            {
+                "id": "9901",
+                "date": "2099-11-27T23:00Z",
+                "competitions": [
+                    {
+                        "status": {"displayClock": "0'", "type": {"state": "pre", "name": "STATUS_SCHEDULED"}},
+                        "competitors": [
+                            {"homeAway": "home", "team": {"displayName": "Sintético A CF"}, "score": "0"},
+                            {"homeAway": "away", "team": {"displayName": "Sintético B"}, "score": "0"},
+                        ],
+                    }
+                ],
+            },
+            {
+                "id": "9902",
+                "date": "2099-11-27T20:00Z",
+                "competitions": [
+                    {
+                        "status": {"displayClock": "67'", "type": {"state": "in", "name": "STATUS_SECOND_HALF"}},
+                        "competitors": [
+                            {"homeAway": "home", "team": {"displayName": "Sintético A CF"}, "score": "2"},
+                            {"homeAway": "away", "team": {"displayName": "Sintético B"}, "score": "1"},
+                        ],
+                    }
+                ],
+            },
+        ]
+    }
+    scores, notes = live.espn_scores(espn_payload, LEAGUE_FORECAST, LEAGUE_ALIASES, "premier-league", SOURCE_NOW)
+    assert notes == []
+    assert len(scores) == 1
+    assert (scores[0].match_id, scores[0].status, scores[0].home_goals, scores[0].away_goals, scores[0].minute) == (
+        "2099-sintetico-a-sintetico-b",
+        "live",
+        2,
+        1,
+        67,
+    )
+
+
+def test_watch_shadow_espn_logs_without_writing_to_supabase(tmp_path: Path) -> None:
+    forecast = tmp_path / "forecast.json"
+    forecast.write_text(json.dumps(LEAGUE_FORECAST), encoding="utf-8")
+    writes: list[str] = []
+    lines: list[str] = []
+
+    def sender(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+        if method == "POST":
+            writes.append(url)
+        if "espn.com" in url:
+            return 200, json.dumps(
+                {
+                    "events": [
+                        {
+                            "id": "9902",
+                            "date": "2099-11-27T20:00Z",
+                            "competitions": [
+                                {
+                                    "status": {
+                                        "displayClock": "72'",
+                                        "type": {"state": "in", "name": "STATUS_SECOND_HALF"},
+                                    },
+                                    "competitors": [
+                                        {"homeAway": "home", "team": {"displayName": "Sintético A CF"}, "score": "2"},
+                                        {"homeAway": "away", "team": {"displayName": "Sintético B"}, "score": "1"},
+                                    ],
+                                }
+                            ],
+                        }
+                    ]
+                }
+            )
+        return 200, json.dumps({"matches": []})
+
+    arguments = live.build_parser().parse_args(
+        ["--watch", "--once", "--competition", "PL", "--shadow-espn", "--dry-run", "--predictions", str(forecast)]
+    )
+    original = live.load_aliases
+    live.load_aliases = lambda path: LEAGUE_ALIASES
+    try:
+        live.watch(arguments, {}, sender, clock=lambda: SOURCE_NOW, output=lines.append)
+    finally:
+        live.load_aliases = original
+    assert writes == []
+    assert any("[sombra ESPN]" in line and "2-1 live" in line for line in lines)

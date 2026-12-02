@@ -745,7 +745,7 @@
       if (controller.stopped) return;
       if (button) button.disabled = false;
       stamp.innerHTML = controller.updatedAt
-        ? `<span class="live-badge">${brasiliaTime(controller.updatedAt)} · a cada 15 s</span>${controller.error ? ` <span class="sim-warning">${escapeHtml(controller.error)}</span>` : ""}`
+        ? `<span class="live-badge">${brasiliaTime(controller.updatedAt)} · a cada 15 s</span> <span class="note">Placar com atraso de alguns minutos (fonte gratuita).</span>${controller.error ? ` <span class="sim-warning">${escapeHtml(controller.error)}</span>` : ""}`
         : `<span class="sim-warning">${escapeHtml(controller.error)}</span>`;
       const model = prepare(snapshot, controller.rows);
       const signature = JSON.stringify([model.round, model.ignored, ...model.roundMatches.map((item) => [item.match.match_id, item.state, item.homeGoals, item.awayGoals, item.minute])]);
