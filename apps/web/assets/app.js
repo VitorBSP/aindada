@@ -654,6 +654,25 @@
     main.innerHTML = `<a class="back-link" href="#/">‹ Início</a>${renderer.render(state.currentRound, state.snapshot, Date.now(), overdueWarning(), false)}`;
   }
 
+  function renderDecisiveBanner() {
+    const ux = window.AIndaDaLiveUX;
+    if (!ux || !state.snapshot) return;
+    const presentation = ux.roundPresentation(state.snapshot, [...state.live.values()], Date.now(), window.LiveRound.isStaleRow);
+    if (presentation && presentation.state !== "final") document.documentElement.dataset.liveFeatured = "true";
+    else delete document.documentElement.dataset.liveFeatured;
+    const slot = main.querySelector("#decisive-banner");
+    if (!slot) return;
+    const team = teamById(favoriteClub());
+    const signature = JSON.stringify([presentation, team?.club_id]);
+    if (slot.dataset.signature !== signature) {
+      slot.dataset.signature = signature;
+      slot.innerHTML = ux.bannerMarkup(presentation, team?.name, escapeHtml);
+      slot.hidden = !presentation;
+    }
+    const clock = slot.querySelector("[data-round-countdown]");
+    if (clock && presentation?.next) clock.textContent = ux.countdown(presentation.next);
+  }
+
   function renderHome(requested) {
     if (requested === ROUND_TAB && state.currentRound) {
       renderRoundAnalysis();
@@ -662,7 +681,8 @@
     const team = teamById(favoriteClub());
     if (!team) {
       const raceId = RACES[requested] ? requested : featuredRace().id;
-      main.innerHTML = `<h1 class="visually-hidden">Início</h1><div class="home-v43-empty">${emptyTeamCard()}${homeMatches()}${disputesCard(raceId)}</div>`;
+      main.innerHTML = `<h1 class="visually-hidden">Início</h1><div id="decisive-banner" hidden></div><div class="home-v43-empty">${emptyTeamCard()}${homeMatches()}${disputesCard(raceId)}</div>`;
+      renderDecisiveBanner();
       bindHome();
       return;
     }
@@ -674,7 +694,7 @@
     const nextBlock = teamNextMatch(team, raceId);
     const impactBlock = mostImpactful(team, raceId);
     const matchesBlock = homeMatches(next ? next.match_id : null);
-    main.innerHTML = `<h1 class="visually-hidden">Início</h1>
+    main.innerHTML = `<h1 class="visually-hidden">Início</h1><div id="decisive-banner" hidden></div>
       <div class="home-v43${nextBlock ? "" : " no-next"}">
         ${teamHero(team, raceId, next, ctaHtml)}
         ${nextBlock}
@@ -682,6 +702,7 @@
         <a class="btn-primary yt-cta home-cta" href="#/simular">Simular jogos ${article} ${escapeHtml(team.name)}</a>
         ${matchesBlock}
       </div>`;
+    renderDecisiveBanner();
     bindHome();
     bindScreenInfo("Como este cálculo é feito", WHAT_IF_EXPLANATION);
     if (whatIfStarted) computeWhatIf(team);
@@ -1226,6 +1247,8 @@
       && !(window.LiveRound && window.LiveRound.isStaleRow(row))).length;
   }
   function setLiveTab(rows) {
+    state.live = new Map((Array.isArray(rows) ? rows : []).filter((row) => row && row.match_id).map((row) => [row.match_id, row]));
+    renderDecisiveBanner();
     const count = liveTabCount(rows);
     if (count > 0) document.documentElement.dataset.liveCount = String(count);
     else delete document.documentElement.dataset.liveCount;
@@ -1245,6 +1268,7 @@
     if (liveTabTimer) return;
     liveTabTimer = window.setInterval(async () => {
       if (document.visibilityState !== "visible") return;
+      if (!stillPlayable([...state.live.values()])) return;
       try {
         const rows = await window.LiveRound.fetchLiveRows(state.snapshot.season);
         setLiveTab(rows);
@@ -1257,13 +1281,14 @@
   async function loadLive() {
     const live = window.LiveRound;
     if (!live || typeof live.fetchLiveRows !== "function") return;
-    if (!stillPlayable([])) return;
+    renderDecisiveBanner();
+    if (!stillPlayable([])) { pollLiveTab(); return; }
     try {
       const rows = await live.fetchLiveRows(state.snapshot.season);
       state.live = new Map((Array.isArray(rows) ? rows : []).filter((row) => row && row.match_id).map((row) => [row.match_id, row]));
       setLiveTab(rows);
       if (stillPlayable(rows)) pollLiveTab();
-      if (state.live.size) route();
+      if (state.live.size && !location.hash.startsWith("#/ao-vivo")) route();
     } catch (error) { /* sem servidor ou sem rede: os cards ficam só com a edição publicada */ }
   }
 
@@ -1747,6 +1772,8 @@
     if (paintedAt !== null) await loadingHold(await paintedAt);
     renderReferenceBar();
     route();
+    renderDecisiveBanner();
+    window.setInterval(renderDecisiveBanner, 1000);
     loadLive();
   }
 
