@@ -4512,3 +4512,14 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Comparação com a LaLiga (30/11)**: mesmo atraso inicial, mesma oscilação (o jogo some da fonte em várias leituras),
   gravação e encerramento corretos nos dois.
 - **Pendente**: print da aba Ao vivo durante um jogo (nenhum recebido até agora).
+
+## Ao vivo das ligas: confirmado na página e ajustes (2026-12-02)
+
+- **Confirmação**: print do dono com Real Sociedad x Real Madrid (R23, adiado) em `la-liga/#/ao-vivo`: placar 0 x 0,
+  54', probabilidade de agora; fecha o teste de ponta a ponta (fonte → monitor → Supabase → página).
+- **O que mudou** (`apps/web/assets/league-live.js`, `apps/web-ligas/app.js`): jogos da aba em ordem (ao vivo,
+  sem atualização, próximos por horário, encerrados); `data-live-count` no `<html>` acende a pílula "Ao vivo" do menu
+  em qualquer aba do site da liga (mesmo mecanismo da Série A, D-055), com consulta a cada minuto só enquanto algum
+  jogo pode estar rolando (15 min antes até 3 h depois do início).
+- **Evidência**: teste novo no Node (ao vivo primeiro, encerrado por último); `pytest -q` 1163 passaram, 1 falhou
+  (`test_match_priors`, igual na `main` neste ambiente); navegador 375 e 1280 px: pílula na página inicial e ordem certa.
