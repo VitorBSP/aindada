@@ -5,19 +5,35 @@ from __future__ import annotations
 import functools
 import http.server
 import json
+import re
 import shutil
 import sys
 import tempfile
 import threading
+from dataclasses import replace
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 from playwright.sync_api import sync_playwright
+from tests.fixtures.synthetic import SYNTHETIC_CLUBS_CSV, synthetic_history
+
+from brasileirao.competition_rules.season_rules import ExternalContext, load_season_rules
+from brasileirao.config import RatingParams
+from brasileirao.data_pipeline.clubs import load_club_registry
+from brasileirao.data_pipeline.ingest import with_kickoff_columns
+from brasileirao.pipeline import (
+    ModelConfig,
+    build_round_review,
+    build_snapshot,
+    export_static_api,
+)
+from brasileirao.storage.schema import DataInfo
+from brasileirao.storage.snapshots import SnapshotStore
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "apps" / "web"
 LAB_PATH = ROOT / "previews" / "visual-evolution" / "index.html"
-FIXTURE_PATH = ROOT / "tests" / "fixtures" / "visual_lab_synthetic.json"
 OUT_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/tmp/qa-homologation")
 
 ALL_WIDTHS = [320, 360, 375, 390, 412, 430, 768, 1024, 1080, 1280, 1440, 1920]
@@ -54,210 +70,73 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         return
 
 
-def build_synthetic_api(fixture: dict[str, Any]) -> dict[str, Any]:
-    teams_src = fixture["teams"]
-    n_teams = len(teams_src)
-    teams = []
-    standings = []
-    for idx, t in enumerate(teams_src, start=1):
-        cid = t["club_id"]
-        other_prob = 0.75 / max(1, n_teams - 1)
-        pos_probs = [0.25 if p == idx else other_prob for p in range(1, n_teams + 1)]
-        teams.append(
-            {
-                "club_id": cid,
-                "name": t["name"],
-                "short_name": t["short_name"],
-                "points": 65 - idx * 3,
-                "played": 37,
-                "wins": 19 - idx,
-                "draws": 8,
-                "losses": 10 + idx,
-                "goals_for": 55 - idx * 2,
-                "goals_against": 32 + idx,
-                "goal_difference": 23 - idx * 3,
-                "position": idx,
-                "expected_points": 67.5 - idx * 3,
-                "expected_points_p05": 65.0 - idx * 3,
-                "expected_points_p95": 68.0 - idx * 3,
-                "expected_position": float(idx),
-                "title_probability": max(0.01, 0.55 - idx * 0.12),
-                "top4_probability": max(0.05, 0.92 - idx * 0.15),
-                "relegation_probability": min(0.9, 0.01 + (idx - 1) * 0.04),
-                "libertadores_groups_probability": max(0.05, 0.85 - idx * 0.15),
-                "libertadores_total_probability": max(0.08, 0.9 - idx * 0.14),
-                "sudamericana_probability": 0.15,
-                "libertadores_groups": {
-                    "min": max(0.02, 0.8 - idx * 0.15),
-                    "max": max(0.06, 0.88 - idx * 0.15),
-                    "by_scenario": {"s1": max(0.05, 0.85 - idx * 0.15)},
-                },
-                "libertadores_total": {
-                    "min": max(0.05, 0.85 - idx * 0.14),
-                    "max": max(0.1, 0.93 - idx * 0.14),
-                    "by_scenario": {"s1": max(0.08, 0.9 - idx * 0.14)},
-                },
-                "sudamericana": {"min": 0.1, "max": 0.2, "by_scenario": {"s1": 0.15}},
-                "libertadores_groups_range": [max(0.02, 0.8 - idx * 0.15), max(0.06, 0.88 - idx * 0.15)],
-                "libertadores_total_range": [max(0.05, 0.85 - idx * 0.14), max(0.1, 0.93 - idx * 0.14)],
-                "sudamericana_range": [0.1, 0.2],
-                "position_probabilities": pos_probs,
-                "elo": 1620 - idx * 20,
-                "attack": 0.25 - idx * 0.04,
-                "defense": -0.15 + idx * 0.03,
-            }
-        )
-        standings.append(
-            {
-                "position": idx,
-                "club_id": cid,
-                "name": t["name"],
-                "short_name": t["short_name"],
-                "points": 65 - idx * 3,
-                "played": 37,
-                "wins": 19 - idx,
-                "draws": 8,
-                "losses": 10 + idx,
-                "goals_for": 55 - idx * 2,
-                "goals_against": 32 + idx,
-                "goal_difference": 23 - idx * 3,
-            }
-        )
-    mat = [[0.0] * 11 for _ in range(11)]
-    mat[1][0], mat[2][1], mat[1][1], mat[0][1], mat[0][0] = 0.28, 0.18, 0.22, 0.17, 0.15
-    matches = [
-        {
-            "match_id": f"2099-{teams_src[0]['club_id']}-{teams_src[1]['club_id']}",
-            "round": 38,
-            "match_date": "2099-12-02",
-            "kickoff_utc": "2099-12-03T00:30:00Z",
-            "home_id": teams_src[0]["club_id"],
-            "away_id": teams_src[1]["club_id"],
-            "home_name": teams_src[0]["name"],
-            "away_name": teams_src[1]["name"],
-            "status": "scheduled",
-            "home_goals": None,
-            "away_goals": None,
-            "p_home": 0.46,
-            "p_draw": 0.37,
-            "p_away": 0.17,
-            "expected_home_goals": 1.45,
-            "expected_away_goals": 0.95,
-            "top_scores": [{"home": 1, "away": 0, "probability": 0.28}],
-            "score_probabilities": mat,
-        },
-        {
-            "match_id": f"2099-{teams_src[2]['club_id']}-{teams_src[3]['club_id']}",
-            "round": 38,
-            "match_date": "2099-12-02",
-            "kickoff_utc": "2099-12-03T00:30:00Z",
-            "home_id": teams_src[2]["club_id"],
-            "away_id": teams_src[3]["club_id"],
-            "home_name": teams_src[2]["name"],
-            "away_name": teams_src[3]["name"],
-            "status": "scheduled",
-            "home_goals": None,
-            "away_goals": None,
-            "p_home": 0.46,
-            "p_draw": 0.37,
-            "p_away": 0.17,
-            "expected_home_goals": 1.35,
-            "expected_away_goals": 1.05,
-            "top_scores": [{"home": 1, "away": 1, "probability": 0.22}],
-            "score_probabilities": mat,
-        },
-    ]
-    scenario = {
-        "id": "s1",
-        "label": "Cenário sintético 1",
-        "cup_champion": teams_src[0]["club_id"],
-        "cup_runner_up": teams_src[1]["club_id"],
-        "libertadores_champion": "foreign:Outro",
-        "sudamericana_champion": "foreign:Outro2",
-    }
-    predictions = {
-        "schema_version": "1.3",
-        "season": 2099,
-        "reference_date": "2099-12-02",
-        "generated_at": "2099-12-02T12:00:00+00:00",
-        "n_simulations": 20000,
-        "seed": 2026,
-        "observed_matches": 370,
-        "remaining_matches": 2,
-        "is_synthetic": True,
-        "model": {"model_version": "cmp-elo-ad-0.3.0"},
-        "data": {"version": "synthetic-homologation-v1", "retrieved_at": "2099-12-02T11:55:00+00:00"},
-        "scenarios": [scenario],
-        "standings": standings,
-        "teams": teams,
-        "matches": matches,
-    }
-    views = []
-    for r in fixture["rounds"]:
-        rnum = r["round_number"]
-        r_teams = []
-        for idx, t in enumerate(teams_src, start=1):
-            cid = t["club_id"]
-            vals = r["teams"].get(cid, {})
-            r_teams.append(
-                {
-                    "club_id": cid,
-                    "position": idx,
-                    "points": 50 + rnum - idx,
-                    "expected_points": 55.0 + rnum - idx,
-                    "expected_position": float(idx),
-                    "title": vals.get("title"),
-                    "top4": vals.get("top4"),
-                    "relegation": vals.get("relegation"),
-                }
-            )
-        views.append(
-            {
-                "round": rnum,
-                "round_number": rnum,
-                "reference_date": r.get("reference_date") or f"2099-11-{min(28, max(1, rnum - 10)):02d}",
-                "label": f"Rodada {rnum}",
-                "model_version": "cmp-elo-ad-0.3.0",
-                "teams": r_teams,
-                "matches": [],
-            }
-        )
-    rounds_doc = {
-        "season": 2099,
-        "model_version": "cmp-elo-ad-0.3.0",
-        "data_version": "synthetic-homologation-v1",
-        "generated_at": "2099-12-02T12:00:00+00:00",
-        "rounds": views,
-        "views": views,
-    }
-    seasons_doc = {"seasons": [{"season": 2099, "latest_reference_date": "2099-12-02", "snapshots": 1}]}
-    return {
-        "seasons": seasons_doc,
-        "predictions": predictions,
-        "rounds": rounds_doc,
-        "insights": {"season": 2099, "reference_date": "2099-12-02", "insights": []},
-        "metrics": {"model_version": "cmp-elo-ad-0.3.0", "seasons": [2099], "metrics": {}},
-    }
+SYNTHETIC_SEASON = 2032
+SYNTHETIC_REFERENCE_DATE = "2032-09-20"
+APP_SEASON_DIR = "2026"
 
 
-def stage_synthetic_site(api_data: dict[str, Any]) -> Path:
+def build_synthetic_export(target: Path) -> Path:
+    """Gera o export estático com o exportador real sobre a história SINTÉTICA de tests/fixtures.
+
+    Um JSON escrito à mão fica fora do contrato quando o export muda; passar pelo exportador
+    mantém a suíte no formato que o site realmente recebe.
+    """
+    external = ExternalContext(
+        as_of="2032-10-01",
+        libertadores_champion="",
+        libertadores_finalists=("sintetico-03", "foreign:Estrangeiro FC"),
+        sudamericana_champion="",
+        sudamericana_finalists=(),
+        cup_champion="",
+        cup_runner_up="",
+        cup_semifinals=(("sintetico-03", "sintetico-10"), ("sintetico-15", "sintetico-20")),
+        notes=("cenário sintético",),
+        sources=(),
+    )
+    rules = replace(load_season_rules(2026), season=SYNTHETIC_SEASON, external=external)
+    registry = load_club_registry(SYNTHETIC_CLUBS_CSV)
+    matches_data = with_kickoff_columns(synthetic_history())
+    reference_date = date.fromisoformat(SYNTHETIC_REFERENCE_DATE)
+    info = DataInfo(
+        source="synthetic",
+        version="synthetic-homologation",
+        license_status="synthetic",
+        retrieved_at=SYNTHETIC_REFERENCE_DATE,
+        warnings=[],
+    )
+    config = ModelConfig("elo_only", RatingParams(), True)
+    store = SnapshotStore(target / "snapshots.sqlite", include_research=True)
+    store.save(build_snapshot(matches_data, SYNTHETIC_SEASON, reference_date, 400, 1, rules, registry, config, info))
+    store.save_round_review(
+        build_round_review(matches_data, SYNTHETIC_SEASON, reference_date, 120, 1, rules, registry, config, info)
+    )
+    export_static_api(
+        store,
+        SYNTHETIC_SEASON,
+        target / "data",
+        now=datetime.combine(reference_date, datetime.min.time(), tzinfo=UTC),
+    )
+    return target / "data" / "api"
+
+
+def stage_synthetic_site() -> tuple[Path, dict[str, Any]]:
     tmp = Path(tempfile.mkdtemp(prefix="aindada_homolog_"))
     web = tmp / "web"
     shutil.copytree(WEB_DIR, web, dirs_exist_ok=True)
     webm = web / "assets" / "media" / "duck-simulador-loading.webm"
     if webm.exists():
         webm.unlink()
+    exported = build_synthetic_export(tmp / "export")
     api_dir = web / "data" / "api"
-    for season_str in ("2099", "2026"):
-        sdir = api_dir / "seasons" / season_str
-        sdir.mkdir(parents=True, exist_ok=True)
-        (sdir / "predictions.json").write_text(json.dumps(api_data["predictions"]), encoding="utf-8")
-        (sdir / "rounds.json").write_text(json.dumps(api_data["rounds"]), encoding="utf-8")
-        (sdir / "insights.json").write_text(json.dumps(api_data["insights"]), encoding="utf-8")
-    (api_dir / "seasons.json").write_text(json.dumps(api_data["seasons"]), encoding="utf-8")
-    (api_dir / "models").mkdir(parents=True, exist_ok=True)
-    (api_dir / "models" / "metrics.json").write_text(json.dumps(api_data["metrics"]), encoding="utf-8")
-    return tmp
+    if api_dir.exists():
+        shutil.rmtree(api_dir)
+    shutil.copytree(exported, api_dir)
+    season_dir = api_dir / "seasons" / str(SYNTHETIC_SEASON)
+    app_season_dir = api_dir / "seasons" / APP_SEASON_DIR
+    if not app_season_dir.exists():
+        shutil.copytree(season_dir, app_season_dir)
+    predictions = json.loads((season_dir / "predictions.json").read_text(encoding="utf-8"))
+    return tmp, predictions
 
 
 def start_server(directory: Path) -> tuple[http.server.ThreadingHTTPServer, int]:
@@ -272,49 +151,48 @@ def start_server(directory: Path) -> tuple[http.server.ThreadingHTTPServer, int]
 
 def run_suite() -> dict[str, Any]:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-    api_data = build_synthetic_api(fixture)
-    staged_tmp = stage_synthetic_site(api_data)
+    staged_tmp, predictions = stage_synthetic_site()
     server, port = start_server(staged_tmp / "web")
     base_url = f"http://127.0.0.1:{port}"
     report: dict[str, Any] = {"lab": [], "app": [], "perf": {}, "failures": []}
 
-    m0_id = api_data["predictions"]["matches"][0]["match_id"]
-    m1_id = api_data["predictions"]["matches"][1]["match_id"]
+    scheduled = [match for match in predictions["matches"] if match["status"] == "scheduled"]
+    live_round = min(int(match["round"]) for match in scheduled)
+    m0_id, m1_id = [match["match_id"] for match in scheduled if int(match["round"]) == live_round][:2]
     live_rows = [
         {
-            "season": 2099,
-            "round": 38,
+            "season": SYNTHETIC_SEASON,
+            "round": live_round,
             "match_id": m0_id,
             "home_goals": 1,
             "away_goals": 0,
             "minute": 34,
             "status": "live",
-            "updated_at": "2099-12-03T01:04:00+00:00",
+            "updated_at": "2032-09-23T22:34:00+00:00",
         },
         {
-            "season": 2099,
-            "round": 38,
+            "season": SYNTHETIC_SEASON,
+            "round": live_round,
             "match_id": m1_id,
             "home_goals": None,
             "away_goals": None,
             "minute": None,
             "status": "scheduled",
-            "updated_at": "2099-12-03T01:04:00+00:00",
+            "updated_at": "2032-09-23T22:34:00+00:00",
         },
     ]
     history_rows = [
         {
             "id": 1,
             "competition": "serie-a",
-            "season": 2099,
-            "round": 38,
+            "season": SYNTHETIC_SEASON,
+            "round": live_round,
             "observation_kind": "change",
             "source": "football-data",
             "source_updated_at": None,
-            "observed_at": "2099-12-03T01:04:00+00:00",
-            "ingested_at": "2099-12-03T01:04:01+00:00",
-            "data_version": "synthetic-homologation-v1",
+            "observed_at": "2032-09-23T22:34:00+00:00",
+            "ingested_at": "2032-09-23T22:34:01+00:00",
+            "data_version": "synthetic-homologation",
             "model_version": "cmp-elo-ad-0.3.0",
             "matches": [
                 {"match_id": m0_id, "status": "live", "home_goals": 1, "away_goals": 0, "minute": 34},
@@ -332,8 +210,8 @@ def run_suite() -> dict[str, Any]:
         else:
             route.abort()
 
-    t0 = fixture["teams"][0]["club_id"]
-    t1 = fixture["teams"][1]["club_id"]
+    t0 = predictions["teams"][0]["club_id"]
+    t1 = predictions["teams"][1]["club_id"]
     routes = [
         ("home", "/#/"),
         ("classificacao", "/#/classificacao"),
@@ -444,10 +322,11 @@ def run_suite() -> dict[str, Any]:
                                         ov = page.evaluate(
                                             "() => document.documentElement.scrollWidth - window.innerWidth"
                                         )
-                                        has_0x0_scheduled = False
-                                        if r_name == "ao-vivo":
-                                            text = page.locator("main").inner_text()
-                                            has_0x0_scheduled = "0 × 0" in text and "Agendado" in text
+                                        text = page.locator("main").inner_text()
+                                        has_0x0_scheduled = (
+                                            r_name == "ao-vivo" and "0 × 0" in text and "Agendado" in text
+                                        )
+                                        broken_values = sorted(set(re.findall(r"\bundefined\b|\bNaN\b", text)))
                                         shot_routes = ("home", "ao-vivo", "ao-vivo-tv", "conhecer")
                                         if (
                                             browser_name == "webkit"
@@ -475,7 +354,7 @@ def run_suite() -> dict[str, Any]:
                                                 }"""
                                             )
                                             report["perf"][f"{r_name}-{w}"] = perf
-                                        ok = ov <= 1 and not r_errs and not has_0x0_scheduled
+                                        ok = ov <= 1 and not r_errs and not has_0x0_scheduled and not broken_values
                                         entry = {
                                             "browser": browser_name,
                                             "route": r_name,
@@ -483,6 +362,7 @@ def run_suite() -> dict[str, Any]:
                                             "theme": theme,
                                             "overflow": ov,
                                             "errors": r_errs,
+                                            "broken_values": broken_values,
                                             "passed": ok,
                                         }
                                         report["app"].append(entry)

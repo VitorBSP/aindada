@@ -38,7 +38,8 @@ jobs:
           retention-days: 14
 
   homologation:
-    # Suíte de homologação em Chromium e WebKit (motor do Safari), só com fixtures sintéticas.
+    # Suíte de homologação em Chromium e WebKit (motor do Safari). Os dados vêm do exportador real
+    # rodando sobre a história sintética de tests/fixtures, para não sair do contrato do site.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -51,10 +52,10 @@ jobs:
       - name: Install isolated browser test dependencies
         run: |
           python -m venv "$RUNNER_TEMP/homologation"
-          "$RUNNER_TEMP/homologation/bin/pip" install --disable-pip-version-check playwright==1.51.0
+          "$RUNNER_TEMP/homologation/bin/pip" install --disable-pip-version-check -e . playwright==1.51.0
           "$RUNNER_TEMP/homologation/bin/python" -m playwright install --with-deps chromium webkit
       - name: Chromium and WebKit homologation
-        run: '"$RUNNER_TEMP/homologation/bin/python" tests/browser/homologation_suite.py qa-homologation'
+        run: '"$RUNNER_TEMP/homologation/bin/python" -m tests.browser.homologation_suite qa-homologation'
       - name: Retain evidence even if tests fail
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
