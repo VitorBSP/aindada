@@ -469,7 +469,7 @@
     const ux = root.AIndaDaLiveUX;
     const controller = { timer: null, stopped: false, signature: null, baseline: null, run: 0, rows: [], updatedAt: null, error: "", refreshing: false, historyRows: [], history: [], historyAvailable: false, historyRound: null, reconstructed: new Set(), selected: "", metric: "", result: null, model: null, historyBusy: false, calculatedAt: null, trackedClub: "" };
     const matchById = new Map(snapshot.matches.map((match) => [match.match_id, match]));
-    const storage = (() => { try { return root.sessionStorage; } catch (error) { return null; } })();
+    const storage = (() => { try { return context.synthetic ? null : root.sessionStorage; } catch (error) { return null; } })();
     active = controller;
     controller.stop = () => {
       controller.stopped = true;
@@ -491,7 +491,7 @@
             <label>Disputa <select id="live-metric"></select></label>
           </div>
           <div id="live-personal-values"><p class="note">Calculando as chances…</p></div>
-          <button type="button" class="live-refresh" id="live-share" disabled>Baixar card de probabilidades</button>
+          <button type="button" class="live-refresh" id="live-share" disabled>Compartilhar ou baixar card</button>
           <p id="live-share-status" class="live-local-note" role="status"></p>
         </section>
         <div class="live-extensions">
@@ -527,7 +527,7 @@
       if (!range) return null;
       const before = ux.metricRange(baseline.clubs.get(controller.selected), metric.key);
       const latest = controller.historyRows[controller.historyRows.length - 1];
-      return { club: teamOf.get(controller.selected)?.name || controller.selected, metric: metric.label, value: ux.valueText(range, pct), before: ux.valueText(before, pct), observed: latest ? `${brasiliaTime(latest.observed_at)} (Brasília)` : "", round: controller.model.round, url: root.location.href };
+      return { club: teamOf.get(controller.selected)?.name || controller.selected, metric: metric.label, value: ux.valueText(range, pct), before: ux.valueText(before, pct), observed: latest ? `${brasiliaTime(latest.observed_at)} (Brasília)` : "", round: controller.model.round, url: root.location.href, synthetic: Boolean(context.synthetic) };
     }
 
     function updatePersonal() {
@@ -679,7 +679,7 @@
     function preserveBody() {
       const activeElement = document.activeElement;
       return { details: body.querySelector(".live-full")?.open || false,
-        filter: activeElement?.dataset?.liveFilter,
+        filter: activeElement?.dataset?.liveFilter, summaryFocused: activeElement === body.querySelector(".live-full > summary"),
         scroll: body.querySelector(".live-chips")?.scrollLeft || 0 };
     }
 
@@ -688,6 +688,7 @@
       if (details) details.open = saved.details;
       const chips = body.querySelector(".live-chips");
       if (chips) chips.scrollLeft = saved.scroll;
+      if (saved.summaryFocused) details?.querySelector("summary")?.focus({ preventScroll: true });
       if (saved.filter) [...body.querySelectorAll("[data-live-filter]")].find((button) => button.dataset.liveFilter === saved.filter)?.focus({ preventScroll: true });
     }
 
@@ -898,14 +899,18 @@
       const hasScores = model.roundMatches.some((item) => item.state !== "scheduled");
       const trackedClub = controller.selected;
       body.setAttribute("aria-busy", "true");
-      if (!controller.baseline) controller.baseline = await simulate(model, { baseline: true });
-      const result = hasScores ? await simulate(model, { track: { clubId: trackedClub, matchIds: model.roundMatches.filter((item) => item.state !== "finished").map((item) => item.match.match_id) } }) : controller.baseline;
+      const track = { clubId: trackedClub, matchIds: model.roundMatches.filter((item) => item.state !== "finished").map((item) => item.match.match_id) };
+      if (!controller.baseline) {
+        controller.baseline = await simulate(model, { baseline: true, ...(!hasScores ? { track } : {}) });
+        controller.baselineTrackedClub = !hasScores ? trackedClub : "";
+      }
+      const result = !hasScores && controller.baselineTrackedClub === trackedClub ? controller.baseline : await simulate(model, { baseline: !hasScores, track });
       if (controller.stopped || run !== controller.run) return;
       controller.result = result;
       controller.model = model;
       controller.trackedClub = trackedClub;
       controller.calculatedAt = Date.now();
-      if (hasScores && !controller.error) {
+      if (hasScores && !controller.error && controller.freshness !== "connected_stale_scores") {
         controller.history = ux.recordHistory(controller.history, result, controller.calculatedAt);
         ux.saveHistory(storage, ux.historyKey(snapshot, model.round), controller.history);
       }
@@ -978,14 +983,21 @@
           : "Não deu para buscar os placares agora. Tentando de novo em 15 segundos.";
       }
       if (controller.stopped) return;
-      const model = prepare(snapshot, controller.rows);
-      if (model.round !== null && !controller.error) await syncHistory(model.round);
+      let model = prepare(snapshot, controller.rows);
+      if (model.round !== null && (!controller.error || controller.historyRound !== model.round)) await syncHistory(model.round);
       if (controller.stopped) return;
       const latest = controller.historyRows[controller.historyRows.length - 1];
       const freshness = ux.freshness(controller.historyAvailable ? latest : null, controller.updatedAt, controller.error);
+      controller.freshness = freshness;
+      if (controller.error && controller.result) {
+        model = controller.model;
+      } else if (freshness === "connected_stale_scores" && latest) {
+        model = prepare(snapshot, controller.rows, Date.parse(latest.observed_at));
+      }
       const messages = { connected_fresh: "Monitor com observação recente", connected_stale_scores: "Placares sem observação recente", last_valid_cached: "Exibindo última informação válida", source_unavailable: "Fonte indisponível", history_unavailable: "Sem confirmação do horário de observação", round_not_started: "Aguardando início", round_finished: "Rodada encerrada no monitor" };
       stamp.innerHTML = `<span class="live-badge">${escapeHtml(messages[freshness])}</span> ${latest ? `<span class="note">Observação: ${brasiliaTime(latest.observed_at)} · </span>` : ""}${controller.updatedAt ? `<span class="note">Consulta: ${brasiliaTime(controller.updatedAt)} · a cada 15 s</span>` : ""}${controller.error ? ` <span class="sim-warning">${escapeHtml(controller.error)}</span>` : ""}`;
       const signature = JSON.stringify([model.round, model.ignored, controller.selected, freshness, ...model.roundMatches.map((item) => [item.match.match_id, item.state, item.homeGoals, item.awayGoals, item.minute, item.stale])]);
+      if (controller.error && controller.result && controller.trackedClub === controller.selected) return;
       if (!force && signature === controller.signature) { reconstructHistory(model); return; }
       controller.signature = signature;
       if (model.round === null) {
