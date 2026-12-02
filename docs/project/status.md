@@ -4539,3 +4539,38 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
     (sem `fastapi` neste ambiente e CSV local).
 - **Próximos responsáveis**: Antigravity — pendências da etapa 2 e mockups A/B; GPT/Codex — etapa 3 (legibilidade do
   JS e suíte WebKit no CI); Agente 06 — revisão final antes de sair do rascunho.
+
+## Homologação da evolução visual (PR #22): pendências da etapa 2 e mockups A/B de `/conhecer/` (2026-12-02)
+
+- **Pedido do dono**: corrigir detalhes visuais no diálogo "Simular cenários da rodada" e no card "Seu time agora"
+  (`apps/web/assets/live-round.js` e `live-round.css`), sem alterar `/conhecer/`, e entregar 2 mockups (A e B) lado a
+  lado em 390 px e 1280 px (claro e escuro) com dados fictícios para decisão.
+- **O que mudou (Parte A)**:
+  - `apps/web/assets/live-round.css`: no celular (`<= 600 px`), os chips do diálogo "Simular cenários da rodada" deixam
+    "Modelo atual" numa linha própria (`grid-column: 1 / -1`) e `Mandante / Empate / Visitante` numa linha de 3 colunas.
+  - `apps/web/assets/live-round.css`: o estado neutro marcado (`Modelo atual` com `aria-pressed="true"`) usa destaque
+    discreto (`--surface-3` e borda `--ink-faint`); o vermelho (`--signal-fill`) aparece apenas quando o usuário escolhe
+    um desfecho (`H`, `D` ou `A`).
+  - `apps/web/assets/live-round.js`: removido o `escapeHtml()` duplicado nos rótulos dos chips em `showScenario()`, já
+    que `shortName()` devolve HTML escapado.
+  - `apps/web/assets/live-round.js` e `live-round.css`: no desktop, quando ainda não há curva temporal no card "Seu time
+    agora", a coluna direita passa a agrupar posição/pontos e nota da partida (que já existiam no card) acima de um aviso
+    compacto de evolução (altura ~39 px em vez de caixa tracejada esticada).
+- **Parte B (`/conhecer/`)**: `apps/web/conhecer/` **não foi alterado**. Gerados mockups A ("Cartão direto do clube") e
+  B ("Impacto por jogo da rodada") fora do código publicado, marcados como dados fictícios, exibindo **AInda dá?**, a
+  pergunta **"Seu time ainda dá?"** e probabilidade em destaque, com capturas lado a lado em 390 px e 1280 px nos temas
+  escuro e claro.
+- **Evidência**:
+  - `node --test tests/js/*.test.js`: 152/152 passaram (0 falhas).
+  - `node tests/browser/visual-lab.cjs` (Chromium headless): 628/628 passaram (0 falhas).
+  - Playwright WebKit (`apps/web` com dados sintéticos e Supabase simulado) em `320`, `390` e `1280 px`, temas claro e
+    escuro: rolagem horizontal `0 px` na página e no diálogo; `0` erros de JavaScript; `0` ocorrências de "chance";
+    `0` escapes duplicados nos chips; em `320` e `390 px`, "Modelo atual" ocupa a primeira linha inteira (`44 px` de
+    altura) e os 3 desfechos ficam alinhados na segunda linha; estado padrão neutro sem vermelho (`rgb(44, 49, 56)` no
+    escuro, `rgb(231, 229, 221)` no claro) e vermelho (`rgb(217, 56, 30)`) só ao selecionar um resultado; caixa vazia de
+    evolução no desktop com `39 px` de altura.
+- **Pendente**:
+  - Escolha do dono entre Mockup A e Mockup B antes de implementar qualquer mudança em `apps/web/conhecer/`.
+  - Validação em aparelhos físicos Android e iOS (os testes acima são emulação Playwright).
+  - Registro das evoluções visuais pendentes em `docs/brand/BRAND_DECISIONS.md`, etapa 3 (legibilidade do JS novo e suíte
+    WebKit no CI) e revisão final do Agente 06 antes de merge na `main` ou deploy.
