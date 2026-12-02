@@ -388,7 +388,7 @@
         const latestRecord = model.roundItems.map((item) => Date.parse(item.updatedAt || "")).filter(Number.isFinite).sort((a,b) => b-a)[0] ?? null;
         const stale = model.roundItems.some((item) => item.stale);
         const status = controller.error ? (controller.result ? "Falha na consulta · última projeção válida" : "Fonte indisponível") : stale ? "Há placares desatualizados" : "Consulta concluída · observação da fonte não confirmada";
-        controller.tv?.update({ status, warning: Boolean(controller.error || stale), fetchedAt: controller.updatedAt, recordedAt: latestRecord });
+        controller.tv?.update({ status, warning: Boolean(controller.error || stale), freezeLive: Boolean(controller.error), fetchedAt: controller.updatedAt, recordedAt: latestRecord });
         if (controller.error && controller.result) return;
         if (model.round === null) {
           controller.tv?.update({ ended: true, result: null, round: null, status: "Temporada encerrada" });
