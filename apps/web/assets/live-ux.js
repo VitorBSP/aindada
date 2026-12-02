@@ -331,3 +331,71 @@
   ];
   Object.assign(ux, { conditionDistribution, selectedConditions, needs, replayObservations, openDialog, methodology });
 })(typeof window !== "undefined" ? window : globalThis);
+
+(function refinement(root) {
+  "use strict";
+  const ux = root.AIndaDaLiveUX;
+  const editorialThreshold = 0.05;
+  const z = 1.96;
+
+  function wilson(option) {
+    const n = option.n;
+    const p = option.value;
+    if (!Number.isFinite(n) || n <= 0 || !Number.isFinite(p) || p < 0 || p > 1) return null;
+    const correction = z * z / n;
+    const center = (p + correction / 2) / (1 + correction);
+    const radius = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + correction);
+    return { min: Math.max(0, center - radius), max: Math.min(1, center + radius) };
+  }
+
+  function guidance(track, metric, matches, clubId) {
+    const down = metric === "relegation";
+    return ux.radar(track, metric, matches).map((item) => {
+      const options = item.options.map((option) => ({ ...option, interval: wilson(option) })).filter((option) => option.interval);
+      const ordered = [...options].sort((a, b) => down ? a.value - b.value : b.value - a.value);
+      const best = ordered[0];
+      const worst = ordered[ordered.length - 1];
+      const favorable = ordered.filter((option) => down ? option.interval.min <= best.interval.max : option.interval.max >= best.interval.min);
+      const separated = down ? best.interval.max < worst.interval.min : best.interval.min > worst.interval.max;
+      const own = [item.match.home_id, item.match.away_id].includes(clubId);
+      return { ...item, options, best, favorable, own, separated, highlighted: separated && item.spread >= editorialThreshold };
+    }).sort((left, right) => right.spread - left.spread);
+  }
+
+  function roundPhase(items) {
+    if (!items?.length) return "empty";
+    if (items.every((item) => item.state === "finished")) return "final";
+    if (items.every((item) => item.state === "scheduled")) return "pre";
+    return "active";
+  }
+
+  function standingsWindow(rows, selected, metric, limit = 6) {
+    const ordered = [...rows].sort((a, b) => a.position - b.position);
+    if (ordered.length <= limit) return ordered;
+    const boundary = { title: 1, top4: 4, libertadores: 5, sudamericana: 11, permanence: ordered.length - 4 + 1, relegation: ordered.length - 4 + 1 }[metric] || 1;
+    const start = Math.max(0, Math.min(ordered.length - limit, boundary - Math.ceil(limit / 2)));
+    const window = ordered.slice(start, start + limit);
+    const own = ordered.find((row) => row.club_id === selected);
+    if (own && !window.some((row) => row.club_id === selected)) {
+      window[own.position < window[0].position ? 0 : window.length - 1] = own;
+    }
+    return window.sort((a, b) => a.position - b.position);
+  }
+
+  function precisePercent(value) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) return "–";
+    if (value > 0 && value < 0.001) return "<0,1%";
+    if (value < 1 && value > 0.999) return ">99,9%";
+    return (value * 100).toFixed(1).replace(".", ",") + "%";
+  }
+
+  function timelineMessage(events, available, phase, filtered) {
+    if (events.length) return "";
+    if (!available) return "Histórico indisponível no momento.";
+    if (filtered) return "Nenhum acontecimento observado para este clube.";
+    if (phase === "pre") return "Aguardando o início dos jogos.";
+    return "Nenhuma mudança registrada até agora.";
+  }
+
+  Object.assign(ux, { wilson, guidance, roundPhase, standingsWindow, precisePercent, timelineMessage });
+})(typeof window !== "undefined" ? window : globalThis);
