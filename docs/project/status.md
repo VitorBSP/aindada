@@ -4486,3 +4486,29 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Ajuste da revisão (2026-11-30)**: o avaliador do dono apontou que rodar PD com `auto=true` usaria a janela da
   Série A, e que um monitor ativo seguraria os outros. Agora a fila do `watch-live-scores.yml` é uma por liga
   (`watch-live-scores-<liga>`) e a janela automática só vale para BSA; nas outras ligas vale a duração informada.
+
+## Primeiro jogo real com placar ao vivo gravado: Espanyol x Getafe, LaLiga (2026-11-30)
+
+- **Execução**: `watch-live-scores` 46497904077 (PD, `auto=false`, 150 min, 30 s), disparada às 16h41 de Brasília;
+  terminou com sucesso às 19h11.
+- **Evidência (log)**: 87 gravações em `live_round_scores` com `competition=la-liga`, nenhum erro do Supabase.
+  Primeira leitura às 17h06 (fonte só mostrou o jogo ~6 min depois do pontapé das 17h); 0-0 do 7' ao 48';
+  intervalo gravado às 17h55; 2º tempo de 46' a 95'; `finished` 0-0 às 19h02. Nenhum recuo de placar para o filtro
+  segurar (o jogo terminou 0-0). A fonte sumiu com o jogo em 17 consultas espalhadas (ex.: 17h11, 17h53, 18h32,
+  18h56); como o monitor não grava nada nessas leituras, a página não piscou. Maior intervalo sem gravação: 10 min
+  (95' até o fim), abaixo dos 40 min do "sem atualização".
+- **Pendente**: confirmar com print do dono que a aba `la-liga/#/ao-vivo` mostrou o jogo (o teste só fecha com banco
+  e página). Avisos "fora do forecast" de 4 jogos já encerrados de 29/11 são esperados (a janela da fonte pega
+  ontem e amanhã) e não afetam nada.
+
+## Segundo jogo real: Coventry x Ipswich, Premier League (2026-12-01)
+
+- **Execução**: `watch-live-scores` 46729110959 (PL, `auto=false`, 150 min, 30 s), 16h41–19h11 de Brasília, sucesso.
+- **Evidência (log)**: 85 gravações com `competition=premier-league`, nenhum erro. Primeira leitura às 17h05 (6' estimado;
+  mesmo atraso de ~5–6 min da LaLiga). 0-0 até 17h47; 1-0 às 17h49 (acréscimos do 1º tempo); 2º tempo a partir de
+  18h06; 2-0 às 18h55 (já no limite de 95' da estimativa); `finished` 2-0 às 19h02. Nenhuma resposta antiga segurada
+  (a fonte não voltou placar desta vez). O intervalo não chegou como `PAUSED`: entre 17h49 e 18h06 a fonte não trouxe
+  o jogo, e a página ficou com 48' (o relógio para no limite do 1º tempo). Não conferido: minuto real dos gols.
+- **Comparação com a LaLiga (30/11)**: mesmo atraso inicial, mesma oscilação (o jogo some da fonte em várias leituras),
+  gravação e encerramento corretos nos dois.
+- **Pendente**: print da aba Ao vivo durante um jogo (nenhum recebido até agora).
