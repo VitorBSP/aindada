@@ -1149,14 +1149,17 @@ def watch(
     )
     recorder: RoundHistoryRecorder | None = None
     if (history_enabled or history_file is not None) and active_round is not None and not rehearsal:
-        recorder = RoundHistoryRecorder(
-            site_code,
-            season,
-            active_round,
-            extract_snapshot_metadata(predictions),
-            heartbeat_seconds=history_heartbeat,
-            history_file=history_file,
-        )
+        try:
+            recorder = RoundHistoryRecorder(
+                site_code,
+                season,
+                active_round,
+                extract_snapshot_metadata(predictions),
+                heartbeat_seconds=history_heartbeat,
+                history_file=history_file,
+            )
+        except Exception as history_error:
+            output(f"aviso (histórico desligado): {history_error}")
     while True:
         now = clock()
         try:
@@ -1199,27 +1202,30 @@ def watch(
                     f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} nenhum jogo de {arguments.competition} em andamento"
                 )
             if recorder is not None:
-                source_by_match_id = _per_match_source_updated(payload, round_entries, active_round)
-                round_snapshot_matches = _build_round_history_matches(
-                    round_entries,
-                    active_round,
-                    stabilizer.accepted,
-                    manual_locks,
-                    source_by_match_id,
-                )
-                source_updated = extract_source_updated_at(payload)
-                obs_source = "mixed" if manual_locks else "football-data"
-                obs = recorder.build_observation(
-                    round_snapshot_matches,
-                    observed_at=now,
-                    source=obs_source,
-                    source_updated_at=source_updated,
-                )
-                if obs is not None and history_client is not None:
-                    try:
-                        history_client.insert(obs)
-                    except RuntimeError as history_error:
-                        output(f"aviso (histórico Supabase): {history_error}")
+                try:
+                    source_by_match_id = _per_match_source_updated(payload, round_entries, active_round)
+                    round_snapshot_matches = _build_round_history_matches(
+                        round_entries,
+                        active_round,
+                        stabilizer.accepted,
+                        manual_locks,
+                        source_by_match_id,
+                    )
+                    source_updated = extract_source_updated_at(payload)
+                    obs_source = "mixed" if manual_locks else "football-data"
+                    obs = recorder.build_observation(
+                        round_snapshot_matches,
+                        observed_at=now,
+                        source=obs_source,
+                        source_updated_at=source_updated,
+                    )
+                    if obs is not None and history_client is not None:
+                        try:
+                            history_client.insert(obs)
+                        except RuntimeError as history_error:
+                            output(f"aviso (histórico Supabase): {history_error}")
+                except Exception as history_error:
+                    output(f"aviso (histórico): {type(history_error).__name__}: {history_error}")
             if shadow_espn and arguments.competition in ESPN_LEAGUES:
                 try:
                     espn_payload = fetch_espn(arguments.competition, send)

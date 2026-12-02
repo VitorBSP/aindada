@@ -335,6 +335,32 @@ def test_watch_with_history_degrades_gracefully_if_table_missing(tmp_path: Path)
     assert score_writes == 1 and history_file.is_file() and any("aviso (histórico Supabase)" in line for line in lines)
 
 
+def test_watch_keeps_writing_scores_if_history_build_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    predictions_path = tmp_path / "predictions.json"
+    predictions_path.write_text(json.dumps(_ten_match_predictions()), encoding="utf-8")
+    score_writes = 0
+
+    def sender(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+        nonlocal score_writes
+        if "football-data" in url:
+            return 200, json.dumps({"matches": [_fd_match(9001, "IN_PLAY", 1, 0, minute=15)]})
+        if method == "GET":
+            return 200, json.dumps([])
+        score_writes += 1
+        return 201, json.dumps(json.loads(body or "[]"))
+
+    def broken(*_: object, **__: object) -> None:
+        raise KeyError("campo inesperado")
+
+    monkeypatch.setattr(live, "_build_round_history_matches", broken)
+    args = live.build_parser().parse_args(["--watch", "--once", "--predictions", str(predictions_path), "--history"])
+    lines: list[str] = []
+    live.watch(
+        args, {**ENVIRON, "FOOTBALL_DATA_ORG_TOKEN": "token-sintetico"}, sender, clock=lambda: T0, output=lines.append
+    )
+    assert score_writes == 1 and any("aviso (histórico): KeyError" in line for line in lines)
+
+
 def test_backfill_history_replays_jsonl_to_supabase(tmp_path: Path) -> None:
     history_file = tmp_path / "replay.jsonl"
     history_file.write_text(
