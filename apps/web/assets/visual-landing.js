@@ -62,6 +62,24 @@
       } catch (error) {}
     }
   }
+  /* A revisão por rodada roda com menos simulações que a edição. Na rodada da edição publicada, o gráfico mostra o
+     mesmo número do destaque (decisão do dono, 2026-12-02), e não um segundo valor para a mesma data. */
+  function withEditionValues(row, referenceDate, lookup) {
+    if (row.reference_date !== referenceDate) return row;
+    const teams = Object.fromEntries(
+      Object.entries(row.teams).map(([clubId, values]) => {
+        const edition = lookup.get(clubId);
+        if (!edition) return [clubId, values];
+        const metricValues = Object.fromEntries(
+          Object.keys(metrics)
+            .filter((key) => visual.probability(edition[key]))
+            .map((key) => [key, edition[key]]),
+        );
+        return [clubId, { ...values, ...metricValues }];
+      }),
+    );
+    return { ...row, teams };
+  }
   function normalize(snapshot, review) {
     if (
       !snapshot ||
@@ -92,6 +110,7 @@
           ? review.rounds
               .filter((row) => Number.isInteger(row.round_number) && row.teams)
               .sort((a, b) => a.round_number - b.round_number)
+              .map((row) => withEditionValues(row, snapshot.reference_date, lookup))
           : [],
       matches: (snapshot.matches || [])
         .filter((match) => match.status === "scheduled")
