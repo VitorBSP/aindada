@@ -4616,3 +4616,21 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Pendente**: revisão dos Agentes 00 e 06; publicação depois dos jogos do dia (a `publish-site` roda sozinha às
   04:47 e 09:17 UTC a partir da `main`, então o merge só entra depois do fim da rodada); implementação do mockup B
   quando o dono mandar as capturas.
+
+## Publicação do PR #22 (2026-12-02, antes da rodada final)
+
+- **Decisão do dono**: publicar antes da rodada final (jogos simultâneos às 21h30 de Brasília), com o histórico
+  intrarrodada ligado e rollback se preciso.
+- **O que mudou antes do merge**: `scripts/update_live_scores.py` (`aa8809e`) — qualquer exceção ao montar ou gravar o
+  histórico vira aviso no log e a gravação em `live_round_scores` continua; teste novo falha sem a proteção e passa
+  com ela (`tests/unit/test_live_round_history.py`, 14/14; com `test_update_live_scores.py`, 71/71).
+- **Evidência**: CI verde em `aa8809e` (`quality`, `visual-lab`, `homologation` com Chromium e WebKit); merge
+  `a81994f` na `main`; `quality` verde na `main`; `publish-site` (run 46996342722) com build e deploy em sucesso,
+  23:37–23:54 UTC, pytest do runner 1181 passados.
+- **Limitações**: o site novo só foi conferido aqui com dados sintéticos no formato real; github.io não abre neste
+  ambiente, e a conferência com dados reais ficou com o dono. O monitor da rodada final é o primeiro uso real do
+  histórico intrarrodada.
+- **Rollback**: `git revert -m 1 a81994f` na `main` e novo `publish-site` (cerca de 25 min).
+- **Pendente**: revisão dos Agentes 00 e 06 (AGENTS.md exige antes de deploy público; ficou para depois, por
+  decisão do dono de publicar hoje); conferir no log do `watch-live-scores` da rodada final se houve
+  "aviso (histórico)"; mockup B da `/conhecer/`.
