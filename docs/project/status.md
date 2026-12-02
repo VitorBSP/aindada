@@ -4592,3 +4592,27 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   Até a suíte usar dados no formato do export, ela não serve de evidência de Safari/WebKit.
 - **Pendente**: corrigir os dados da suíte; decisões do dono listadas na entrada anterior; revisão dos Agentes 00 e 06
   antes de publicar.
+
+## Homologação da evolução visual (PR #22): decisões do dono e suíte WebKit no contrato (2026-12-02)
+
+- **Decisões do dono** (registradas em `docs/brand/BRAND_DECISIONS.md`): publicar hoje, com cuidado, só depois do
+  fim dos jogos do dia e com o CI verde; D-056 (rodapé editorial, atribuições recolhidas em "Fontes dos dados,
+  licenças e escudos"); D-057 (Modo TV e chips no diálogo de cenários); D-058 (gráfico da `/conhecer/` usa o valor da
+  edição na rodada da edição); D-059 (mockup B da `/conhecer/` escolhido, implementação pendente das capturas).
+  Migração 0010 (histórico do Ao vivo) confirmada pelo dono como aplicada no Supabase.
+- **O que mudou**:
+  - `apps/web/assets/visual-landing.js` (`fa7410c`): `withEditionValues` troca, só na rodada com a data da edição, os
+    valores de título, G4 e rebaixamento pelos da edição.
+  - `tests/browser/homologation_suite.py` (`5c9a2bc`): sai a API falsa escrita à mão; a suíte gera os dados com
+    `build_snapshot`, `build_round_review` e `export_static_api` sobre a história sintética de `tests/fixtures`
+    (400 e 120 simulações, cerca de 15 s) e passa a reprovar "undefined" e "NaN" no texto da página. O job
+    `homologation` instala o pacote (`pip install -e .`) e roda a suíte como módulo; espelhado em `infrastructure/`.
+- **Evidência local**: `/conhecer/` em 320/390/1280 px, escuro e claro, nas três disputas: destaque e último ponto do
+  gráfico iguais (69,6%, >99,9%, 0,0% no clube sintético), sem rolagem horizontal nem erro; `node --test` 152/152;
+  `ruff` e `pytest -q` 1163 passados; site montado pela suíte percorrido em Chromium (11 rotas, 320 a 1920 px,
+  88 verificações, 0 falhas). WebKit não roda neste ambiente: a evidência de Safari é o job `homologation` do CI.
+- **CI em `5c9a2bc`**: `quality`, `visual-lab` e `homologation` verdes. A suíte de homologação passou em 198/198
+  rotas do app (Chromium e WebKit, 320 a 1920 px, escuro e claro) e 36/36 no laboratório, com 0 falhas.
+- **Pendente**: revisão dos Agentes 00 e 06; publicação depois dos jogos do dia (a `publish-site` roda sozinha às
+  04:47 e 09:17 UTC a partir da `main`, então o merge só entra depois do fim da rodada); implementação do mockup B
+  quando o dono mandar as capturas.
