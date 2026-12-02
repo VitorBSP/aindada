@@ -141,7 +141,7 @@
   function historyMatches(snapshot, row) {
     return row && Number(row.season) === Number(snapshot.season) &&
       row.competition === "serie-a" && row.model_version === snapshot.model?.model_version &&
-      row.snapshot_generated_at === snapshot.generated_at &&
+      Number.isFinite(Date.parse(snapshot.generated_at)) && Date.parse(row.snapshot_generated_at) === Date.parse(snapshot.generated_at) &&
       (!snapshot.data_version || row.data_version === snapshot.data_version);
   }
   function mergeHistoryRows(previous, incoming) {
