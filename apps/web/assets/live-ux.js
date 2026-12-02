@@ -243,3 +243,91 @@
   }
   Object.assign(ux, { historyMatches, mergeHistoryRows, historicalRows, timeline, radar, observationSample, mergeProbabilityHistory, freshness, shareText, shareCard, MIN_OUTCOME_SAMPLES });
 })(typeof window !== "undefined" ? window : globalThis);
+
+(function advanced(root) {
+  "use strict";
+  const ux = root.AIndaDaLiveUX;
+  function conditionDistribution(distribution, outcome) {
+    if (!distribution || !Array.isArray(distribution.cells) || !(distribution.total > 0)) return null;
+    if (!outcome) return { ...distribution, mass: 1 };
+    if (!["H", "D", "A"].includes(outcome)) throw new RangeError("Desfecho inválido");
+    let previous = 0, total = 0;
+    const cells = [];
+    for (const [cumulative, home, away] of distribution.cells) {
+      const mass = cumulative - previous;
+      previous = cumulative;
+      const actual = home > away ? "H" : home < away ? "A" : "D";
+      if (actual === outcome && mass > 0) {
+        total += mass;
+        cells.push([total, home, away]);
+      }
+    }
+    if (total <= 0) return null;
+    return { cells, total, mass: total / distribution.total };
+  }
+  function selectedConditions(items, requested) {
+    const byId = new Map(items.map((item) => [item.match.match_id, item]));
+    const conditions = {};
+    for (const [matchId, outcome] of Object.entries(requested || {})) {
+      if (!outcome) continue;
+      const item = byId.get(matchId);
+      if (!item || item.state === "finished" || !["H", "D", "A"].includes(outcome)) throw new RangeError("O cenário contém partida indisponível ou desfecho inválido.");
+      conditions[matchId] = outcome;
+    }
+    return conditions;
+  }
+  function needs(track, metric, matches, clubId) {
+    const unfavorable = metric === "relegation";
+    return ux.radar(track, metric, matches).filter((item) => item.spread >= .01).map((item) => {
+      const sorted = [...item.options].sort((left, right) => unfavorable ? left.value - right.value : right.value - left.value);
+      return { ...item, own: [item.match.home_id, item.match.away_id].includes(clubId), best: sorted[0], worst: sorted[sorted.length - 1] };
+    }).sort((left, right) => Number(right.own) - Number(left.own) || right.spread - left.spread);
+  }
+  function replayObservations(history, snapshot, round) {
+    return history.filter((row) => row.round === round && ux.historyMatches(snapshot, row)).sort((left, right) => left.id - right.id);
+  }
+  function openDialog(document, { id, title, content, onReady }) {
+    const existing = document.getElementById(id);
+    if (existing) existing.remove();
+    const opener = document.activeElement;
+    const dialog = document.createElement("dialog");
+    dialog.id = id;
+    dialog.className = "live-dialog";
+    dialog.setAttribute("aria-labelledby", id + "-title");
+    const panel = document.createElement("div");
+    panel.className = "live-dialog-panel";
+    const heading = document.createElement("h2");
+    heading.id = id + "-title";
+    heading.textContent = title;
+    const header = document.createElement("div");
+    header.className = "live-dialog-head";
+    const close = document.createElement("button");
+    close.className = "live-refresh";
+    close.type = "button";
+    close.textContent = "Fechar";
+    close.addEventListener("click", () => dialog.close());
+    header.append(heading, close);
+    const body = document.createElement("div");
+    body.className = "live-dialog-body";
+    body.innerHTML = content;
+    panel.append(header, body);
+    dialog.append(panel);
+    document.body.append(dialog);
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    }, { once: true });
+    if (onReady) onReady(dialog);
+    dialog.showModal();
+    return dialog;
+  }
+  const methodology = [
+    ["Por que as chances mudam?", "O modelo simula os jogos restantes. Nos jogos em andamento, o placar observado é mantido e os gols futuros seguem uma distribuição de Poisson com intensidade proporcional ao tempo restante. Não usamos uma projeção de placar como resultado confirmado."],
+    ["O que significa 0% ou 100%?", "São estimativas de Monte Carlo. Com 20 mil simulações independentes, o erro-padrão amostral máximo é cerca de 0,35 ponto percentual; isso não inclui erro do modelo. Um evento não observado nas simulações não é necessariamente impossível."],
+    ["Por que algumas chances aparecem como intervalo?", "As vagas continentais dependem de cenários dos outros torneios. Os extremos representam o menor e o maior valor entre cenários; não são intervalo de confiança nem média ponderada."],
+    ["Qual é a referência temporal?", "O horário de observação é o do monitor. O horário da consulta é o do navegador. O histórico reconstruído usa a edição compatível do modelo, e lacunas não significam ausência de acontecimentos."],
+    ["O que o simulador e o radar mostram?", "O simulador restringe os sorteios aos desfechos escolhidos, preservando o placar parcial e as partidas encerradas. O radar mostra chances condicionais por jogo, não causalidade nem condições matemáticas necessárias ou suficientes."],
+  ];
+  Object.assign(ux, { conditionDistribution, selectedConditions, needs, replayObservations, openDialog, methodology });
+})(typeof window !== "undefined" ? window : globalThis);
