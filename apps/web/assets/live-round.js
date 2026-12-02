@@ -614,7 +614,7 @@
         <div><div class="live-hero-label">${crest(controller.selected, 30)} ${longName(controller.selected)} · ${metric.label}</div>
           <div class="live-hero-value" style="color:${metric.color}">${escapeHtml(ux.valueText(range, pct))}</div>
           ${phase !== "pre" ? `<p>Antes da rodada: <strong>${escapeHtml(ux.valueText(before, pct))}</strong>${deltaText ? ` · ${deltaText}` : ""}</p>` : ""}
-          <div class="live-personal-summary"><div>Posição provisória<strong>${position ? position.position + "º" : "–"}</strong></div><div>Pontos se acabar assim<strong>${position ? position.points : "–"}</strong></div></div>
+          <div class="live-personal-summary"><div>${phase === "pre" ? "Posição atual" : "Posição provisória"}<strong>${position ? position.position + "º" : "–"}</strong></div><div>${phase === "pre" ? "Pontos atuais" : "Pontos se acabar assim"}<strong>${position ? position.points : "–"}</strong></div></div>
           <p>${gameNote(controller.model, controller.selected)}</p>
         </div>${series.length >= 2 ? `<div class="live-personal-chart"><strong>Evolução na rodada</strong>${ux.chartMarkup(series, metric, pct, escapeHtml)}<p class="live-local-note">${historyLabel}${controller.historyBusy ? " Recuperando histórico…" : ""}</p></div>` : `<div class="live-personal-chart is-empty"><p class="note">${phase === "pre" ? "A evolução começa com as atualizações da rodada." : "Aguardando registros suficientes para mostrar a evolução."}</p></div>`}</div><p class="live-local-note">Probabilidade não é certeza; 0% e 100% são estimativas.</p>`;
       share.disabled = !range;
@@ -898,7 +898,8 @@
       const ended = model.roundMatches.filter((item) => item.state === "finished").length;
       const waiting = model.roundMatches.filter((item) => item.state === "scheduled").length;
       const frozen = Boolean(controller.error || controller.freshness === "connected_stale_scores");
-      const tally = [rolling && !frozen ? `${rolling} em jogo` : "", ended ? `${ended} encerrados` : "", waiting ? `${waiting} sem placar` : ""].filter(Boolean).join(" · ");
+      const staleCount = model.roundMatches.filter((item) => LIVE_STATUSES.has(item.state) && (item.stale || frozen)).length;
+      const tally = [rolling && !frozen ? `${rolling} em jogo` : "", ended ? `${ended} encerrados` : "", waiting ? `${waiting} sem placar` : "", staleCount ? `${staleCount} desatualizados` : ""].filter(Boolean).join(" · ");
       main.querySelector("#live-games-tally").textContent = tally;
       const ownFirst = [...model.roundMatches].sort((left, right) => Number([right.match.home_id, right.match.away_id].includes(controller.selected)) - Number([left.match.home_id, left.match.away_id].includes(controller.selected)));
       const markup = ownFirst.map((item) => {
@@ -1004,11 +1005,6 @@
       if (Math.abs(delta) < 0.01) return "";
       const good = inverse ? delta < 0 : delta > 0;
       return `<span class="live-delta ${good ? "change-up" : "change-down"}">${delta > 0 ? "+" : "−"}${Math.round(Math.abs(delta) * 100)}</span>`;
-    }
-
-    function rangeText(range) {
-      if (range.max - range.min < 0.005) return pct(range.max);
-      return `${pct(range.min).replace("%", "")}–${pct(range.max)}`;
     }
 
     function chancesHtml(rows, result, baseline) {
@@ -1203,7 +1199,9 @@
       if (model.round !== null && (!controller.error || controller.historyRound !== model.round)) await syncHistory(model.round);
       if (controller.stopped) return;
       const latest = controller.historyRows[controller.historyRows.length - 1];
-      const freshness = ux.freshness(controller.historyAvailable ? latest : null, controller.updatedAt, controller.error);
+      let freshness = ux.freshness(controller.historyAvailable ? latest : null, controller.updatedAt, controller.error);
+      const phase = ux.roundPhase(model.roundMatches);
+      if (!controller.error && ((freshness === "round_not_started" && phase !== "pre") || (freshness === "round_finished" && phase !== "final"))) freshness = "history_unavailable";
       controller.freshness = freshness;
       if (controller.error && controller.result) {
         model = controller.model;
