@@ -62,6 +62,36 @@ SOURCE_STATUS = {"IN_PLAY": "live", "LIVE": "live", "PAUSED": "ht", "FINISHED": 
 FIRST_HALF_END = 48
 HALF_TIME_BREAK = 15
 LAST_MINUTE = 95
+LIVE_SOURCES = ("football-data", "off", "manual")
+DEFAULT_STATE_FILE = ROOT / "data" / "snapshots" / "live_manual_locks.json"
+DEFAULT_GOAL_WINDOW_SECONDS = 90
+ESPN_LEAGUES = {"BSA": "bra.1", "PL": "eng.1", "PD": "esp.1"}
+ESPN_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/scoreboard"
+ESPN_ALIASES = {
+    "Atlético-MG": "atletico-mg",
+    "Athletico-PR": "athletico-pr",
+    "Bragantino": "bragantino",
+    "Red Bull Bragantino": "bragantino",
+    "Vasco da Gama": "vasco",
+    "Vasco": "vasco",
+    "Botafogo": "botafogo",
+    "Man United": "manchester-united",
+    "Man City": "manchester-city",
+    "Tottenham": "tottenham",
+    "Tottenham Hotspur": "tottenham",
+    "Wolverhampton": "wolverhampton",
+    "Wolves": "wolverhampton",
+    "Newcastle": "newcastle-united",
+    "West Ham": "west-ham",
+    "Nottm Forest": "nottingham-forest",
+    "Nottingham Forest": "nottingham-forest",
+    "Brighton": "brighton",
+    "Bournemouth": "bournemouth",
+    "Ipswich": "ipswich-town",
+    "Coventry": "coventry-city",
+    "Leicester": "leicester-city",
+    "Leeds": "leeds-united",
+}
 
 
 class LiveScoreError(ValueError):
@@ -381,12 +411,20 @@ REGRESSION_CONFIRMATIONS = 3
 
 class ScoreStabilizer:
     """Filtro contra a oscilação da fonte: a football-data.org às vezes devolve uma resposta antiga entre duas novas
-    (gol que some e volta, jogo encerrado que volta a "ao vivo"). Avanço (gol a mais, status à frente) entra na hora;
+    (gol que some e volta, jogo encerrado que volta a "ao vivo"). Avanço (gol a mais, status à frente) entra na hora
+    por padrão, ou após `goal_confirmations` leituras iguais dentro de `goal_window_seconds` quando configurado;
     recuo só entra depois de aparecer igual em 3 leituras seguidas (gol anulado de verdade)."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        goal_confirmations: int = 1,
+        goal_window_seconds: int = DEFAULT_GOAL_WINDOW_SECONDS,
+    ) -> None:
         self.accepted: dict[str, LiveScore] = {}
         self._pending: dict[str, tuple[LiveScore, int]] = {}
+        self._pending_goals: dict[str, tuple[LiveScore, int, datetime | None]] = {}
+        self.goal_confirmations = max(1, goal_confirmations)
+        self.goal_window_seconds = max(1, goal_window_seconds)
 
     def seed(self, rows: Sequence[Mapping[str, Any]]) -> None:
         for row in rows:
@@ -408,8 +446,14 @@ class ScoreStabilizer:
         )
         return goals_back or STATUS_RANK[reading.status] < STATUS_RANK[previous.status]
 
-    def accept(self, reading: LiveScore) -> LiveScore | None:
-        """A leitura que pode ser gravada, ou None se ela parece resposta antiga da fonte."""
+    @staticmethod
+    def _goal_advances(previous: LiveScore, reading: LiveScore) -> bool:
+        return (reading.home_goals or 0) > (previous.home_goals or 0) or (reading.away_goals or 0) > (
+            previous.away_goals or 0
+        )
+
+    def accept(self, reading: LiveScore, *, now: datetime | None = None, confirmed: bool = False) -> LiveScore | None:
+        """A leitura que pode ser gravada, ou None se ela parece resposta antiga ou gol ainda não confirmado."""
         previous = self.accepted.get(reading.match_id)
         if previous is not None and self._regresses(previous, reading):
             seen, count = self._pending.get(reading.match_id, (reading, 0))
@@ -422,11 +466,87 @@ class ScoreStabilizer:
             self._pending[reading.match_id] = (reading, count)
             if count < REGRESSION_CONFIRMATIONS:
                 return None
+        if (
+            previous is not None
+            and not confirmed
+            and self.goal_confirmations > 1
+            and self._goal_advances(previous, reading)
+        ):
+            pending_entry = self._pending_goals.get(reading.match_id)
+            if pending_entry is not None:
+                seen_goal, count_goal, first_seen = pending_entry
+                same_goal = (seen_goal.home_goals, seen_goal.away_goals) == (reading.home_goals, reading.away_goals)
+                in_window = (
+                    first_seen is None or now is None or (now - first_seen).total_seconds() <= self.goal_window_seconds
+                )
+                if same_goal and in_window:
+                    count_goal += 1
+                else:
+                    count_goal = 1
+                    first_seen = now
+            else:
+                count_goal = 1
+                first_seen = now
+            self._pending_goals[reading.match_id] = (reading, count_goal, first_seen)
+            if count_goal < self.goal_confirmations:
+                return None
         if previous is not None and previous.status == reading.status == "live" and previous.minute and reading.minute:
             reading = replace(reading, minute=max(previous.minute, reading.minute))
         self._pending.pop(reading.match_id, None)
+        self._pending_goals.pop(reading.match_id, None)
         self.accepted[reading.match_id] = reading
         return reading
+
+
+def resolve_state_file(arguments: argparse.Namespace, environ: Mapping[str, str]) -> Path:
+    explicit = getattr(arguments, "state_file", None) or environ.get("LIVE_STATE_FILE")
+    return Path(explicit) if explicit else DEFAULT_STATE_FILE
+
+
+def load_manual_locks(path: Path) -> dict[str, dict[str, Any]]:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(data, Mapping):
+        return {}
+    return {
+        str(match_id): dict(entry)
+        for match_id, entry in data.items()
+        if isinstance(entry, Mapping) and entry.get("origin") == "manual"
+    }
+
+
+def save_manual_locks(path: Path, locks: Mapping[str, Mapping[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(dict(locks), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def mark_manual_lock(path: Path, score: LiveScore, now: datetime) -> None:
+    locks = load_manual_locks(path)
+    locks[score.match_id] = {
+        "origin": "manual",
+        "status": score.status,
+        "home_goals": score.home_goals,
+        "away_goals": score.away_goals,
+        "locked_at": now.isoformat(),
+    }
+    save_manual_locks(path, locks)
+
+
+def release_manual_lock(path: Path, target: str) -> list[str]:
+    locks = load_manual_locks(path)
+    if target == "all":
+        released = sorted(locks)
+        save_manual_locks(path, {})
+        return released
+    if target in locks:
+        locks.pop(target)
+        save_manual_locks(path, locks)
+        return [target]
+    return []
 
 
 def load_aliases(path: Path) -> dict[str, str]:
@@ -502,6 +622,155 @@ def rehearsal_scores(payload: Mapping[str, Any], now: datetime) -> tuple[list[Li
     return scores, labels
 
 
+def _espn_minute(status_obj: Mapping[str, Any], kickoff_raw: str | None, now: datetime) -> int:
+    clock_text = str(status_obj.get("displayClock") or "").strip()
+    match = re.match(r"^(\d{1,3})", clock_text)
+    if match:
+        minute = int(match.group(1))
+        if 1 <= minute <= MAX_MINUTE:
+            return minute
+    if kickoff_raw:
+        kickoff = datetime.fromisoformat(kickoff_raw.replace("Z", "+00:00"))
+        return estimate_minute(kickoff, now)
+    return 1
+
+
+def fetch_espn(
+    competition: str,
+    send: Sender = urllib_sender,
+) -> dict[str, Any]:
+    espn_league = ESPN_LEAGUES.get(competition)
+    if espn_league is None:
+        raise LiveScoreError(f"ESPN sombra não configurada para {competition}")
+    url = ESPN_URL.format(league=espn_league)
+    headers = {"Accept": "application/json", "User-Agent": "ainda-da-shadow/1.0"}
+    status, text = send("GET", url, headers, None)
+    if status >= 300:
+        raise RuntimeError(f"espn ({espn_league}): HTTP {status}: {text[:200]}")
+    payload: dict[str, Any] = json.loads(text)
+    return payload
+
+
+def _espn_match_status(status_type: Mapping[str, Any]) -> str | None:
+    state = str(status_type.get("state") or "").lower()
+    name = str(status_type.get("name") or "").upper()
+    if state == "pre" or name == "STATUS_SCHEDULED":
+        return None
+    if state == "post" or status_type.get("completed") is True or name in ("STATUS_FULL_TIME", "STATUS_FINAL"):
+        return "finished"
+    if state == "in":
+        if name == "STATUS_HALFTIME":
+            return "ht"
+        return "live"
+    return None
+
+
+def _resolve_espn_club(competitor: Mapping[str, Any], aliases: Mapping[str, str]) -> tuple[str | None, str]:
+    team = competitor.get("team") or {}
+    candidates = [
+        str(team.get("displayName") or "").strip(),
+        str(team.get("shortDisplayName") or "").strip(),
+        str(team.get("name") or "").strip(),
+    ]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        club_id = aliases.get(candidate) or ESPN_ALIASES.get(candidate)
+        if club_id:
+            return club_id, candidate
+    return None, candidates[0] if candidates else ""
+
+
+def espn_scores(
+    payload: Mapping[str, Any],
+    snapshot: Mapping[str, Any],
+    aliases: Mapping[str, str],
+    competition: str,
+    now: datetime,
+    *,
+    rehearsal: bool = False,
+) -> tuple[list[LiveScore], list[str]]:
+    """Lê placares do JSON público da ESPN para modo sombra (nunca grava 0x0 antes do início)."""
+    entries = snapshot.get("matches", []) if competition == "serie-a" else snapshot.get("remaining", [])
+    by_pair = {
+        (str(entry["home_id"]), str(entry["away_id"])): entry
+        for entry in entries
+        if entry.get("home_id") and entry.get("away_id")
+    }
+    scores: list[LiveScore] = []
+    notes: list[str] = []
+    for event in payload.get("events", []):
+        comp = (event.get("competitions") or [{}])[0]
+        status_obj = comp.get("status") or {}
+        status = _espn_match_status(status_obj.get("type") or {})
+        if status is None:
+            continue
+        competitors = comp.get("competitors") or []
+        home_comp = next((item for item in competitors if item.get("homeAway") == "home"), None)
+        away_comp = next((item for item in competitors if item.get("homeAway") == "away"), None)
+        if not home_comp or not away_comp:
+            continue
+        try:
+            home_goals = int(home_comp["score"])
+            away_goals = int(away_comp["score"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        home_id, home_name = _resolve_espn_club(home_comp, aliases)
+        away_id, away_name = _resolve_espn_club(away_comp, aliases)
+        kickoff_raw = str(event.get("date") or "") or None
+        if status == "live":
+            minute: int | None = _espn_minute(status_obj, kickoff_raw, now)
+        elif status == "ht":
+            minute = HALF_TIME_MINUTE
+        else:
+            minute = None
+        if rehearsal:
+            year = kickoff_raw[:4] if kickoff_raw and kickoff_raw[:4].isdigit() else str(now.year)
+            match_id = f"{year}-espn-{event.get('id')}"
+            rehearsal_score = build_score(match_id, status, f"{home_goals}-{away_goals}", minute)
+            scores.append(replace(rehearsal_score, competition=competition))
+            continue
+        known = by_pair.get((home_id, away_id)) if home_id and away_id else None
+        if known is None:
+            notes.append(f"espn {event.get('id')} ({home_name} x {away_name}): fora do snapshot publicado")
+            continue
+        score = build_score(str(known["match_id"]), status, f"{home_goals}-{away_goals}", minute, known.get("round"))
+        scores.append(replace(score, competition=competition))
+    return scores, notes
+
+
+def compare_shadow_sources(
+    fd_scores: Sequence[LiveScore],
+    espn_list: Sequence[LiveScore],
+    now: datetime,
+) -> list[str]:
+    """Compara football-data vs ESPN sem alterar o fluxo principal."""
+    fd_by_id = {score.match_id: score for score in fd_scores}
+    espn_by_id = {score.match_id: score for score in espn_list}
+    lines: list[str] = []
+    stamp = now.astimezone(BRASILIA_OFFSET).strftime("%H:%M:%S")
+    for match_id in sorted(set(fd_by_id) | set(espn_by_id)):
+        fd_row = fd_by_id.get(match_id)
+        espn_row = espn_by_id.get(match_id)
+        fd_desc = "ausente" if fd_row is None else f"{fd_row.home_goals}-{fd_row.away_goals} {fd_row.status}"
+        espn_desc = "ausente" if espn_row is None else f"{espn_row.home_goals}-{espn_row.away_goals} {espn_row.status}"
+        if fd_row is None and espn_row is not None:
+            delta = "ESPN adiantada (fd ainda sem jogo)"
+        elif espn_row is None and fd_row is not None:
+            delta = "só football-data"
+        elif fd_row == espn_row or (
+            fd_row is not None
+            and espn_row is not None
+            and (fd_row.status, fd_row.home_goals, fd_row.away_goals)
+            == (espn_row.status, espn_row.home_goals, espn_row.away_goals)
+        ):
+            delta = "igual"
+        else:
+            delta = "DIFERENÇA"
+        lines.append(f"{stamp} [sombra ESPN] {match_id}: fd={fd_desc} | espn={espn_desc} | {delta}")
+    return lines
+
+
 def watch(
     arguments: argparse.Namespace,
     environ: Mapping[str, str],
@@ -511,8 +780,15 @@ def watch(
     output: Callable[[str], None] = print,
 ) -> None:
     """Confere a fonte a cada `--interval` segundos e grava só o que mudou. `--once` faz uma volta só."""
+    live_source = (getattr(arguments, "source", None) or environ.get("LIVE_SOURCE") or "football-data").strip().lower()
+    if live_source in ("off", "manual"):
+        output(f"fonte automática desligada (LIVE_SOURCE={live_source}): usando apenas placares manuais")
+        return
+    if live_source != "football-data":
+        raise LiveScoreError(f"LIVE_SOURCE desconhecido: {live_source!r} (use football-data ou off)")
+    shadow_espn = bool(getattr(arguments, "shadow_espn", False) or environ.get("ESPN_SHADOW") == "1")
     token = environ.get("FOOTBALL_DATA_ORG_TOKEN", "")
-    if not token:
+    if not token and not (shadow_espn and arguments.dry_run):
         raise LiveScoreError("--watch precisa de FOOTBALL_DATA_ORG_TOKEN (ambiente ou .env)")
     league = LIVE_LEAGUES.get(arguments.competition)
     rehearsal = arguments.competition != "BSA" and league is None
@@ -532,10 +808,19 @@ def watch(
         aliases = load_aliases(ROOT / "data" / "reference" / clubs_file)
         output(f"ao vivo de {site_code}: grava em live_round_scores com competition={site_code}")
     else:
+        site_code = "serie-a"
         predictions = {} if rehearsal else read_json(arguments.predictions or PREDICTIONS_URL)
-        aliases = {}
+        clubs_path = ROOT / "data" / "reference" / "clubs.csv"
+        aliases = load_aliases(clubs_path) if (shadow_espn and clubs_path.is_file()) else {}
+    state_file = resolve_state_file(arguments, environ)
+    goal_confirmations = int(getattr(arguments, "confirm_goals", None) or environ.get("LIVE_GOAL_CONFIRMATIONS") or 1)
+    goal_window = int(
+        getattr(arguments, "goal_window", None)
+        or environ.get("LIVE_GOAL_WINDOW_SECONDS")
+        or DEFAULT_GOAL_WINDOW_SECONDS
+    )
     labels: dict[str, str] = {}
-    stabilizer = ScoreStabilizer()
+    stabilizer = ScoreStabilizer(goal_confirmations=goal_confirmations, goal_window_seconds=goal_window)
     if not arguments.dry_run:
         season = int(predictions.get("season", arguments.season))
         stabilizer.seed(client.list(season, league[0] if league else None))
@@ -544,21 +829,27 @@ def watch(
     while True:
         now = clock()
         try:
-            payload = fetch_football_data(token, now, send, arguments.competition)
-            if rehearsal:
-                scores, labels = rehearsal_scores(payload, now)
-                notes: list[str] = []
-            elif league is not None:
-                scores, notes = league_scores(payload, predictions, aliases, league[0], now)
-            else:
-                scores, notes = football_data_scores(payload, predictions, now)
-            for note in notes:
-                if note not in seen_notes:
-                    seen_notes.add(note)
-                    output(f"aviso: {note}")
+            fd_scores: list[LiveScore] = []
+            if token:
+                payload = fetch_football_data(token, now, send, arguments.competition)
+                if rehearsal:
+                    fd_scores, labels = rehearsal_scores(payload, now)
+                    notes: list[str] = []
+                elif league is not None:
+                    fd_scores, notes = league_scores(payload, predictions, aliases, league[0], now)
+                else:
+                    fd_scores, notes = football_data_scores(payload, predictions, now)
+                for note in notes:
+                    if note not in seen_notes:
+                        seen_notes.add(note)
+                        output(f"aviso: {note}")
+            manual_locks = load_manual_locks(state_file)
             stable: list[LiveScore] = []
-            for reading in scores:
-                score = stabilizer.accept(reading)
+            for reading in fd_scores:
+                if reading.match_id in manual_locks:
+                    output(f"bloqueado (origin: manual): {reading.match_id} (use --release para devolver)")
+                    continue
+                score = stabilizer.accept(reading, now=now)
                 if score is None:
                     label = f" [{labels[reading.match_id]}]" if reading.match_id in labels else ""
                     output(f"segurado (parece resposta antiga da fonte): {describe(reading.as_row())}{label}")
@@ -571,10 +862,32 @@ def watch(
                 sent[score.match_id] = score.as_row()
                 label = f" [{labels[score.match_id]}]" if score.match_id in labels else ""
                 output(f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} {describe(score.as_row())}{label}")
-            if not scores:
+            if token and not fd_scores:
                 output(
                     f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} nenhum jogo de {arguments.competition} em andamento"
                 )
+            if shadow_espn and arguments.competition in ESPN_LEAGUES:
+                try:
+                    espn_payload = fetch_espn(arguments.competition, send)
+                    espn_list, espn_notes = espn_scores(
+                        espn_payload,
+                        predictions,
+                        aliases,
+                        site_code,
+                        now,
+                        rehearsal=rehearsal or not predictions,
+                    )
+                    for note in espn_notes:
+                        if note not in seen_notes:
+                            seen_notes.add(note)
+                            output(f"aviso (sombra ESPN): {note}")
+                    for line in compare_shadow_sources(fd_scores, espn_list, now):
+                        output(line)
+                    if not espn_list:
+                        stamp_br = now.astimezone(BRASILIA_OFFSET).strftime("%H:%M:%S")
+                        output(f"{stamp_br} [sombra ESPN] nenhum jogo de {arguments.competition} em andamento")
+                except (LiveScoreError, RuntimeError, OSError, json.JSONDecodeError) as shadow_error:
+                    output(f"aviso (sombra ESPN): {shadow_error}")
         except (RuntimeError, OSError, json.JSONDecodeError) as error:
             output(f"erro (tento de novo em {arguments.interval} s): {error}")
         if arguments.once:
@@ -586,6 +899,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Placares do modo Ao vivo (live_round_scores).")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--match", help="match_id do snapshot, ex.: 2026-palmeiras-flamengo")
+    action.add_argument("--release", help="libera trava manual (origin: manual) de um match_id ou 'all'")
     action.add_argument("--from-json", help="arquivo JSON local com vários jogos")
     action.add_argument(
         "--init-round", type=int, help="cria a rodada inteira como scheduled (precisa de --predictions)"
@@ -603,6 +917,27 @@ def build_parser() -> argparse.ArgumentParser:
         default="BSA",
         help="no --watch, código da liga na fonte; fora da Série A (BSA) é ensaio: só lê e filtra, não grava",
     )
+    parser.add_argument(
+        "--source",
+        choices=LIVE_SOURCES,
+        help="fonte automática do --watch (padrão: LIVE_SOURCE ou football-data; off desliga)",
+    )
+    parser.add_argument(
+        "--shadow-espn",
+        action="store_true",
+        help="no --watch, consulta a ESPN em paralelo apenas para log comparativo (não grava)",
+    )
+    parser.add_argument(
+        "--confirm-goals",
+        type=int,
+        help="leituras iguais na janela para aceitar gol novo no --watch (padrão: 1; use 2 para dupla leitura)",
+    )
+    parser.add_argument(
+        "--goal-window",
+        type=int,
+        help="janela em segundos para confirmação de gol no --watch (padrão: 90)",
+    )
+    parser.add_argument("--state-file", help="arquivo local de travas manuais (origin: manual)")
     parser.add_argument("--score", help="placar mandante-visitante, ex.: 1-0")
     parser.add_argument("--status", choices=STATUSES, help="scheduled, live, ht (intervalo) ou finished")
     parser.add_argument("--minute", type=int, help="minuto do jogo (obrigatório com live)")
@@ -629,6 +964,14 @@ def planned_scores(arguments: argparse.Namespace) -> tuple[list[LiveScore], bool
 
 
 def run(arguments: argparse.Namespace, environ: Mapping[str, str], send: Sender = urllib_sender) -> list[str]:
+    state_file = resolve_state_file(arguments, environ)
+    if getattr(arguments, "release", None):
+        released = release_manual_lock(state_file, str(arguments.release))
+        return (
+            [f"trava manual liberada (origin: automatic): {', '.join(released)}"]
+            if released
+            else [f"nenhuma trava manual ativa para {arguments.release}"]
+        )
     scores: list[LiveScore] = []
     keep_existing = False
     if not arguments.list:
@@ -643,8 +986,15 @@ def run(arguments: argparse.Namespace, environ: Mapping[str, str], send: Sender 
     if arguments.list:
         return [describe(row) for row in client.list(arguments.season)] or ["(tabela vazia)"]
     if len(scores) == 1 and scores[0].round is None:
-        return [describe(client.update(scores[0]))]
+        line = describe(client.update(scores[0]))
+        if arguments.match:
+            mark_manual_lock(state_file, scores[0], datetime.now(UTC))
+            line = f"{line} [origin: manual]"
+        return [line]
     written = client.upsert(scores, keep_existing=keep_existing)
+    if arguments.match and written:
+        mark_manual_lock(state_file, scores[0], datetime.now(UTC))
+        return [f"{describe(row)} [origin: manual]" for row in written]
     lines = [describe(row) for row in written]
     if keep_existing and len(written) < len(scores):
         lines.append(f"{len(scores) - len(written)} jogo(s) já estavam na tabela e não foram alterados")

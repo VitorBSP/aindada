@@ -371,7 +371,7 @@
         if (controller.stopped) return;
         button.disabled = false;
         stamp.innerHTML = controller.updatedAt
-          ? `<span class="live-badge">${brasiliaTime(controller.updatedAt)} · a cada 15 s</span>${controller.error ? ` <span class="ll-warning">${escapeHtml(controller.error)}</span>` : ""}`
+          ? `<span class="live-badge">${brasiliaTime(controller.updatedAt)} · a cada 15 s</span> <span class="note">Placar com atraso de alguns minutos (fonte gratuita).</span>${controller.error ? ` <span class="ll-warning">${escapeHtml(controller.error)}</span>` : ""}`
           : `<span class="ll-warning">${escapeHtml(controller.error)}</span>`;
         const model = prepare(data, controller.rows);
         if (model.round === null) {
