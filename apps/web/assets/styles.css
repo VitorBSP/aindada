@@ -823,6 +823,12 @@ main p.state-text { margin: 0; max-width: 40ch; font-family: var(--sans); font-s
   table:has(td.pos) td.pos + td, table:has(td.pos) th:first-child + th { max-width: 84px; }
   main h1.screen-title { font-size: 24px; }
 }
+@media (max-width: 360px) {
+  .brand img { height: 22px; }
+  .masthead-inner { gap: 4px; }
+  .league-chip { max-width: 102px; padding: 0 6px 0 8px; }
+  .masthead-tools { gap: 4px; }
+}
 a.mc-team { text-decoration: none; }
 .round-mc .mc-team > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; }
 /* No claro, #D9381E sobre o fundo dá 4,43:1: links curtos ficam em tinta, com o vermelho só no sublinhado. */

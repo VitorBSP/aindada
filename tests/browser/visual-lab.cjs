@@ -6,7 +6,10 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
 
-const widths = [320, 375, 390, 768, 1080, 1280, 1440];
+const defaultWidths = [320, 360, 375, 390, 412, 430, 768, 1024, 1080, 1280, 1440, 1920];
+const widths = process.env.VISUAL_LAB_WIDTHS
+  ? process.env.VISUAL_LAB_WIDTHS.split(",").map(Number).filter(Boolean)
+  : defaultWidths;
 const themes = ["dark", "light"];
 const output = path.resolve(process.argv[2] || "qa-visual-lab");
 const fixture = require("../fixtures/visual_lab_synthetic.json");
@@ -71,7 +74,6 @@ async function labCase(browser, width, theme) {
     await check("local brand font available", () => layout.fontLoaded);
     await check("chart labels at least 11 CSS px", () => layout.chartFont >= 11);
     await check("selected theme applied", async () => await page.locator("html").getAttribute("data-theme") === theme);
-    await capture(page, current + "-A");
     const chart = page.locator("#history-chart");
     await chart.focus();
     await chart.press("Home");
@@ -100,6 +102,8 @@ async function labCase(browser, width, theme) {
     if (nullClub) await check("missing probability remains unavailable", async () => await page.locator(`[data-series="${nullClub.club_id}"] [data-metric-visible]`).innerText() === "–");
     await check("chart has no invalid numeric geometry", async () => !/NaN|Infinity/.test(await chart.innerHTML()));
     await page.locator("#metric-select").selectOption("title");
+    await chart.focus();
+    await chart.press("End");
     await page.locator("#match-open").click();
     await check("match detail dialog opens", async () => await page.locator("#match-dialog").evaluate(node => node.open));
     await check("sheet fits viewport", async () => (await page.locator("#match-dialog").boundingBox()).height <= 844);
@@ -114,14 +118,28 @@ async function labCase(browser, width, theme) {
     const expected = fixture.scenarios[fixture.teams[0].club_id].A.title;
     const format = value => (value * 100).toFixed(1).replace(".", ",") + "%";
     await check("scenario shows true fixture result", () => result === format(expected));
+    // Capture A and B in identical state (same club, metric, round, 4-club comparison, scenario A, reducedMotion).
+    await page.locator("#variant-a").click();
+    const stateA = await page.evaluate(() => ({
+      club: document.querySelector("#club-select").value,
+      metric: document.querySelector("#metric-select").value,
+      round: document.querySelector("#history-chart").getAttribute("aria-valuenow"),
+      scenario: document.querySelector("#scenario-number [data-metric-final]").textContent,
+    }));
+    await capture(page, current + "-A");
     await page.locator("#variant-b").click();
     await check("B activates exactly four effects", async () => await page.locator("[data-effect]:checked").count() === 4);
     await check("scenario invariant between A and B", async () => await page.locator("#scenario-number [data-metric-final]").textContent() === result);
     await check("graph invariant between A and B", async () => await chart.innerHTML() === graph);
     await check("reduced motion removes animation", async () => await page.locator("#demo").evaluate(node => getComputedStyle(node).animationName === "none"));
     await check("no horizontal document overflow in B", async () => (await inspectLayout(page)).overflow <= 1);
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.locator("#scenario-run").click();
+    const stateB = await page.evaluate(() => ({
+      club: document.querySelector("#club-select").value,
+      metric: document.querySelector("#metric-select").value,
+      round: document.querySelector("#history-chart").getAttribute("aria-valuenow"),
+      scenario: document.querySelector("#scenario-number [data-metric-final]").textContent,
+    }));
+    await check("A/B captures share identical state", () => JSON.stringify(stateA) === JSON.stringify(stateB));
     await capture(page, current + "-B");
     await page.locator("#variant-a").click();
     await page.locator('[data-effect="ticket"]').check();
