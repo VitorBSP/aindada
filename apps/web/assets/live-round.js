@@ -641,7 +641,7 @@
       const slot = main.querySelector("#live-timeline");
       const message = ux.timelineMessage(events, controller.historyAvailable, phase, false);
       const markup = events.length ? eventList(events.slice(0, 3)) + (!controller.historyAvailable ? '<p class="live-local-note">Último histórico disponível.</p>' : "") : `<p class="note">${escapeHtml(message)}</p>`;
-      if (slot.innerHTML !== markup) slot.innerHTML = markup;
+      if (controller.timelineMarkup !== markup) { slot.innerHTML = markup; controller.timelineMarkup = markup; }
       main.querySelector("#live-history").hidden = !events.length;
       updateReplayAvailability();
     }
@@ -653,7 +653,7 @@
 
     function guidanceLabel(item) {
       if (item.favorable.length === 1) return "Resultado mais favorável";
-      return "Resultados com estimativas próximas";
+      return "Resultados sem separação clara";
     }
 
     function guidanceRow(item, full = false) {
@@ -1180,7 +1180,8 @@
     }
 
     async function refresh(force) {
-      if (controller.stopped || controller.refreshing) return;
+      if (controller.stopped) return;
+      if (controller.refreshing) { if (force) controller.pendingRefresh = true; return; }
       controller.refreshing = true;
       const button = main.querySelector("#live-refresh");
       if (button) button.disabled = true;
@@ -1210,8 +1211,9 @@
         model = prepare(snapshot, controller.rows, Date.parse(latest.observed_at));
       }
       const messages = { connected_fresh: "Dados recentes", connected_stale_scores: "Placares desatualizados", last_valid_cached: "Exibindo última informação válida", source_unavailable: "Fonte indisponível", history_unavailable: "Horário da fonte não confirmado", round_not_started: "Aguardando início", round_finished: "Rodada encerrada · provisório" };
-      const warning = ["connected_stale_scores", "last_valid_cached", "source_unavailable", "history_unavailable"].includes(freshness);
-      const statusMarkup = `<span class="live-badge${warning ? " is-warning" : ""}">${escapeHtml(messages[freshness])}</span>${latest ? ` <span class="note">Observação: ${brasiliaTime(latest.observed_at)}</span>` : controller.updatedAt ? ` <span class="note">Consulta: ${brasiliaTime(controller.updatedAt)}</span>` : ""}`;
+      const invalidKnown = controller.rows.some((row) => row && matchById.has(row.match_id) && matchById.get(row.match_id).status !== "finished" && (!validRow(row) || (row.season !== undefined && Number(row.season) !== Number(snapshot.season))));
+      const warning = invalidKnown || ["connected_stale_scores", "last_valid_cached", "source_unavailable", "history_unavailable"].includes(freshness);
+      const statusMarkup = `<span class="live-badge${warning ? " is-warning" : ""}">${escapeHtml(invalidKnown && !controller.error ? "Dados incompletos · confira a atualização" : messages[freshness])}</span>${latest ? ` <span class="note">Observação: ${brasiliaTime(latest.observed_at)}</span>` : controller.updatedAt ? ` <span class="note">Consulta: ${brasiliaTime(controller.updatedAt)}</span>` : ""}`;
       if (controller.statusMarkup !== statusMarkup) { stamp.innerHTML = statusMarkup; controller.statusMarkup = statusMarkup; }
       main.querySelector("#live-diagnostics").innerHTML = `<p class="note">${latest ? `Última observação do monitor: ${brasiliaTime(latest.observed_at)}. ` : "Sem horário de observação confirmado. "}${controller.updatedAt ? `Última consulta: ${brasiliaTime(controller.updatedAt)}. ` : ""}Consulta automática a cada 15 segundos. A fonte pode ter atraso. ${controller.error ? escapeHtml(controller.error) : ""}</p>${model.ignored ? `<p class="note">${model.ignored} registro(s) de placar não utilizado(s): identificador desconhecido, temporada diferente ou registro inválido. Confira a cobertura da rodada.</p>` : ""}`;
       const signature = JSON.stringify([model.round, model.ignored, controller.selected, freshness, ...model.roundMatches.map((item) => [item.match.match_id, item.state, item.homeGoals, item.awayGoals, item.minute, item.stale])]);
@@ -1237,6 +1239,7 @@
       } finally {
         controller.refreshing = false;
         if (button && !controller.stopped) button.disabled = false;
+        if (!controller.stopped && controller.pendingRefresh) { controller.pendingRefresh = false; refresh(true); }
       }
     }
 
