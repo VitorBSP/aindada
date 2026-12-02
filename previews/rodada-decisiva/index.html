@@ -1200,11 +1200,83 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
 .demo-top button { min-height:36px; }
 .demo-footer { font-size:12px; color:var(--ink-faint); padding:20px 0; }
 @media(max-width:600px){.demo-top{gap:4px;}.demo-wordmark{font-size:24px}.demo-top nav a{padding:4px 6px;font-size:13px}.demo-controls button{min-height:44px}}
+
+.site-footer-v2 { display:block; padding-block:28px 16px; }
+.site-footer-v2 .footer-grid { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr)); gap:22px; }
+.site-footer-v2 .footer-brand { display:flex; align-items:center; gap:8px; font-size:23px; color:var(--ink); letter-spacing:-.04em; }
+.site-footer-v2 .footer-intro p { font-size:13px; margin:10px 0; max-width:30ch; }
+.site-footer-v2 .footer-principle { font-weight:700; color:var(--signal); }
+.site-footer-v2 nav { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+.site-footer-v2 nav h2 { margin:0 0 4px; font:750 13px var(--sans); color:var(--ink); }
+.site-footer-v2 nav a { font-size:13px; line-height:1.5; text-decoration:none; padding:3px 0; }
+.site-footer-v2 nav a:hover { text-decoration:underline; }
+.site-footer-v2 .footer-credits { border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); margin:20px 0 12px; padding:10px 0; font-size:12px; }
+.site-footer-v2 .footer-credits summary { cursor:pointer; min-height:36px; align-content:center; }
+@media(max-width:720px) { .site-footer-v2 .footer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px; } .site-footer-v2 nav a { min-height:32px; } .site-footer-v2 .footer-intro { grid-column:1/-1; } }
+
+.live-action-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.live-action-row button { width: 100%; white-space: normal; min-height: 44px; }
+.live-dialog { color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-card,16px); padding: 0; width: min(640px,calc(100% - 32px)); max-width: 100%; max-height: 88dvh; box-shadow: 0 20px 70px #0005; }
+.live-dialog::backdrop { background: #0008; }
+.live-dialog-panel { display: flex; flex-direction: column; max-height: 88dvh; }
+.live-dialog-head { padding: 16px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--rule); }
+.live-dialog-head h2 { font: 750 20px/1.2 var(--sans); margin:0; }
+.live-dialog-body { padding: 16px 20px 24px; overflow:auto; overscroll-behavior:contain; }
+.live-dialog-body p { font-size:14px; margin:8px 0; }
+.live-dialog-action { display:block; width:100%; margin-top:16px; min-height:44px; }
+.live-dialog-result { padding: 12px; margin-top: 16px; background: var(--surface-2); border: 1px solid var(--rule); border-radius:12px; }
+.live-dialog-result > strong { display:block; }
+.live-scenario-form { display:grid; gap:4px; }
+.live-scenario-match { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px, .8fr); gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--rule); }
+.live-scenario-match small { display:block; color:var(--ink-soft); font-size:12px; }
+.live-scenario-match select { color:var(--ink); background:var(--surface-2); border:1px solid var(--rule); border-radius:var(--radius-control); padding:8px; font:inherit; min-height:44px; width:100%; }
+.live-replay-control { display:grid; gap:6px; margin:12px 0; }
+.live-replay-control input { width:100%; accent-color:var(--signal); min-height:32px; }
+.live-replay-buttons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.live-replay-games { padding:0; list-style:none; }
+.live-replay-games li { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--rule); font-size:13px; }
+.live-replay-games strong { flex:none; }
+.live-method-questions details { padding:6px 0 6px 10px; border-top:1px solid var(--rule); }
+.live-method-questions summary { cursor:pointer; min-height:40px; align-content:center; }
+@media(max-width:600px) {
+  .live-action-row { grid-template-columns:1fr; }
+  .live-dialog { margin:auto 0 0; width:100%; border-radius:18px 18px 0 0; max-height:90dvh; }
+  .live-dialog-panel { max-height:90dvh; }
+  .live-dialog-head { padding:14px 16px; }
+  .live-dialog-body { padding:14px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .live-scenario-match { grid-template-columns:minmax(0,1fr); gap:6px; }
+}
+
 </style></head>
 <body><header class="masthead"><div class="wrap demo-top"><a class="demo-wordmark" href="#/">AInda dá<b>?</b></a><nav aria-label="Navegação da demonstração"><a href="#/" data-route="home">Início</a><a href="#/ao-vivo" data-route="ao-vivo">Ao vivo</a></nav><button type="button" class="live-refresh" id="demo-theme">Tema claro/escuro</button></div></header>
-<aside class="demo-notice"><div class="wrap"><p><strong>PREVIEW ISOLADO · DADOS FICTÍCIOS · TEMPORADA 2099</strong></p><p>Mesmo motor e componentes da branch de desenvolvimento. Os clubes são rótulos de exemplo; placares, classificação e horários não correspondem ao Brasileirão real. Nenhuma consulta ao Supabase, nenhum dado pessoal, nenhuma mudança na versão publicada.</p><div class="demo-controls"><button class="chip" type="button" data-demo-mode="pre" aria-pressed="false">Pré-jogo</button><button class="chip" type="button" data-demo-mode="live" aria-pressed="true">Em andamento</button><button class="chip" type="button" data-demo-mode="final" aria-pressed="false">Encerrada</button><button class="live-refresh" type="button" id="demo-advance">Avançar placar</button><button class="live-refresh" type="button" id="demo-fail" aria-pressed="false">Simular falha da fonte</button></div></div></aside>
+<aside class="demo-notice"><div class="wrap"><p><strong>PREVIEW ISOLADO · DADOS FICTÍCIOS · TEMPORADA 2099</strong></p><p>P04–P17 e P19 · mesmo motor e componentes da branch de desenvolvimento. Os clubes são rótulos de exemplo; placares, classificação e horários não correspondem ao Brasileirão real. Nenhuma consulta ao Supabase. Baixe este HTML e abra no navegador; não depende de um visualizador externo.</p><div class="demo-controls"><button class="chip" type="button" data-demo-mode="pre" aria-pressed="false">Pré-jogo</button><button class="chip" type="button" data-demo-mode="live" aria-pressed="true">Em andamento</button><button class="chip" type="button" data-demo-mode="final" aria-pressed="false">Encerrada</button><button class="live-refresh" type="button" id="demo-advance">Avançar placar</button><button class="live-refresh" type="button" id="demo-fail" aria-pressed="false">Simular falha da fonte</button></div></div></aside>
 <main id="main" class="wrap" tabindex="-1"><h1>Carregando demonstração da rodada decisiva</h1><p>Se a página não for executada pelo visualizador, baixe este arquivo HTML e abra-o diretamente no navegador.</p><noscript>É necessário habilitar JavaScript para a demonstração.</noscript></main>
-<footer class="wrap demo-footer">AInda dá? · ambiente de revisão · dados sintéticos · não é previsão real</footer>
+<footer class="wrap site-footer site-footer-v2">
+    <div class="footer-grid">
+      <section class="footer-intro" aria-label="Sobre o projeto">
+        <div class="footer-brand"><span aria-hidden="true">?</span><strong>AInda dá?</strong></div>
+        <p>O futebol muda a cada rodada. Entenda o que cada resultado significa para o seu time.</p>
+        <p class="footer-principle">Probabilidade não é certeza.</p>
+      </section>
+      <nav aria-label="Explore o AInda dá?">
+        <h2>Explore</h2><a href="#/ao-vivo">Ao vivo</a><a href="#/classificacao">Classificação</a><a href="#/simular">Simulador</a><a href="#/rodadas">Rodada a rodada</a>
+      </nav>
+      <nav aria-label="Transparência">
+        <h2>Transparência</h2><a href="#/metodologia">Como calculamos</a><a href="#/privacidade">Privacidade</a><a href="https://github.com/VitorBSP/aindada">Código do projeto</a><a href="https://github.com/VitorBSP/aindada/issues">Enviar feedback</a>
+      </nav>
+      <nav aria-label="Competições">
+        <h2>Competições</h2><a href="https://vitorbsp.github.io/aindada/">Brasileirão Série A</a><a href="https://vitorbsp.github.io/aindada/">Série B</a><a href="https://vitorbsp.github.io/aindada/">Premier League</a><a href="https://vitorbsp.github.io/aindada/">LaLiga</a><a href="https://vitorbsp.github.io/aindada/">Champions League</a><a href="https://vitorbsp.github.io/aindada/">Mundial de LoL</a>
+      </nav>
+    </div>
+    <details class="footer-credits">
+      <summary>Fontes dos dados, licenças e escudos</summary>
+      <dl class="footer-facts">
+        <div><dt>Dados</dt><dd><a href="https://www.football-data.org/" lang="en">Football data provided by the Football-Data.org API</a> · <a href="https://www.kaggle.com/datasets/adaoduque/campeonato-brasileiro-de-futebol">Dados históricos (2003–2025): "Campeonato Brasileiro de Futebol", de Adão Duque, Kaggle, versão 18, sob a licença GPL-2.0</a> (<a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" hreflang="en">licença</a>)</dd></div>
+        <div><dt>Escudos</dt><dd>Marcas dos clubes, usadas sem alteração só para identificá-los, num projeto gratuito de fãs. <a href="https://github.com/VitorBSP/aindada/issues">Pedir a retirada</a>.</dd></div>
+      </dl>
+    </details>
+    <p class="footer-small">DEMONSTRAÇÃO ISOLADA · dados sintéticos. Projeto independente, sem relação com a CBF nem com os clubes.</p>
+  </footer>
 <script>
 /* Lógica pura do simulador (ADR-0015): pontuação, tabela com o Art. 15, sorteio, links e mescla do armazenamento.
    Sem DOM, sem rede e sem estado: carrega como script (window.SimulatorLogic) e como módulo (require), para o
@@ -1664,6 +1736,94 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
   Object.assign(ux, { historyMatches, mergeHistoryRows, historicalRows, timeline, radar, observationSample, mergeProbabilityHistory, freshness, shareText, shareCard, MIN_OUTCOME_SAMPLES });
 })(typeof window !== "undefined" ? window : globalThis);
 
+(function advanced(root) {
+  "use strict";
+  const ux = root.AIndaDaLiveUX;
+  function conditionDistribution(distribution, outcome) {
+    if (!distribution || !Array.isArray(distribution.cells) || !(distribution.total > 0)) return null;
+    if (!outcome) return { ...distribution, mass: 1 };
+    if (!["H", "D", "A"].includes(outcome)) throw new RangeError("Desfecho inválido");
+    let previous = 0, total = 0;
+    const cells = [];
+    for (const [cumulative, home, away] of distribution.cells) {
+      const mass = cumulative - previous;
+      previous = cumulative;
+      const actual = home > away ? "H" : home < away ? "A" : "D";
+      if (actual === outcome && mass > 0) {
+        total += mass;
+        cells.push([total, home, away]);
+      }
+    }
+    if (total <= 0) return null;
+    return { cells, total, mass: total / distribution.total };
+  }
+  function selectedConditions(items, requested) {
+    const byId = new Map(items.map((item) => [item.match.match_id, item]));
+    const conditions = {};
+    for (const [matchId, outcome] of Object.entries(requested || {})) {
+      if (!outcome) continue;
+      const item = byId.get(matchId);
+      if (!item || item.state === "finished" || !["H", "D", "A"].includes(outcome)) throw new RangeError("O cenário contém partida indisponível ou desfecho inválido.");
+      conditions[matchId] = outcome;
+    }
+    return conditions;
+  }
+  function needs(track, metric, matches, clubId) {
+    const unfavorable = metric === "relegation";
+    return ux.radar(track, metric, matches).filter((item) => item.spread >= .01).map((item) => {
+      const sorted = [...item.options].sort((left, right) => unfavorable ? left.value - right.value : right.value - left.value);
+      return { ...item, own: [item.match.home_id, item.match.away_id].includes(clubId), best: sorted[0], worst: sorted[sorted.length - 1] };
+    }).sort((left, right) => Number(right.own) - Number(left.own) || right.spread - left.spread);
+  }
+  function replayObservations(history, snapshot, round) {
+    return history.filter((row) => row.round === round && ux.historyMatches(snapshot, row)).sort((left, right) => left.id - right.id);
+  }
+  function openDialog(document, { id, title, content, onReady }) {
+    const existing = document.getElementById(id);
+    if (existing) existing.remove();
+    const opener = document.activeElement;
+    const dialog = document.createElement("dialog");
+    dialog.id = id;
+    dialog.className = "live-dialog";
+    dialog.setAttribute("aria-labelledby", id + "-title");
+    const panel = document.createElement("div");
+    panel.className = "live-dialog-panel";
+    const heading = document.createElement("h2");
+    heading.id = id + "-title";
+    heading.textContent = title;
+    const header = document.createElement("div");
+    header.className = "live-dialog-head";
+    const close = document.createElement("button");
+    close.className = "live-refresh";
+    close.type = "button";
+    close.textContent = "Fechar";
+    close.addEventListener("click", () => dialog.close());
+    header.append(heading, close);
+    const body = document.createElement("div");
+    body.className = "live-dialog-body";
+    body.innerHTML = content;
+    panel.append(header, body);
+    dialog.append(panel);
+    document.body.append(dialog);
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    }, { once: true });
+    if (onReady) onReady(dialog);
+    dialog.showModal();
+    return dialog;
+  }
+  const methodology = [
+    ["Por que as chances mudam?", "O modelo simula os jogos restantes. Nos jogos em andamento, o placar observado é mantido e os gols futuros seguem uma distribuição de Poisson com intensidade proporcional ao tempo restante. Não usamos uma projeção de placar como resultado confirmado."],
+    ["O que significa 0% ou 100%?", "São estimativas de Monte Carlo. Com 20 mil simulações independentes, o erro-padrão amostral máximo é cerca de 0,35 ponto percentual; isso não inclui erro do modelo. Um evento não observado nas simulações não é necessariamente impossível."],
+    ["Por que algumas chances aparecem como intervalo?", "As vagas continentais dependem de cenários dos outros torneios. Os extremos representam o menor e o maior valor entre cenários; não são intervalo de confiança nem média ponderada."],
+    ["Qual é a referência temporal?", "O horário de observação é o do monitor. O horário da consulta é o do navegador. O histórico reconstruído usa a edição compatível do modelo, e lacunas não significam ausência de acontecimentos."],
+    ["O que o simulador e o radar mostram?", "O simulador restringe os sorteios aos desfechos escolhidos, preservando o placar parcial e as partidas encerradas. O radar mostra chances condicionais por jogo, não causalidade nem condições matemáticas necessárias ou suficientes."],
+  ];
+  Object.assign(ux, { conditionDistribution, selectedConditions, needs, replayObservations, openDialog, methodology });
+})(typeof window !== "undefined" ? window : globalThis);
+
 </script>
 <script>
 /* Modo Ao vivo (#/ao-vivo). Aplica os placares parciais de `live_round_scores` (Supabase, migração 0007) sobre o
@@ -1976,6 +2136,20 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
     const scenarios = (model.snapshot.scenarios && model.snapshot.scenarios.length ? model.snapshot.scenarios : [{ scenario_id: "none|none|none|none" }])
       .map((scenario) => ({ id: scenario.scenario_id, outcome: parseScenario(scenario.scenario_id) }));
     const { settled, draws } = plan(model, baseline);
+    const constraints = options.conditions || {};
+    const conditioned = [];
+    if (Object.keys(constraints).length) {
+      if (baseline) throw new RangeError("Cenários condicionais não podem alterar a linha de base.");
+      const allowed = new Set(draws.map((item) => item.match.match_id));
+      for (const [matchId, outcome] of Object.entries(constraints)) {
+        if (!allowed.has(matchId)) throw new RangeError("Partida não disponível para simulação.");
+        const item = draws.find((entry) => entry.match.match_id === matchId);
+        const restricted = root.AIndaDaLiveUX.conditionDistribution(item.distribution, outcome);
+        if (!restricted) throw new RangeError("Desfecho sem massa de probabilidade no modelo.");
+        item.distribution = restricted;
+        conditioned.push({ match_id: matchId, outcome, mass: restricted.mass });
+      }
+    }
 
     const basePoints = new Float64Array(size), baseWins = new Float64Array(size), baseBalance = new Float64Array(size), baseScored = new Float64Array(size);
     const duel = new Map();
@@ -2093,7 +2267,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
         relegation: bucket.n ? bucket.relegation / bucket.n : null,
       }])),
     }));
-    return { simulations, scenarios: scenarios.length, clubs: result, track };
+    return { simulations, scenarios: scenarios.length, clubs: result, track, conditioned };
   }
 
   /* ---------------------------------------------------------------- Página */
@@ -2141,6 +2315,8 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
     active = controller;
     controller.stop = () => {
       controller.stopped = true;
+      const dialog = document.getElementById("live-analysis-dialog");
+      if (dialog?.open) dialog.close();
       if (controller.timer) clearInterval(controller.timer);
       document.removeEventListener("visibilitychange", controller.onVisibility);
     };
@@ -2161,6 +2337,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
           <div id="live-personal-values"><p class="note">Calculando as chances…</p></div>
           <button type="button" class="live-refresh" id="live-share" disabled>Compartilhar ou baixar card</button>
           <p id="live-share-status" class="live-local-note" role="status"></p>
+          <div class="live-action-row"><button type="button" class="live-refresh" id="live-scenario" disabled>Simular cenários</button><button type="button" class="live-refresh" id="live-needs" disabled>O que meu time precisa?</button><button type="button" class="live-refresh" id="live-replay" disabled>Replay da rodada</button></div>
         </section>
         <div class="live-extensions">
           <section aria-labelledby="live-timeline-title"><h2 id="live-timeline-title">O que aconteceu na rodada</h2>
@@ -2171,7 +2348,8 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
         </div>
         <div id="live-body" aria-busy="true"></div>
         <p class="live-foot">Calculado no seu navegador com os placares de agora · ${SIMULATIONS.toLocaleString("pt-BR")} simulações · não é a edição oficial</p>
-        <details class="live-method"><summary>Como é calculado</summary><p class="note">Provisório: o oficial continua sendo a edição publicada. Jogo em andamento termina no sorteio com o placar atual mais os gols que faltam (Poisson com o xG do modelo, proporcional ao tempo que resta, ${MATCH_MINUTES} minutos com acréscimos); jogo que não começou usa as probabilidades de placar da edição. ${SIMULATIONS.toLocaleString("pt-BR")} simulações com semente fixa; empate que os critérios do Art. 15 não desfazem (cartões, sorteio) é sorteado. Libertadores e Sul-Americana aparecem como faixa entre os cenários dos outros torneios ainda em aberto. As variações comparam com o mesmo cálculo antes da rodada.</p></details>
+        <details class="live-method"><summary>Como é calculado</summary>
+          <div class="live-method-questions">${ux.methodology.map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p class="note">${escapeHtml(answer)}</p></details>`).join("")}</div><p class="note">Provisório: o oficial continua sendo a edição publicada. Jogo em andamento termina no sorteio com o placar atual mais os gols que faltam (Poisson com o xG do modelo, proporcional ao tempo que resta, ${MATCH_MINUTES} minutos com acréscimos); jogo que não começou usa as probabilidades de placar da edição. ${SIMULATIONS.toLocaleString("pt-BR")} simulações com semente fixa; empate que os critérios do Art. 15 não desfazem (cartões, sorteio) é sorteado. Libertadores e Sul-Americana aparecem como faixa entre os cenários dos outros torneios ainda em aberto. As variações comparam com o mesmo cálculo antes da rodada.</p></details>
       </section>`;
     const body = main.querySelector("#live-body");
     const stamp = main.querySelector("#live-stamp");
@@ -2225,6 +2403,9 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
           <p>${gameNote(controller.model, controller.selected)}</p>
         </div><div><strong>Evolução na rodada</strong>${ux.chartMarkup(series, metric, pct, escapeHtml)}<p class="live-local-note">${historyLabel} ${controller.historyBusy ? "Recuperando histórico…" : ""} Estimativas de 0% ou 100% não são garantia matemática.</p></div></div>`;
       share.disabled = !range;
+      main.querySelector("#live-scenario").disabled = !controller.model.roundMatches.some((item) => item.state !== "finished");
+      main.querySelector("#live-needs").disabled = controller.trackedClub !== controller.selected || ["libertadores", "sudamericana"].includes(metric.key);
+      updateReplayAvailability();
       updateRadar();
     }
 
@@ -2240,6 +2421,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
       }).join("")}</ul>` : `<p class="note">${controller.historyAvailable ? "Nenhuma mudança observada neste recorte." : "Histórico central indisponível. A linha do tempo será preenchida quando estiver acessível."}</p>`;
       const list = slot.querySelector(".live-event-list");
       if (list) list.scrollTop = oldScroll;
+      updateReplayAvailability();
     }
 
     function updateRadar() {
@@ -2250,6 +2432,98 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
       const items = ux.radar(controller.result?.track, metric.key, matchById).filter((item) => item.spread >= .005).slice(0, 5);
       slot.innerHTML = items.length ? `<p class="live-local-note">Diferença entre chances condicionadas aos resultados possíveis. Não implica causalidade. Mínimo de ${ux.MIN_OUTCOME_SAMPLES} simulações por desfecho.</p><ol class="live-radar-list">${items.map((item) => `<li><div class="live-radar-head"><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><strong>${(item.spread * 100).toFixed(1).replace(".", ",")} p.p.</strong></div><div class="live-radar-outcomes">${["H", "D", "A"].map((key) => { const option = item.options.find((entry) => entry.outcome === key); const label = key === "H" ? shortName(item.match.home_id) + " vence" : key === "D" ? "Empate" : shortName(item.match.away_id) + " vence"; return `<span>${label}<strong>${option ? pct(option.value) : "–"}</strong></span>`; }).join("")}</div>${item.partial ? '<p class="live-local-note">Amplitude parcial: desfecho raro omitido.</p>' : ""}</li>`).join("")}</ol>` : '<p class="note">Nenhum jogo tem variação estimada relevante com amostras suficientes nesta disputa.</p>';
     }
+
+    function updateReplayAvailability() {
+      const round = controller.model?.round ?? controller.historyRound;
+      main.querySelector("#live-replay").disabled = !ux.replayObservations(controller.historyRows, snapshot, round).length;
+    }
+
+    const outcomeLabel = (match, outcome) => outcome === "H" ? `${shortName(match.home_id)} vence` : outcome === "A" ? `${shortName(match.away_id)} vence` : "Empate";
+    const dialogId = "live-analysis-dialog";
+    const showAnalysis = (title, content, onReady) => ux.openDialog(document, { id: dialogId, title, content, onReady });
+
+    function showScenario() {
+      const model = controller.model;
+      const metric = selectedMetric();
+      const clubId = controller.selected;
+      if (!model || !controller.result) return;
+      const current = ux.valueText(ux.metricRange(controller.result.clubs.get(clubId), metric.key), pct);
+      const calculated = controller.calculatedAt;
+      const open = model.roundMatches.filter((item) => item.state !== "finished");
+      if (!open.length) return;
+      const options = open.map((item) => `<label class="live-scenario-match"><span><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><small>${item.state === "scheduled" ? "A jogar" : `${item.homeGoals} × ${item.awayGoals} · ${item.minute ?? "–"}'`}</small></span><select data-condition="${escapeHtml(item.match.match_id)}"><option value="">Modelo atual</option>${["H", "D", "A"].map((key) => `<option value="${key}">${outcomeLabel(item.match, key)}</option>`).join("")}</select></label>`).join("");
+      showAnalysis("Simulador condicionado ao Ao vivo", `<p class="note">Cenário hipotético de ${longName(clubId)} · ${metric.label}. Estado congelado às ${brasiliaTime(calculated)}. Partidas encerradas e gols já observados são preservados; somente os desfechos dos jogos em aberto podem ser condicionados.</p><div class="live-scenario-form">${options}</div><button type="button" class="btn-primary live-dialog-action" data-run-scenario>Calcular cenário</button><div class="live-dialog-result" data-scenario-result role="status">Chance atual: <strong>${escapeHtml(current)}</strong></div>`, (dialog) => {
+        const action = dialog.querySelector("[data-run-scenario]");
+        const output = dialog.querySelector("[data-scenario-result]");
+        action.addEventListener("click", async () => {
+          action.disabled = true;
+          output.textContent = "Calculando…";
+          try {
+            const conditions = ux.selectedConditions(open, Object.fromEntries([...dialog.querySelectorAll("[data-condition]")].map((input) => [input.dataset.condition, input.value])));
+            if (!Object.keys(conditions).length) { output.textContent = `Sem restrições: ${current}`; return; }
+            const result = await simulate(model, { conditions });
+            if (!dialog.open) return;
+            const chance = ux.valueText(ux.metricRange(result.clubs.get(clubId), metric.key), pct);
+            const rare = result.conditioned.some((item) => item.mass < .01);
+            output.innerHTML = `<span>Chance no cenário</span><strong class="live-hero-value">${escapeHtml(chance)}</strong><p>Chance na referência: ${escapeHtml(current)} · ${Object.keys(conditions).length} ${Object.keys(conditions).length === 1 ? "jogo condicionado" : "jogos condicionados"}</p><p class="note">Probabilidade condicional, não probabilidade de o cenário acontecer. ${rare ? "Ao menos um desfecho tem menos de 1% de massa no modelo. " : ""}O painel Ao vivo permanece inalterado.</p>`;
+          } catch (error) { output.textContent = error instanceof RangeError ? error.message : "Não foi possível calcular este cenário."; }
+          finally { if (dialog.open) action.disabled = false; }
+        });
+      });
+    }
+
+    function showNeeds() {
+      const clubId = controller.selected;
+      const metric = selectedMetric();
+      const items = ux.needs(controller.result?.track, metric.key, matchById, clubId).slice(0, 6);
+      const list = items.length ? `<ol class="live-radar-list">${items.map((item) => `<li><strong>${item.own ? "Jogo do seu clube · " : ""}${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><div class="live-radar-outcomes">${item.options.map((option) => `<span>${outcomeLabel(item.match, option.outcome)}<strong>${pct(option.value)}</strong></span>`).join("")}</div><p class="note">Desfecho mais favorável entre os estimados: ${outcomeLabel(item.match, item.best.outcome)}. ${item.partial ? "Há desfechos omitidos por amostra insuficiente." : ""}</p></li>`).join("")}</ol>` : '<p class="note">Não há desfecho com diferença relevante e amostra suficiente nesta disputa.</p>';
+      showAnalysis("O que meu time precisa?", `<p><strong>${longName(clubId)} · ${metric.label}</strong></p><p class="note">Os resultados abaixo são os mais favoráveis entre os desfechos estimados, um jogo por vez. Não constituem uma lista de condições necessárias ou suficientes. Para combinar resultados, use o simulador.</p>${list}`);
+    }
+
+    function showReplay() {
+      const round = controller.model?.round ?? controller.historyRound;
+      const observations = ux.replayObservations(controller.historyRows, snapshot, round);
+      if (!observations.length) return;
+      const clubId = controller.selected;
+      const metric = selectedMetric();
+      showAnalysis("Replay da rodada", `<p class="note">${longName(clubId)} · ${metric.label}. Navegue pelas observações compatíveis. Horários em Brasília; resultados reconstruídos, não previsões registradas no instante original.</p><label class="live-replay-control">Observação <input type="range" min="0" max="${observations.length - 1}" value="0" step="1" data-replay-range></label><div class="live-replay-buttons"><button type="button" class="live-refresh" data-replay-prev>Anterior</button><button type="button" class="live-refresh" data-replay-next>Próxima</button><button type="button" class="live-refresh" data-replay-last>Última</button></div><div class="live-dialog-result" data-replay-result aria-live="polite"></div>`, (dialog) => {
+        const slider = dialog.querySelector("[data-replay-range]");
+        const output = dialog.querySelector("[data-replay-result]");
+        const previous = dialog.querySelector("[data-replay-prev]");
+        const next = dialog.querySelector("[data-replay-next]");
+        const last = dialog.querySelector("[data-replay-last]");
+        const cache = new Map();
+        let generation = 0;
+        async function paintReplay() {
+          const request = ++generation;
+          const index = Number(slider.value);
+          const row = observations[index];
+          previous.disabled = index === 0;
+          next.disabled = index >= observations.length - 1;
+          last.disabled = next.disabled;
+          output.innerHTML = `<p>${index + 1}/${observations.length} · ${brasiliaTime(row.observed_at)}</p><p>Recalculando observação…</p>`;
+          try {
+            const model = prepare(snapshot, ux.historicalRows(row), Date.parse(row.observed_at));
+            if (model.round !== round) throw new RangeError("Observação incompatível com a rodada.");
+            if (!cache.has(row.id)) cache.set(row.id, simulate(model, { baseline: row.observation_kind === "baseline" }));
+            const result = await cache.get(row.id);
+            if (!dialog.open || request !== generation) return;
+            const range = ux.metricRange(result.clubs.get(clubId), metric.key);
+            const games = model.roundMatches.map((item) => `<li>${longName(item.match.home_id)} × ${longName(item.match.away_id)} <strong>${item.state === "scheduled" ? "–" : `${item.homeGoals} × ${item.awayGoals}`}</strong></li>`).join("");
+            output.innerHTML = `<p>${index + 1}/${observations.length} · ${brasiliaTime(row.observed_at)} · ${row.observation_kind === "baseline" ? "Antes da rodada" : "Observação do monitor"}</p><strong class="live-hero-value">${escapeHtml(ux.valueText(range, pct))}</strong><ul class="live-replay-games">${games}</ul>${row.gap_seconds > 180 ? '<p class="note">Há uma lacuna de coleta antes deste registro.</p>' : ""}`;
+          } catch (error) { if (dialog.open && request === generation) output.textContent = "Não foi possível reconstruir esta observação."; }
+        }
+        slider.addEventListener("change", paintReplay);
+        previous.addEventListener("click", () => { slider.value = String(Math.max(0, Number(slider.value) - 1)); paintReplay(); });
+        next.addEventListener("click", () => { slider.value = String(Math.min(observations.length - 1, Number(slider.value) + 1)); paintReplay(); });
+        last.addEventListener("click", () => { slider.value = String(observations.length - 1); paintReplay(); });
+        queueMicrotask(paintReplay);
+      });
+    }
+
+    main.querySelector("#live-scenario").addEventListener("click", showScenario);
+    main.querySelector("#live-needs").addEventListener("click", showNeeds);
+    main.querySelector("#live-replay").addEventListener("click", showReplay);
 
     clubSelect.addEventListener("change", () => {
       controller.selected = clubSelect.value;
