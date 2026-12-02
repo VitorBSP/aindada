@@ -506,7 +506,7 @@
             <label>Clube <select id="live-club"></select></label>
             <label>Disputa <select id="live-metric"></select></label>
           </div>
-          <div id="live-personal-values"><p class="note">Calculando as chances…</p></div>
+          <div id="live-personal-values"><p class="note">Calculando as probabilidades…</p></div>
           <button type="button" class="live-refresh" id="live-share" disabled>Compartilhar ou baixar card</button>
           <p id="live-share-status" class="live-local-note" role="status"></p>
           <div class="live-action-row"><button type="button" class="live-refresh" id="live-scenario" disabled>Simular cenários</button><button type="button" class="live-refresh" id="live-needs" disabled>O que meu time precisa?</button><button type="button" class="live-refresh" id="live-replay" disabled>Replay da rodada</button></div>
@@ -602,7 +602,7 @@
       const metric = selectedMetric();
       if (["libertadores", "sudamericana"].includes(metric.key)) { slot.innerHTML = '<p class="note">Selecione Título, G4, Permanência ou Rebaixamento para ver o impacto por resultado. Vagas continentais dependem de cenários externos.</p>'; return; }
       const items = ux.radar(controller.result?.track, metric.key, matchById).filter((item) => item.spread >= .005).slice(0, 5);
-      slot.innerHTML = items.length ? `<p class="live-local-note">Diferença entre chances condicionadas aos resultados possíveis. Não implica causalidade. Mínimo de ${ux.MIN_OUTCOME_SAMPLES} simulações por desfecho.</p><ol class="live-radar-list">${items.map((item) => `<li><div class="live-radar-head"><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><strong>${(item.spread * 100).toFixed(1).replace(".", ",")} p.p.</strong></div><div class="live-radar-outcomes">${["H", "D", "A"].map((key) => { const option = item.options.find((entry) => entry.outcome === key); const label = key === "H" ? shortName(item.match.home_id) + " vence" : key === "D" ? "Empate" : shortName(item.match.away_id) + " vence"; return `<span>${label}<strong>${option ? pct(option.value) : "–"}</strong></span>`; }).join("")}</div>${item.partial ? '<p class="live-local-note">Amplitude parcial: desfecho raro omitido.</p>' : ""}</li>`).join("")}</ol>` : '<p class="note">Nenhum jogo tem variação estimada relevante com amostras suficientes nesta disputa.</p>';
+      slot.innerHTML = items.length ? `<p class="live-local-note">Diferença entre probabilidades condicionadas aos resultados possíveis. Não implica causalidade. Mínimo de ${ux.MIN_OUTCOME_SAMPLES} simulações por desfecho.</p><ol class="live-radar-list">${items.map((item) => `<li><div class="live-radar-head"><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><strong>${(item.spread * 100).toFixed(1).replace(".", ",")} p.p.</strong></div><div class="live-radar-outcomes">${["H", "D", "A"].map((key) => { const option = item.options.find((entry) => entry.outcome === key); const label = key === "H" ? shortName(item.match.home_id) + " vence" : key === "D" ? "Empate" : shortName(item.match.away_id) + " vence"; return `<span>${label}<strong>${option ? pct(option.value) : "–"}</strong></span>`; }).join("")}</div>${item.partial ? '<p class="live-local-note">Amplitude parcial: desfecho raro omitido.</p>' : ""}</li>`).join("")}</ol>` : '<p class="note">Nenhum jogo tem variação estimada relevante com amostras suficientes nesta disputa.</p>';
     }
 
     function updateReplayAvailability() {
@@ -624,7 +624,7 @@
       const open = model.roundMatches.filter((item) => item.state !== "finished");
       if (!open.length) return;
       const options = open.map((item) => `<label class="live-scenario-match"><span><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><small>${item.state === "scheduled" ? "A jogar" : `${item.homeGoals} × ${item.awayGoals} · ${item.minute ?? "–"}'`}</small></span><select data-condition="${escapeHtml(item.match.match_id)}"><option value="">Modelo atual</option>${["H", "D", "A"].map((key) => `<option value="${key}">${outcomeLabel(item.match, key)}</option>`).join("")}</select></label>`).join("");
-      showAnalysis("Simulador condicionado ao Ao vivo", `<p class="note">Cenário hipotético de ${longName(clubId)} · ${metric.label}. Estado congelado às ${brasiliaTime(calculated)}. Partidas encerradas e gols já observados são preservados; somente os desfechos dos jogos em aberto podem ser condicionados.</p><div class="live-scenario-form">${options}</div><button type="button" class="btn-primary live-dialog-action" data-run-scenario>Calcular cenário</button><div class="live-dialog-result" data-scenario-result role="status">Chance atual: <strong>${escapeHtml(current)}</strong></div>`, (dialog) => {
+      showAnalysis("Simulador condicionado ao Ao vivo", `<p class="note">Cenário hipotético de ${longName(clubId)} · ${metric.label}. Estado congelado às ${brasiliaTime(calculated)}. Partidas encerradas e gols já observados são preservados; somente os desfechos dos jogos em aberto podem ser condicionados.</p><div class="live-scenario-form">${options}</div><button type="button" class="btn-primary live-dialog-action" data-run-scenario>Calcular cenário</button><div class="live-dialog-result" data-scenario-result role="status">Probabilidade atual: <strong>${escapeHtml(current)}</strong></div>`, (dialog) => {
         const action = dialog.querySelector("[data-run-scenario]");
         const output = dialog.querySelector("[data-scenario-result]");
         action.addEventListener("click", async () => {
@@ -637,7 +637,7 @@
             if (!dialog.open) return;
             const chance = ux.valueText(ux.metricRange(result.clubs.get(clubId), metric.key), pct);
             const rare = result.conditioned.some((item) => item.mass < .01);
-            output.innerHTML = `<span>Chance no cenário</span><strong class="live-hero-value">${escapeHtml(chance)}</strong><p>Chance na referência: ${escapeHtml(current)} · ${Object.keys(conditions).length} ${Object.keys(conditions).length === 1 ? "jogo condicionado" : "jogos condicionados"}</p><p class="note">Probabilidade condicional, não probabilidade de o cenário acontecer. ${rare ? "Ao menos um desfecho tem menos de 1% de massa no modelo. " : ""}O painel Ao vivo permanece inalterado.</p>`;
+            output.innerHTML = `<span>Probabilidade no cenário</span><strong class="live-hero-value">${escapeHtml(chance)}</strong><p>Probabilidade na referência: ${escapeHtml(current)} · ${Object.keys(conditions).length} ${Object.keys(conditions).length === 1 ? "jogo condicionado" : "jogos condicionados"}</p><p class="note">Probabilidade condicional, não probabilidade de o cenário acontecer. ${rare ? "Ao menos um desfecho tem menos de 1% de massa no modelo. " : ""}O painel Ao vivo permanece inalterado.</p>`;
           } catch (error) { output.textContent = error instanceof RangeError ? error.message : "Não foi possível calcular este cenário."; }
           finally { if (dialog.open) action.disabled = false; }
         });

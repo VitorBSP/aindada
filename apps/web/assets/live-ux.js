@@ -43,8 +43,8 @@
   function bannerMarkup(presentation, favorite, escapeHtml, now = Date.now()) {
     if (!presentation) return "";
     const labels = {
-      pre: ["A rodada decisiva vem aí", "Veja como os resultados mudam as chances do seu time.", "Acompanhar a rodada"],
-      live: ["A rodada decisiva está acontecendo", `${presentation.live} ${presentation.live === 1 ? "jogo em andamento" : "jogos em andamento"} · acompanhe as chances.`, "Acompanhar ao vivo"],
+      pre: ["A rodada decisiva vem aí", "Veja como os resultados mudam as probabilidades do seu time.", "Acompanhar a rodada"],
+      live: ["A rodada decisiva está acontecendo", `${presentation.live} ${presentation.live === 1 ? "jogo em andamento" : "jogos em andamento"} · acompanhe as probabilidades.`, "Acompanhar ao vivo"],
       waiting: ["A rodada decisiva", "Aguardando placares ou novas atualizações da fonte.", "Acompanhar a rodada"],
       final: ["Últimos jogos encerrados", "Confira as projeções provisórias enquanto a edição oficial é atualizada.", "Ver resultados provisórios"],
     };
@@ -323,11 +323,11 @@
     return dialog;
   }
   const methodology = [
-    ["Por que as chances mudam?", "O modelo simula os jogos restantes. Nos jogos em andamento, o placar observado é mantido e os gols futuros seguem uma distribuição de Poisson com intensidade proporcional ao tempo restante. Não usamos uma projeção de placar como resultado confirmado."],
+    ["Por que as probabilidades mudam?", "O modelo simula os jogos restantes. Nos jogos em andamento, o placar observado é mantido e os gols futuros seguem uma distribuição de Poisson com intensidade proporcional ao tempo restante. Não usamos uma projeção de placar como resultado confirmado."],
     ["O que significa 0% ou 100%?", "São estimativas de Monte Carlo. Com 20 mil simulações independentes, o erro-padrão amostral máximo é cerca de 0,35 ponto percentual; isso não inclui erro do modelo. Um evento não observado nas simulações não é necessariamente impossível."],
-    ["Por que algumas chances aparecem como intervalo?", "As vagas continentais dependem de cenários dos outros torneios. Os extremos representam o menor e o maior valor entre cenários; não são intervalo de confiança nem média ponderada."],
+    ["Por que algumas probabilidades aparecem como intervalo?", "As vagas continentais dependem de cenários dos outros torneios. Os extremos representam o menor e o maior valor entre cenários; não são intervalo de confiança nem média ponderada."],
     ["Qual é a referência temporal?", "O horário de observação é o do monitor. O horário da consulta é o do navegador. O histórico reconstruído usa a edição compatível do modelo, e lacunas não significam ausência de acontecimentos."],
-    ["O que o simulador e o radar mostram?", "O simulador restringe os sorteios aos desfechos escolhidos, preservando o placar parcial e as partidas encerradas. O radar mostra chances condicionais por jogo, não causalidade nem condições matemáticas necessárias ou suficientes."],
+    ["O que o simulador e o radar mostram?", "O simulador restringe os sorteios aos desfechos escolhidos, preservando o placar parcial e as partidas encerradas. O radar mostra probabilidades condicionais por jogo, não causalidade nem condições matemáticas necessárias ou suficientes."],
   ];
   Object.assign(ux, { conditionDistribution, selectedConditions, needs, replayObservations, openDialog, methodology });
 })(typeof window !== "undefined" ? window : globalThis);
