@@ -658,8 +658,9 @@
     const ux = window.AIndaDaLiveUX;
     if (!ux || !state.snapshot) return;
     const presentation = ux.roundPresentation(state.snapshot, [...state.live.values()], Date.now(), window.LiveRound.isStaleRow);
-    if (presentation && presentation.state !== "final") document.documentElement.dataset.liveFeatured = "true";
-    else delete document.documentElement.dataset.liveFeatured;
+    const featured = Boolean(presentation && presentation.state !== "final");
+    if (featured && document.documentElement.dataset.liveFeatured !== "true") document.documentElement.dataset.liveFeatured = "true";
+    else if (!featured && document.documentElement.hasAttribute("data-live-featured")) delete document.documentElement.dataset.liveFeatured;
     const slot = main.querySelector("#decisive-banner");
     if (!slot) return;
     const team = teamById(favoriteClub());
