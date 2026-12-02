@@ -731,23 +731,41 @@
       const calculated = controller.calculatedAt;
       const open = model.roundMatches.filter((item) => item.state !== "finished");
       if (!open.length) return;
-      const options = open.map((item) => `<label class="live-scenario-match"><span><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><small>${item.state === "scheduled" ? "A jogar" : `${item.homeGoals} × ${item.awayGoals} · ${item.minute ?? "–"}'`}</small></span><select data-condition="${escapeHtml(item.match.match_id)}"><option value="">Modelo atual</option>${["H", "D", "A"].map((key) => `<option value="${key}">${outcomeLabel(item.match, key)}</option>`).join("")}</select></label>`).join("");
+      const chipOptions = (item) => {
+        const matchId = escapeHtml(item.match.match_id);
+        const choices = [
+          ["", "Modelo atual"],
+          ["H", shortName(item.match.home_id)],
+          ["D", "Empate"],
+          ["A", shortName(item.match.away_id)],
+        ];
+        return `<div class="live-scenario-match" data-condition-group="${matchId}" data-condition-value=""><span><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><small>${item.state === "scheduled" ? "A jogar" : `${item.homeGoals} × ${item.awayGoals} · ${item.minute ?? "–"}'`}</small></span><div class="live-scenario-chips" role="group" aria-label="Resultado hipotético de ${longName(item.match.home_id)} × ${longName(item.match.away_id)}">${choices.map(([val, label]) => `<button type="button" class="live-scenario-chip" data-chip-value="${val}" aria-pressed="${val === "" ? "true" : "false"}">${escapeHtml(label)}</button>`).join("")}</div></div>`;
+      };
+      const options = open.map(chipOptions).join("");
       showAnalysis("Simular cenários da rodada", `<p class="note">Cenário hipotético de ${longName(clubId)} · ${metric.label}. Estado congelado às ${brasiliaTime(calculated)}. Partidas encerradas e gols já observados são preservados; somente os desfechos dos jogos em aberto podem ser condicionados.</p><div class="live-scenario-form">${options}</div><button type="button" class="btn-primary live-dialog-action" data-run-scenario>Calcular cenário</button><div class="live-dialog-result" data-scenario-result role="status">Probabilidade atual: <strong>${escapeHtml(current)}</strong></div>`, (dialog) => {
         const action = dialog.querySelector("[data-run-scenario]");
         const output = dialog.querySelector("[data-scenario-result]");
+        dialog.querySelectorAll("[data-condition-group]").forEach((group) => {
+          group.querySelectorAll("[data-chip-value]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              group.dataset.conditionValue = btn.dataset.chipValue || "";
+              group.querySelectorAll("[data-chip-value]").forEach((other) => other.setAttribute("aria-pressed", String(other === btn)));
+            });
+          });
+        });
         action.addEventListener("click", async () => {
           action.disabled = true;
           output.textContent = "Calculando…";
           try {
-            const conditions = ux.selectedConditions(open, Object.fromEntries([...dialog.querySelectorAll("[data-condition]")].map((input) => [input.dataset.condition, input.value])));
+            const conditions = ux.selectedConditions(open, Object.fromEntries([...dialog.querySelectorAll("[data-condition-group]")].map((group) => [group.dataset.conditionGroup, group.dataset.conditionValue || ""])));
             if (!Object.keys(conditions).length) { output.textContent = `Sem restrições: ${current}`; return; }
             const result = await simulate(model, { conditions });
             if (!dialog.open) return;
             const resultRange = ux.metricRange(result.clubs.get(clubId), metric.key);
-            const chance = ux.valueText(resultRange, pct);
+            const probability = ux.valueText(resultRange, pct);
             const scalar = resultRange?.min === resultRange?.max ? resultRange?.min : null;
             const rare = result.conditioned.some((item) => item.mass < .01);
-            output.innerHTML = `<span>Probabilidade no cenário</span><strong class="live-hero-value" data-animated-scenario><span aria-hidden="true" data-metric-visible>${escapeHtml(chance)}</span><span class="visually-hidden" data-metric-final>${escapeHtml(chance)}</span></strong><p>Probabilidade na referência: ${escapeHtml(current)} · ${Object.keys(conditions).length} ${Object.keys(conditions).length === 1 ? "jogo condicionado" : "jogos condicionados"}</p><p class="note">Probabilidade condicional, não probabilidade de o cenário acontecer. ${rare ? "Ao menos um desfecho tem menos de 1% de massa no modelo. " : ""}O painel Ao vivo permanece inalterado.</p>`;
+            output.innerHTML = `<span>Probabilidade no cenário</span><strong class="live-hero-value" data-animated-scenario><span aria-hidden="true" data-metric-visible>${escapeHtml(probability)}</span><span class="visually-hidden" data-metric-final>${escapeHtml(probability)}</span></strong><p>Probabilidade na referência: ${escapeHtml(current)} · ${Object.keys(conditions).length} ${Object.keys(conditions).length === 1 ? "jogo condicionado" : "jogos condicionados"}</p><p class="note">Probabilidade condicional, não probabilidade de o cenário acontecer. ${rare ? "Ao menos um desfecho tem menos de 1% de massa no modelo. " : ""}O painel Ao vivo permanece inalterado.</p>`;
             if (Number.isFinite(scalar)) root.AIndaDaVisual?.animate(output.querySelector("[data-animated-scenario]"), scalar, pct, { from: previousScalar });
             previousScalar = scalar;
           } catch (error) { output.textContent = error instanceof RangeError ? error.message : "Não foi possível calcular este cenário."; }

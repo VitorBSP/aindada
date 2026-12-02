@@ -1052,12 +1052,11 @@ main .privacy-section p, main .privacy-summary p { font-family: var(--sans); fon
 .site-footer-v2 .footer-intro p { font-size:13px; margin:10px 0; max-width:30ch; }
 .site-footer-v2 .footer-principle { font-weight:700; color:var(--signal); }
 .site-footer-v2 nav { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
-.site-footer-v2 nav h2 { margin:0 0 4px; font:750 13px var(--sans); color:var(--ink); }
+.site-footer-v2 nav h2 { margin:0 0 4px; padding:0; border:0; font:750 13px var(--sans); color:var(--ink); }
 .site-footer-v2 nav a { font-size:13px; line-height:1.5; text-decoration:none; padding:3px 0; }
 .site-footer-v2 nav a:hover { text-decoration:underline; }
 .site-footer-v2 .footer-credits { border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); margin:20px 0 12px; padding:10px 0; font-size:12px; }
 .site-footer-v2 .footer-credits summary { cursor:pointer; min-height:36px; align-content:center; }
-@media(max-width:720px) { .site-footer-v2 .footer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px; } .site-footer-v2 nav a { min-height:32px; } .site-footer-v2 .footer-intro { grid-column:1/-1; } }
 
 .site-footer-v2 .footer-brand img { width:auto; height:30px; }
 .site-footer-v2 .footer-brand .logo-light { display:none; }
@@ -1071,11 +1070,10 @@ main .privacy-section p, main .privacy-summary p { font-family: var(--sans); fon
 .hero-number strong { font-size:clamp(42px,8vw,56px); }
 .team-hero .hero-grid { align-items:center; }
 @media(max-width:720px) {
-  .site-footer-v2 .footer-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
-  .site-footer-v2 .footer-product-nav { display:none; }
-  .site-footer-v2 .footer-editorial-title { font-size:25px; }
-  .site-footer-v2 .footer-intro { grid-column:auto; }
-  .site-footer-v2 nav { flex-direction:row; flex-wrap:wrap; gap:4px 14px; }
-  .site-footer-v2 nav h2 { flex-basis:100%; }
+  .site-footer-v2 .footer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 12px; }
+  .site-footer-v2 .footer-editorial-title { font-size:24px; }
+  .site-footer-v2 .footer-intro { grid-column:1/-1; }
+  .site-footer-v2 .footer-grid > nav:last-of-type { grid-column:1/-1; flex-direction:row; flex-wrap:wrap; gap:4px 12px; }
+  .site-footer-v2 .footer-grid > nav:last-of-type h2 { flex-basis:100%; }
   .site-footer-v2 nav a { min-height:44px; }
 }
