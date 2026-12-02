@@ -236,3 +236,19 @@ main p.rr-chart-instruction { margin:4px 0 0; }
 .rr-seg button,.rr-play-btn { min-height:44px; }
 @media(max-width:480px) { .rr-card { padding:12px; } .rr-reading .rr-reading-card { padding:7px; } .rr-reading .rr-readout-items { grid-template-columns:repeat(auto-fit,minmax(75px,1fr)); } .rr-reading-name { font-size:11px; } .rr-reading-name svg { width:15px; } .rr-reading-card > strong { font-size:19px; } }
 @media(prefers-reduced-motion:reduce) { .rr-interactive * { scroll-behavior:auto; } }
+
+.rr-slider{min-height:44px;}
+.rr-card-head,.rr-team-bar,.rr-snap-head,.rr-playback{min-width:0;}
+.rr-interactive .series-chart text{font-size:11px;}
+.rr-cmp-chip:has(.rr-cmp-x){min-height:44px;}
+@media(max-width:480px){
+  .rr-reading .rr-readout-items{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .rr-reading .rr-readout-items:has(.rr-reading-card:only-child){grid-template-columns:minmax(0,1fr);}
+  .rr-reading-card > strong{font-size:23px;}
+  .rr-card-head,.rr-snap-head{flex-wrap:wrap;gap:8px;}
+  .rr-seg{max-width:100%;flex-wrap:wrap;}
+  .rr-seg button{flex:1 1 auto;}
+  .rr-card .rr-readout{overflow-wrap:anywhere;}
+  .rr-card .rr-readout-items{min-width:0;}
+  .rr-cmp-chips{gap:6px;}
+}
