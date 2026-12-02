@@ -661,6 +661,7 @@
     function show(data) {
       const [, section = "", ...rest] = location.hash.replace(/^#/, "").split("/");
       const route = routes.find((item) => item.id === section) || routes[0];
+      if (route.id !== "ao-vivo") window.AIndaDaLeagueLive?.stop();
       nav.querySelectorAll("a").forEach((link) => {
         if (link.dataset.route === route.id) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");

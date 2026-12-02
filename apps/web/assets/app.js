@@ -382,14 +382,13 @@
   }
 
   function teamHistory(clubId, key) {
-    return state.history
-      .map((point) => ({ date: point.reference_date, value: point.teams && point.teams[clubId] ? point.teams[clubId][key] : null }))
-      .filter((point) => isProbability(point.value));
+    return state.history.map((point) => ({ date: point.reference_date, version: point.model_version, value: isProbability(point.teams?.[clubId]?.[key]) ? point.teams[clubId][key] : null }));
   }
 
   function heroDelta(points, key) {
     if (points.length < 2) return "";
     const [previous, latest] = points.slice(-2);
+    if (!isProbability(previous.value) || !isProbability(latest.value) || !previous.version || previous.version !== latest.version) return "";
     const delta = latest.value - previous.value;
     const since = formatDay(previous.date);
     if (Math.abs(delta) < 0.005) return `<span class="hero-delta">estável desde ${since}</span>`;
@@ -400,17 +399,20 @@
   /* Curva das últimas atualizações, na escala de 0 a 100% (sem esticar variações pequenas). */
   function sparkline(points, noun) {
     const recent = points.slice(-HISTORY_POINTS);
-    if (recent.length < 2) return "";
+    if (recent.filter((point) => isProbability(point.value)).length < 2) return "";
     const width = 150, height = 64, pad = 5;
     const x = (index) => pad + (index * (width - 2 * pad)) / (recent.length - 1);
     const y = (value) => pad + (1 - value) * (height - 2 * pad);
-    const line = recent.map((point, index) => `${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ");
-    const last = recent[recent.length - 1];
-    const label = `Probabilidade de ${noun} de ${formatDay(recent[0].date)} a ${formatDay(last.date)}: de ${pct(recent[0].value)} para ${pct(last.value)}`;
+    const segments = window.AIndaDaVisual.split(recent.map((point) => point.value));
+    const first = recent[segments[0][0].index];
+    const lastIndex = segments.at(-1).at(-1).index;
+    const last = recent[lastIndex];
+    const label = `Probabilidade de ${noun} de ${formatDay(first.date)} a ${formatDay(last.date)}: de ${pct(first.value)} para ${pct(last.value)}. Lacunas sem dados.`;
+    const traces = segments.map((segment) => segment.length === 1 ? `<circle cx="${x(segment[0].index)}" cy="${y(segment[0].value)}" r="2" fill="currentColor"/>` : `<polyline points="${segment.map((point) => `${x(point.index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`).join("");
     return `<svg class="hero-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${escapeHtml(label)}">
         <line x1="${pad}" x2="${width - pad}" y1="${y(0)}" y2="${y(0)}" class="hero-spark-axis"/><line x1="${pad}" x2="${width - pad}" y1="${y(1)}" y2="${y(1)}" class="hero-spark-axis"/>
-        <polyline points="${line}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-        <circle cx="${x(recent.length - 1).toFixed(1)}" cy="${y(last.value).toFixed(1)}" r="3.5" class="hero-spark-dot"/></svg>`;
+        ${traces}
+        <circle cx="${x(lastIndex).toFixed(1)}" cy="${y(last.value).toFixed(1)}" r="3.5" class="hero-spark-dot"/></svg>`;
   }
 
   function teamHeroSummaryCards(team) {
@@ -654,6 +656,26 @@
     main.innerHTML = `<a class="back-link" href="#/">‹ Início</a>${renderer.render(state.currentRound, state.snapshot, Date.now(), overdueWarning(), false)}`;
   }
 
+  function renderDecisiveBanner() {
+    const ux = window.AIndaDaLiveUX;
+    if (!ux || !state.snapshot) return;
+    const presentation = ux.roundPresentation(state.snapshot, [...state.live.values()], Date.now(), window.LiveRound.isStaleRow);
+    const featured = Boolean(presentation && presentation.state !== "final");
+    if (featured && document.documentElement.dataset.liveFeatured !== "true") document.documentElement.dataset.liveFeatured = "true";
+    else if (!featured && document.documentElement.hasAttribute("data-live-featured")) delete document.documentElement.dataset.liveFeatured;
+    const slot = main.querySelector("#decisive-banner");
+    if (!slot) return;
+    const team = teamById(favoriteClub());
+    const signature = JSON.stringify([presentation, team?.club_id]);
+    if (slot.dataset.signature !== signature) {
+      slot.dataset.signature = signature;
+      slot.innerHTML = ux.bannerMarkup(presentation, team?.name, escapeHtml);
+      slot.hidden = !presentation;
+    }
+    const clock = slot.querySelector("[data-round-countdown]");
+    if (clock && presentation?.next) clock.textContent = ux.countdown(presentation.next);
+  }
+
   function renderHome(requested) {
     if (requested === ROUND_TAB && state.currentRound) {
       renderRoundAnalysis();
@@ -662,7 +684,8 @@
     const team = teamById(favoriteClub());
     if (!team) {
       const raceId = RACES[requested] ? requested : featuredRace().id;
-      main.innerHTML = `<h1 class="visually-hidden">Início</h1><div class="home-v43-empty">${emptyTeamCard()}${homeMatches()}${disputesCard(raceId)}</div>`;
+      main.innerHTML = `<h1 class="visually-hidden">Início</h1><div id="decisive-banner" hidden></div><div class="home-v43-empty">${emptyTeamCard()}${homeMatches()}${disputesCard(raceId)}</div>`;
+      renderDecisiveBanner();
       bindHome();
       return;
     }
@@ -674,7 +697,7 @@
     const nextBlock = teamNextMatch(team, raceId);
     const impactBlock = mostImpactful(team, raceId);
     const matchesBlock = homeMatches(next ? next.match_id : null);
-    main.innerHTML = `<h1 class="visually-hidden">Início</h1>
+    main.innerHTML = `<h1 class="visually-hidden">Início</h1><div id="decisive-banner" hidden></div>
       <div class="home-v43${nextBlock ? "" : " no-next"}">
         ${teamHero(team, raceId, next, ctaHtml)}
         ${nextBlock}
@@ -682,6 +705,7 @@
         <a class="btn-primary yt-cta home-cta" href="#/simular">Simular jogos ${article} ${escapeHtml(team.name)}</a>
         ${matchesBlock}
       </div>`;
+    renderDecisiveBanner();
     bindHome();
     bindScreenInfo("Como este cálculo é feito", WHAT_IF_EXPLANATION);
     if (whatIfStarted) computeWhatIf(team);
@@ -1032,6 +1056,7 @@
     for (let index = 1; index < values.length; index += 1) {
       const before = values[index - 1], after = values[index];
       const n0 = state.history[index - 1].n_simulations, n1 = state.history[index].n_simulations;
+      if (!isProbability(before) || !isProbability(after) || !Number.isFinite(n0) || n0 <= 0 || !Number.isFinite(n1) || n1 <= 0 || !sameModel(state.history[index], state.history[index - 1])) continue;
       const noise = Math.sqrt(before * (1 - before) / n0 + after * (1 - after) / n1);
       const delta = after - before;
       if (Math.abs(delta) < Math.max(MIN_ANNOTATED_JUMP, NOISE_Z * noise)) continue;
@@ -1041,9 +1066,9 @@
       const sign = jump.delta > 0 ? "+" : "−";
       notes.push({ index: jump.index, above: jump.delta > 0, text: `maior ${jump.delta > 0 ? "alta" : "queda"}: ${sign}${Math.round(Math.abs(jump.delta) * 100)} p.p. em ${formatDay(state.history[jump.index].reference_date)}` });
     }
-    const peakIndex = values.reduce((best, value, index) => (value > values[best] ? index : best), 0);
+    const peakIndex = values.reduce((best, value, index) => isProbability(value) && (best < 0 || value > values[best]) ? index : best, -1);
     const isLast = peakIndex === values.length - 1;
-    if (values[peakIndex] >= 0.05 && !isLast && (!jump || Math.abs(peakIndex - jump.index) > 2)) {
+    if (peakIndex >= 0 && values[peakIndex] >= 0.05 && !isLast && (!jump || Math.abs(peakIndex - jump.index) > 2)) {
       notes.push({ index: peakIndex, above: true, text: `pico: ${pct(values[peakIndex])} em ${formatDay(state.history[peakIndex].reference_date)}` });
     }
     return notes;
@@ -1068,10 +1093,10 @@
     const grid = [0, 0.25, 0.5, 0.75, 1].map((value) => `<line class="axis" x1="${left}" x2="${width - right}" y1="${y(value)}" y2="${y(value)}"/><text x="4" y="${y(value) + 4}">${Math.round(value * 100)}%</text>`).join("");
     const first = state.history[0].reference_date, last = state.history[points - 1].reference_date;
     const lines = series.map((item) => {
-      const path = item.values.map((value, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(value).toFixed(1)}`).join("");
-      return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="2.5"/>`;
+      const segments = window.AIndaDaVisual.split(item.values.map((value) => isProbability(value) ? value : null));
+      return segments.map((segment) => segment.length === 1 ? `<circle cx="${x(segment[0].index)}" cy="${y(segment[0].value)}" r="3" fill="${item.color}"/>` : `<path d="${segment.map((point, index) => `${index ? "L" : "M"}${x(point.index).toFixed(1)},${y(point.value).toFixed(1)}`).join("")}" fill="none" stroke="${item.color}" stroke-width="2.5" stroke-dasharray="${item.key === "top4" ? "7 4" : item.key === "relegation" ? "2 4" : ""}"/>`).join("");
     }).join("");
-    const ends = series.map((item) => ({ item, y: y(item.values[item.values.length - 1]) })).sort((a, b) => a.y - b.y);
+    const ends = series.filter((item) => isProbability(item.values.at(-1))).map((item) => ({ item, y: y(item.values.at(-1)) })).sort((a, b) => a.y - b.y);
     for (let index = 1; index < ends.length; index += 1) ends[index].y = Math.max(ends[index].y, ends[index - 1].y + 14);
     const floor = height - bottom;
     for (let index = ends.length - 1; index >= 0; index -= 1) {
@@ -1226,6 +1251,8 @@
       && !(window.LiveRound && window.LiveRound.isStaleRow(row))).length;
   }
   function setLiveTab(rows) {
+    state.live = new Map((Array.isArray(rows) ? rows : []).filter((row) => row && row.match_id).map((row) => [row.match_id, row]));
+    renderDecisiveBanner();
     const count = liveTabCount(rows);
     if (count > 0) document.documentElement.dataset.liveCount = String(count);
     else delete document.documentElement.dataset.liveCount;
@@ -1245,6 +1272,7 @@
     if (liveTabTimer) return;
     liveTabTimer = window.setInterval(async () => {
       if (document.visibilityState !== "visible") return;
+      if (!stillPlayable([...state.live.values()])) return;
       try {
         const rows = await window.LiveRound.fetchLiveRows(state.snapshot.season);
         setLiveTab(rows);
@@ -1257,13 +1285,14 @@
   async function loadLive() {
     const live = window.LiveRound;
     if (!live || typeof live.fetchLiveRows !== "function") return;
-    if (!stillPlayable([])) return;
+    renderDecisiveBanner();
+    if (!stillPlayable([])) { pollLiveTab(); return; }
     try {
       const rows = await live.fetchLiveRows(state.snapshot.season);
       state.live = new Map((Array.isArray(rows) ? rows : []).filter((row) => row && row.match_id).map((row) => [row.match_id, row]));
       setLiveTab(rows);
       if (stillPlayable(rows)) pollLiveTab();
-      if (state.live.size) route();
+      if (state.live.size && !location.hash.startsWith("#/ao-vivo")) route();
     } catch (error) { /* sem servidor ou sem rede: os cards ficam só com a edição publicada */ }
   }
 
@@ -1411,7 +1440,7 @@
       .sort((left, right) => right.value - left.value);
     const describe = (scenario) => `Liberta: ${escapeHtml(scenario.libertadores_champion)} · Sul-Americana: ${escapeHtml(scenario.sudamericana_champion)} · Copa do Brasil: ${escapeHtml(scenario.cup_champion)} (vice ${escapeHtml(scenario.cup_runner_up)})`;
     const variesByScenario = team.libertadores_total.max - team.libertadores_total.min >= 0.01;
-    const history = state.history.map((entry) => entry.teams[clubId] || { title: 0, top4: 0, relegation: 0 });
+    const history = state.history.map((entry) => entry.teams?.[clubId] || { title: null, top4: null, relegation: null });
     main.innerHTML = `
       ${picker}
       <div class="club-title"><h1 class="club-heading">${crest(clubId, 48)}<span>${escapeHtml(team.name)}</span></h1>${followButton(clubId)}</div>
@@ -1439,6 +1468,7 @@
         const focus = openMetric(history);
         return lineChart(series, 240, series.find((item) => item.key === focus));
       })()}
+      <p class="note"><a href="#/rodadas/time/${encodeURIComponent(clubId)}">Explore a evolução por rodada com seleção interativa ›</a></p>
       ${reconstructionNote(reconstructionInfo())}
       <h2 id="club-forca">Força estimada</h2>
       <div class="stat-row">
@@ -1747,6 +1777,8 @@
     if (paintedAt !== null) await loadingHold(await paintedAt);
     renderReferenceBar();
     route();
+    renderDecisiveBanner();
+    window.setInterval(renderDecisiveBanner, 1000);
     loadLive();
   }
 

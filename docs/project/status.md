@@ -4486,3 +4486,133 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Ajuste da revisão (2026-11-30)**: o avaliador do dono apontou que rodar PD com `auto=true` usaria a janela da
   Série A, e que um monitor ativo seguraria os outros. Agora a fila do `watch-live-scores.yml` é uma por liga
   (`watch-live-scores-<liga>`) e a janela automática só vale para BSA; nas outras ligas vale a duração informada.
+
+## Homologação da evolução visual (PR #22): revisão e correções da etapa 1 (2026-12-02)
+
+- **Pedido do dono**: avaliar a branch `homologacao/evolucao-visual-mobile` (originalidade, funcionalidade, código e
+  beleza) e dividir as correções em 3 etapas: esta (código e integridade), depois ajuste visual com verificação no
+  navegador, depois legibilidade do JavaScript e CI.
+- **O que mudou (etapa 1)**:
+  - `live-round.css`: o visitante encostava no placar (`row-reverse` com `flex-end` empurra para a esquerda); agora o
+    placar fica simétrico na lista do Ao vivo e no Modo TV.
+  - `rounds.js`, `visual-landing.js` e o laboratório: no toque, a rodada só muda num arraste horizontal ou num toque
+    parado; deslizar na vertical sobre o gráfico rola a página sem trocar a rodada. Mouse e teclado sem mudança.
+  - `/conhecer/` sem edição: o card de partida não fica mais em "Carregando…", o CTA vira "Abrir as probabilidades ›"
+    e o texto deixa de falar em "ambiente"; "Queda" passa a "Rebaixamento", como no resto do produto.
+  - `league-live.js`: "chances" → "probabilidades" no texto visível e na legenda para leitor de tela (D-046); o Modo
+    TV das ligas abre na disputa mais indefinida do clube na edição publicada (o líder não abre em "Permanência >99,9%").
+  - Textos: "Simular cenários da rodada" no título do diálogo; "Ainda não jogou na rodada" com maiúscula.
+- **Evidência**: `node --test tests/js/*.test.js` 152/152; `tests/browser/visual-lab.cjs` 628/0; Playwright (dados
+  sintéticos, Supabase simulado): placar do visitante a 584–609 px numa coluna de 429–638 px (antes 429–453); deslize
+  vertical em 320 e 390 px rola 185 px sem trocar a rodada (antes trocava em 320 px), arraste horizontal e toque
+  continuam escolhendo a rodada; zero erro de console.
+- **Pendências do dono**:
+  - `/conhecer/` mostra Título da edição (20 mil simulações) ao lado do gráfico por rodada (`rounds.json`, menos
+    simulações) com valores diferentes para a mesma data: usar o valor da edição no último ponto ou explicar.
+  - Direção visual da `/conhecer/` (manchete gigante, rótulos numerados, gráfico decorativo): pede mockup A/B.
+  - Atribuições do G4 agora ficam dentro de um `<details>` fechado no rodapé; o gate passa (texto no HTML), mas deixam
+    de ficar visíveis.
+  - Rodapé editorial, landing, Modo TV e destaque da aba ainda sem registro em `docs/brand/BRAND_DECISIONS.md`.
+- **Próximos responsáveis**: etapa 2 (ajuste visual verificado no navegador) e etapa 3 (legibilidade do JS novo e
+  suíte WebKit no CI), na ordem, sobre esta branch; Agente 06 revisa ao fim.
+
+## Homologação da evolução visual (PR #22): etapa 2 e CI verde (2026-12-02)
+
+- **Etapa 2 (commit `0c35d80`, do dono)**: card "Seu time agora" em duas colunas no PC (sem vazio à direita); diálogo
+  "Simular cenários da rodada" com chips (Modelo atual, mandante, Empate, visitante) no lugar de 10 `<select>`, sem a
+  barra branca no título; selects do Modo TV sem corte no celular; seta em "Como é calculado"; rodapé do celular volta
+  a mostrar Explore, Transparência e Competições em duas colunas.
+  - **Evidência**: Playwright em 1280, 390 e 320 px, claro e escuro (dados sintéticos, Supabase simulado): sem rolagem
+    horizontal, zero erro de console; colunas do card 599/399 px no PC; 40 chips, marcar um chip e calcular devolve o
+    resultado; foco volta a "Simular cenários" ao fechar; selects da TV sem corte. `node --test` 152/152;
+    `visual-lab.cjs` 628/0.
+  - **Pendente da etapa 2**: mockups A/B da `/conhecer/` (não feitos); no celular os chips ficam 2×2 e "Modelo atual"
+    marcado pinta os 10 jogos de vermelho; o rótulo do chip passa duas vezes por `escapeHtml`; a caixa vazia do
+    gráfico no PC é grande para uma frase.
+- **CI do PR #22 (falhava desde `f472a70`)**:
+  - `visual-qa.yml` copiado para `infrastructure/github-workflows/` (`test_copies_match_active_workflows`).
+  - `watch-live-scores.yml`: removido o envio de `data/snapshots/live_history_*.jsonl` como artefato
+    (`test_no_workflow_uploads_data_files`, ADR-0008). Decisão do dono: o histórico durável fica só no Supabase
+    (`live_round_snapshots`); o JSONL continua sendo escrito no runner como reserva local e é descartado ao fim.
+    Runbook atualizado.
+  - **Evidência**: `pytest -q tests/unit/test_workflows.py` 62 passaram; `pytest -q tests` 1163 passaram, 6 pulados
+    (sem `fastapi` neste ambiente e CSV local).
+- **Próximos responsáveis**: Antigravity — pendências da etapa 2 e mockups A/B; GPT/Codex — etapa 3 (legibilidade do
+  JS e suíte WebKit no CI); Agente 06 — revisão final antes de sair do rascunho.
+
+## Homologação da evolução visual (PR #22): pendências da etapa 2 e mockups A/B de `/conhecer/` (2026-12-02)
+
+- **Pedido do dono**: corrigir detalhes visuais no diálogo "Simular cenários da rodada" e no card "Seu time agora"
+  (`apps/web/assets/live-round.js` e `live-round.css`), sem alterar `/conhecer/`, e entregar 2 mockups (A e B) lado a
+  lado em 390 px e 1280 px (claro e escuro) com dados fictícios para decisão.
+- **O que mudou (Parte A)**:
+  - `apps/web/assets/live-round.css`: no celular (`<= 600 px`), os chips do diálogo "Simular cenários da rodada" deixam
+    "Modelo atual" numa linha própria (`grid-column: 1 / -1`) e `Mandante / Empate / Visitante` numa linha de 3 colunas.
+  - `apps/web/assets/live-round.css`: o estado neutro marcado (`Modelo atual` com `aria-pressed="true"`) usa destaque
+    discreto (`--surface-3` e borda `--ink-faint`); o vermelho (`--signal-fill`) aparece apenas quando o usuário escolhe
+    um desfecho (`H`, `D` ou `A`).
+  - `apps/web/assets/live-round.js`: removido o `escapeHtml()` duplicado nos rótulos dos chips em `showScenario()`, já
+    que `shortName()` devolve HTML escapado.
+  - `apps/web/assets/live-round.js` e `live-round.css`: no desktop, quando ainda não há curva temporal no card "Seu time
+    agora", a coluna direita passa a agrupar posição/pontos e nota da partida (que já existiam no card) acima de um aviso
+    compacto de evolução (altura ~39 px em vez de caixa tracejada esticada).
+- **Parte B (`/conhecer/`)**: `apps/web/conhecer/` **não foi alterado**. Gerados mockups A ("Cartão direto do clube") e
+  B ("Impacto por jogo da rodada") fora do código publicado, marcados como dados fictícios, exibindo **AInda dá?**, a
+  pergunta **"Seu time ainda dá?"** e probabilidade em destaque, com capturas lado a lado em 390 px e 1280 px nos temas
+  escuro e claro.
+- **Evidência**:
+  - `node --test tests/js/*.test.js`: 152/152 passaram (0 falhas).
+  - `node tests/browser/visual-lab.cjs` (Chromium headless): 628/628 passaram (0 falhas).
+  - Playwright WebKit (`apps/web` com dados sintéticos e Supabase simulado) em `320`, `390` e `1280 px`, temas claro e
+    escuro: rolagem horizontal `0 px` na página e no diálogo; `0` erros de JavaScript; `0` ocorrências de "chance";
+    `0` escapes duplicados nos chips; em `320` e `390 px`, "Modelo atual" ocupa a primeira linha inteira (`44 px` de
+    altura) e os 3 desfechos ficam alinhados na segunda linha; estado padrão neutro sem vermelho (`rgb(44, 49, 56)` no
+    escuro, `rgb(231, 229, 221)` no claro) e vermelho (`rgb(217, 56, 30)`) só ao selecionar um resultado; caixa vazia de
+    evolução no desktop com `39 px` de altura.
+- **Pendente**:
+  - Escolha do dono entre Mockup A e Mockup B antes de implementar qualquer mudança em `apps/web/conhecer/`.
+  - Validação em aparelhos físicos Android e iOS (os testes acima são emulação Playwright).
+  - Registro das evoluções visuais pendentes em `docs/brand/BRAND_DECISIONS.md`, etapa 3 (legibilidade do JS novo e suíte
+    WebKit no CI) e revisão final do Agente 06 antes de merge na `main` ou deploy.
+
+## Homologação da evolução visual (PR #22): etapa 3 (2026-12-02)
+
+- **Contexto**: o Codex não conseguiu clonar o repositório (falha de DNS no ambiente dele); a etapa foi feita aqui.
+- **O que mudou**: `live-ux.js`, `live-round.js`, `visual-landing.js` e `live-tv.js` formatados com Prettier 3.3.3
+  (`--print-width 120`), um commit por arquivo; no Modo TV os painéis (jogos, tabela, destaque) e na landing a leitura
+  do gráfico foram divididos em partes nomeadas. `visual-qa.yml` ganhou o job `homologation` (Chromium + WebKit,
+  Playwright 1.51.0 isolado), espelhado em `infrastructure/github-workflows/`.
+- **Evidência de que nada mudou**: minificado pelo esbuild idêntico antes/depois em `live-ux.js` e `live-round.js`;
+  DOM de 26 cenários (Ao vivo 1280/390, troca de disputa, Modo TV pelo botão e pela rota, cenário com chip calculado,
+  falha 503, `/conhecer/` com e sem edição, Ao vivo e TV da Premier League e da LaLiga) idêntico byte a byte ao de
+  antes; `node --test` 152/152; `visual-lab.cjs` 628/0; CI `quality` e `visual-lab` verdes.
+- **Job `homologation` vermelho (54 falhas) — falha da suíte, não do site**: `build_synthetic_api` monta uma API falsa
+  fora do contrato (sem `points_interval_90` nos times, sem `clubs` no `rounds.json`, campos do simulador ausentes,
+  que viram "undefined"). Com o export real as mesmas rotas não têm erro nem rolagem horizontal em 320 e 375 px.
+  Até a suíte usar dados no formato do export, ela não serve de evidência de Safari/WebKit.
+- **Pendente**: corrigir os dados da suíte; decisões do dono listadas na entrada anterior; revisão dos Agentes 00 e 06
+  antes de publicar.
+
+## Homologação da evolução visual (PR #22): decisões do dono e suíte WebKit no contrato (2026-12-02)
+
+- **Decisões do dono** (registradas em `docs/brand/BRAND_DECISIONS.md`): publicar hoje, com cuidado, só depois do
+  fim dos jogos do dia e com o CI verde; D-056 (rodapé editorial, atribuições recolhidas em "Fontes dos dados,
+  licenças e escudos"); D-057 (Modo TV e chips no diálogo de cenários); D-058 (gráfico da `/conhecer/` usa o valor da
+  edição na rodada da edição); D-059 (mockup B da `/conhecer/` escolhido, implementação pendente das capturas).
+  Migração 0010 (histórico do Ao vivo) confirmada pelo dono como aplicada no Supabase.
+- **O que mudou**:
+  - `apps/web/assets/visual-landing.js` (`fa7410c`): `withEditionValues` troca, só na rodada com a data da edição, os
+    valores de título, G4 e rebaixamento pelos da edição.
+  - `tests/browser/homologation_suite.py` (`5c9a2bc`): sai a API falsa escrita à mão; a suíte gera os dados com
+    `build_snapshot`, `build_round_review` e `export_static_api` sobre a história sintética de `tests/fixtures`
+    (400 e 120 simulações, cerca de 15 s) e passa a reprovar "undefined" e "NaN" no texto da página. O job
+    `homologation` instala o pacote (`pip install -e .`) e roda a suíte como módulo; espelhado em `infrastructure/`.
+- **Evidência local**: `/conhecer/` em 320/390/1280 px, escuro e claro, nas três disputas: destaque e último ponto do
+  gráfico iguais (69,6%, >99,9%, 0,0% no clube sintético), sem rolagem horizontal nem erro; `node --test` 152/152;
+  `ruff` e `pytest -q` 1163 passados; site montado pela suíte percorrido em Chromium (11 rotas, 320 a 1920 px,
+  88 verificações, 0 falhas). WebKit não roda neste ambiente: a evidência de Safari é o job `homologation` do CI.
+- **CI em `5c9a2bc`**: `quality`, `visual-lab` e `homologation` verdes. A suíte de homologação passou em 198/198
+  rotas do app (Chromium e WebKit, 320 a 1920 px, escuro e claro) e 36/36 no laboratório, com 0 falhas.
+- **Pendente**: revisão dos Agentes 00 e 06; publicação depois dos jogos do dia (a `publish-site` roda sozinha às
+  04:47 e 09:17 UTC a partir da `main`, então o merge só entra depois do fim da rodada); implementação do mockup B
+  quando o dono mandar as capturas.

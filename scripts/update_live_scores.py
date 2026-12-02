@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -40,6 +41,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = "live_round_scores"
+HISTORY_TABLE = "live_round_snapshots"
 STATUSES = ("scheduled", "live", "ht", "finished")
 MATCH_ID = re.compile(r"^(\d{4})-[a-z0-9-]+$")
 SCORE = re.compile(r"^\s*(\d{1,2})\s*[-x×:]\s*(\d{1,2})\s*$", re.IGNORECASE)
@@ -59,12 +61,28 @@ LIVE_LEAGUES = {
 REHEARSAL_COMPETITIONS = ("BSA", "PL", "PD", "SA", "BL1", "FL1", "CL", "DED", "PPL", "ELC")
 PREDICTIONS_URL = "https://vitorbsp.github.io/aindada/data/api/seasons/2026/predictions.json"
 SOURCE_STATUS = {"IN_PLAY": "live", "LIVE": "live", "PAUSED": "ht", "FINISHED": "finished"}
+NON_PLAYING_SOURCE_STATUS = {
+    "POSTPONED": "postponed",
+    "SUSPENDED": "suspended",
+    "CANCELLED": "cancelled",
+}
 FIRST_HALF_END = 48
 HALF_TIME_BREAK = 15
 LAST_MINUTE = 95
 LIVE_SOURCES = ("football-data", "off", "manual")
 DEFAULT_STATE_FILE = ROOT / "data" / "snapshots" / "live_manual_locks.json"
+DEFAULT_HISTORY_DIR = ROOT / "data" / "snapshots"
 DEFAULT_GOAL_WINDOW_SECONDS = 90
+DEFAULT_HEARTBEAT_SECONDS = 60
+DEFAULT_STALE_AFTER_SECONDS = 180
+FRESHNESS_STATES = (
+    "connected_fresh",
+    "connected_stale_scores",
+    "source_unavailable",
+    "last_valid_cached",
+    "round_not_started",
+    "round_finished",
+)
 ESPN_LEAGUES = {"BSA": "bra.1", "PL": "eng.1", "PD": "esp.1"}
 ESPN_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/scoreboard"
 ESPN_ALIASES = {
@@ -365,10 +383,16 @@ def football_data_scores(
     scores: list[LiveScore] = []
     notes: list[str] = []
     for match in payload.get("matches", []):
-        status = SOURCE_STATUS.get(str(match.get("status")))
+        raw_status = str(match.get("status") or "")
+        known = by_source.get(str(match.get("id")))
+        non_playing = NON_PLAYING_SOURCE_STATUS.get(raw_status)
+        if non_playing is not None:
+            if known is not None:
+                notes.append(f"{known['match_id']}: fonte informou status {non_playing} (sem placar fabricado)")
+            continue
+        status = SOURCE_STATUS.get(raw_status)
         if status is None:
             continue
-        known = by_source.get(str(match.get("id")))
         label = f"{(match.get('homeTeam') or {}).get('name')} x {(match.get('awayTeam') or {}).get('name')}"
         if known is None or known.get("round") is None:
             notes.append(f"fonte {match.get('id')} ({label}): fora do snapshot publicado, ignorado")
@@ -771,6 +795,279 @@ def compare_shadow_sources(
     return lines
 
 
+def _parse_iso_utc(raw: Any) -> datetime | None:
+    if not raw or not isinstance(raw, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def extract_source_updated_at(payload: Mapping[str, Any], source_ids: set[str] | None = None) -> str | None:
+    """Maior `lastUpdated` válido informado pela fonte para os jogos da rodada; nunca inventa horário."""
+    stamps: list[datetime] = []
+    for match in payload.get("matches", []):
+        if source_ids is not None and str(match.get("id")) not in source_ids:
+            continue
+        parsed = _parse_iso_utc(match.get("lastUpdated"))
+        if parsed is not None:
+            stamps.append(parsed.astimezone(UTC))
+    if not stamps:
+        return None
+    return max(stamps).isoformat()
+
+
+def extract_snapshot_metadata(predictions: Mapping[str, Any]) -> dict[str, Any]:
+    """Extrai versões de dados/modelo e parâmetros do snapshot publicado para rastreabilidade (P03)."""
+    model_raw = predictions.get("model")
+    data_raw = predictions.get("data")
+    model_info = model_raw if isinstance(model_raw, Mapping) else {}
+    data_info = data_raw if isinstance(data_raw, Mapping) else {}
+    return {
+        "data_version": predictions.get("data_version") or data_info.get("version"),
+        "model_version": predictions.get("model_version") or model_info.get("model_version"),
+        "snapshot_generated_at": predictions.get("generated_at"),
+        "n_simulations": predictions.get("n_simulations"),
+        "seed": predictions.get("seed"),
+    }
+
+
+def classify_freshness(
+    round_matches: Sequence[Mapping[str, Any]],
+    *,
+    observed_at: datetime | None,
+    fetched_at: datetime | None,
+    source_ok: bool,
+    now: datetime,
+    stale_after_seconds: int = DEFAULT_STALE_AFTER_SECONDS,
+) -> str:
+    """Critério explícito de estado de conexão e atualidade dos placares (P02)."""
+    statuses = [str(item.get("status") or "scheduled") for item in round_matches]
+    if not source_ok:
+        return "last_valid_cached" if observed_at is not None else "source_unavailable"
+    if statuses and all(status in ("scheduled", "postponed") for status in statuses):
+        return "round_not_started"
+    if (
+        statuses
+        and all(status in ("finished", "cancelled", "postponed") for status in statuses)
+        and any(status == "finished" for status in statuses)
+    ):
+        return "round_finished"
+    if observed_at is None or fetched_at is None:
+        return "connected_stale_scores"
+    age_seconds = (now - observed_at).total_seconds()
+    if age_seconds > stale_after_seconds:
+        return "connected_stale_scores"
+    return "connected_fresh"
+
+
+@dataclass(frozen=True)
+class HistoryClient:
+    base_url: str
+    service_key: str
+    send: Sender = urllib_sender
+
+    def _headers(self, prefer: str) -> dict[str, str]:
+        return {
+            "apikey": self.service_key,
+            "Authorization": f"Bearer {self.service_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Prefer": prefer,
+        }
+
+    def _url(self, query: Mapping[str, str]) -> str:
+        return f"{self.base_url.rstrip('/')}/rest/v1/{HISTORY_TABLE}?{urllib.parse.urlencode(query)}"
+
+    def insert(self, snapshot: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Insere observação imutável de forma idempotente (`on_conflict=idempotency_key`)."""
+        body = json.dumps(dict(snapshot), ensure_ascii=False).encode("utf-8")
+        status, text = self.send(
+            "POST",
+            self._url({"on_conflict": "idempotency_key"}),
+            self._headers("resolution=ignore-duplicates,return=representation"),
+            body,
+        )
+        if status >= 300:
+            raise RuntimeError(f"{HISTORY_TABLE}: HTTP {status}: {text[:300]}")
+        return list(json.loads(text) or []) if text.strip() else []
+
+    def fetch_history(
+        self,
+        competition: str,
+        season: int,
+        round_number: int,
+        *,
+        after_id: int = 0,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        query: dict[str, str] = {
+            "competition": f"eq.{competition}",
+            "season": f"eq.{season}",
+            "round": f"eq.{round_number}",
+            "order": "id.asc",
+            "limit": str(limit),
+            "offset": str(offset),
+        }
+        if after_id > 0:
+            query["id"] = f"gt.{after_id}"
+        status, text = self.send("GET", self._url(query), self._headers("count=none"), None)
+        if status >= 300:
+            raise RuntimeError(f"{HISTORY_TABLE}: HTTP {status}: {text[:300]}")
+        return list(json.loads(text) or []) if text.strip() else []
+
+    def fetch_latest(self, competition: str, season: int, round_number: int) -> dict[str, Any] | None:
+        query = {
+            "competition": f"eq.{competition}",
+            "season": f"eq.{season}",
+            "round": f"eq.{round_number}",
+            "order": "id.desc",
+            "limit": "1",
+        }
+        status, text = self.send("GET", self._url(query), self._headers("count=none"), None)
+        if status >= 300:
+            raise RuntimeError(f"{HISTORY_TABLE}: HTTP {status}: {text[:300]}")
+        rows = list(json.loads(text) or []) if text.strip() else []
+        return dict(rows[0]) if rows else None
+
+
+class RoundHistoryRecorder:
+    """Constrói observações imutáveis, deduplicadas e idempotentes do estado intrarrodada (P03)."""
+
+    def __init__(
+        self,
+        competition: str,
+        season: int,
+        round_number: int,
+        snapshot_meta: Mapping[str, Any],
+        *,
+        heartbeat_seconds: int = DEFAULT_HEARTBEAT_SECONDS,
+        history_file: Path | None = None,
+    ) -> None:
+        self.competition = competition
+        self.season = season
+        self.round_number = round_number
+        self.snapshot_meta = dict(snapshot_meta)
+        self.heartbeat_seconds = max(1, heartbeat_seconds)
+        self.history_file = history_file
+        self.last_state_hash: str | None = None
+        self.last_observed_at: datetime | None = None
+        self.last_matches: dict[str, dict[str, Any]] = {}
+
+    @staticmethod
+    def _canonical_matches(matches: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        normalized = [
+            {
+                "match_id": str(item["match_id"]),
+                "status": str(item.get("status") or "scheduled"),
+                "home_goals": item.get("home_goals"),
+                "away_goals": item.get("away_goals"),
+                "minute": item.get("minute"),
+                "origin": str(item.get("origin") or "automatic"),
+                "source_updated_at": item.get("source_updated_at"),
+            }
+            for item in matches
+        ]
+        return sorted(normalized, key=lambda item: item["match_id"])
+
+    @staticmethod
+    def _sporting_hash(canonical: Sequence[Mapping[str, Any]]) -> str:
+        core = [
+            {
+                "match_id": item["match_id"],
+                "status": item["status"],
+                "home_goals": item["home_goals"],
+                "away_goals": item["away_goals"],
+                "minute": item["minute"],
+                "origin": item["origin"],
+            }
+            for item in canonical
+        ]
+        encoded = json.dumps(core, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    def _is_correction(self, canonical: Sequence[Mapping[str, Any]]) -> bool:
+        for item in canonical:
+            prev = self.last_matches.get(item["match_id"])
+            if prev is None:
+                continue
+            prev_rank = STATUS_RANK.get(str(prev.get("status")), 0)
+            curr_rank = STATUS_RANK.get(str(item.get("status")), 0)
+            if curr_rank < prev_rank:
+                return True
+            if (item.get("home_goals") or 0) < (prev.get("home_goals") or 0) or (item.get("away_goals") or 0) < (
+                prev.get("away_goals") or 0
+            ):
+                return True
+        return False
+
+    def build_observation(
+        self,
+        matches: Sequence[Mapping[str, Any]],
+        *,
+        observed_at: datetime,
+        source: str = "football-data",
+        source_updated_at: str | None = None,
+        kind: str | None = None,
+        probabilities: Mapping[str, Any] | None = None,
+        calculated_at: datetime | None = None,
+    ) -> dict[str, Any] | None:
+        canonical = self._canonical_matches(matches)
+        state_hash = self._sporting_hash(canonical)
+        if kind == "baseline":
+            obs_kind = "baseline"
+            bucket = "baseline"
+        elif self.last_state_hash is None or state_hash != self.last_state_hash:
+            obs_kind = kind or ("correction" if self._is_correction(canonical) else "change")
+            bucket = observed_at.astimezone(UTC).isoformat()
+        else:
+            if (
+                self.last_observed_at is not None
+                and (observed_at - self.last_observed_at).total_seconds() < self.heartbeat_seconds
+            ):
+                return None
+            obs_kind = "heartbeat"
+            bucket = str(int(observed_at.timestamp() // self.heartbeat_seconds))
+        key_raw = f"{self.competition}:{self.season}:{self.round_number}:{obs_kind}:{state_hash}:{bucket}"
+        idempotency_key = hashlib.sha256(key_raw.encode("utf-8")).hexdigest()
+        gap_seconds = (
+            max(0, int((observed_at - self.last_observed_at).total_seconds()))
+            if self.last_observed_at is not None
+            else None
+        )
+        record: dict[str, Any] = {
+            "idempotency_key": idempotency_key,
+            "competition": self.competition,
+            "season": self.season,
+            "round": self.round_number,
+            "observation_kind": obs_kind,
+            "source": source,
+            "source_updated_at": source_updated_at,
+            "observed_at": observed_at.astimezone(UTC).isoformat(),
+            "calculated_at": calculated_at.astimezone(UTC).isoformat() if calculated_at else None,
+            "data_version": self.snapshot_meta.get("data_version"),
+            "model_version": self.snapshot_meta.get("model_version"),
+            "snapshot_generated_at": self.snapshot_meta.get("snapshot_generated_at"),
+            "n_simulations": self.snapshot_meta.get("n_simulations"),
+            "seed": self.snapshot_meta.get("seed"),
+            "matches": canonical,
+            "probabilities": dict(probabilities) if probabilities is not None else None,
+            "state_hash": state_hash,
+            "gap_seconds": gap_seconds,
+        }
+        self.last_state_hash = state_hash
+        self.last_observed_at = observed_at
+        self.last_matches = {item["match_id"]: item for item in canonical}
+        if self.history_file is not None:
+            self.history_file.parent.mkdir(parents=True, exist_ok=True)
+            with self.history_file.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        return record
+
+
 def watch(
     arguments: argparse.Namespace,
     environ: Mapping[str, str],
@@ -821,15 +1118,53 @@ def watch(
     )
     labels: dict[str, str] = {}
     stabilizer = ScoreStabilizer(goal_confirmations=goal_confirmations, goal_window_seconds=goal_window)
+    season = int(predictions.get("season", arguments.season))
     if not arguments.dry_run:
-        season = int(predictions.get("season", arguments.season))
         stabilizer.seed(client.list(season, league[0] if league else None))
     sent: dict[str, dict[str, Any]] = {key: score.as_row() for key, score in stabilizer.accepted.items()}
     seen_notes: set[str] = set()
+    history_enabled = bool(getattr(arguments, "history", False) or environ.get("LIVE_HISTORY_ENABLED") == "1")
+    history_file_arg = getattr(arguments, "history_file", None) or environ.get("LIVE_HISTORY_FILE")
+    history_heartbeat = int(
+        getattr(arguments, "history_heartbeat", None)
+        or environ.get("LIVE_HISTORY_HEARTBEAT_SECONDS")
+        or DEFAULT_HEARTBEAT_SECONDS
+    )
+    history_client = HistoryClient(base_url, service_key, send) if (history_enabled and not arguments.dry_run) else None
+    round_entries = predictions.get("remaining", []) if league is not None else predictions.get("matches", [])
+    open_rounds = [
+        int(entry["round"])
+        for entry in round_entries
+        if entry.get("round") is not None and entry.get("status") not in ("finished", "cancelled")
+    ]
+    active_round = min(open_rounds) if open_rounds else None
+    history_file = (
+        Path(history_file_arg)
+        if history_file_arg
+        else (
+            DEFAULT_HISTORY_DIR / f"live_history_{site_code}_{season}_r{active_round}.jsonl"
+            if (history_enabled and active_round is not None)
+            else None
+        )
+    )
+    recorder: RoundHistoryRecorder | None = None
+    if (history_enabled or history_file is not None) and active_round is not None and not rehearsal:
+        try:
+            recorder = RoundHistoryRecorder(
+                site_code,
+                season,
+                active_round,
+                extract_snapshot_metadata(predictions),
+                heartbeat_seconds=history_heartbeat,
+                history_file=history_file,
+            )
+        except Exception as history_error:
+            output(f"aviso (histórico desligado): {history_error}")
     while True:
         now = clock()
         try:
             fd_scores: list[LiveScore] = []
+            payload: Mapping[str, Any] = {}
             if token:
                 payload = fetch_football_data(token, now, send, arguments.competition)
                 if rehearsal:
@@ -866,6 +1201,31 @@ def watch(
                 output(
                     f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} nenhum jogo de {arguments.competition} em andamento"
                 )
+            if recorder is not None:
+                try:
+                    source_by_match_id = _per_match_source_updated(payload, round_entries, active_round)
+                    round_snapshot_matches = _build_round_history_matches(
+                        round_entries,
+                        active_round,
+                        stabilizer.accepted,
+                        manual_locks,
+                        source_by_match_id,
+                    )
+                    source_updated = extract_source_updated_at(payload)
+                    obs_source = "mixed" if manual_locks else "football-data"
+                    obs = recorder.build_observation(
+                        round_snapshot_matches,
+                        observed_at=now,
+                        source=obs_source,
+                        source_updated_at=source_updated,
+                    )
+                    if obs is not None and history_client is not None:
+                        try:
+                            history_client.insert(obs)
+                        except RuntimeError as history_error:
+                            output(f"aviso (histórico Supabase): {history_error}")
+                except Exception as history_error:
+                    output(f"aviso (histórico): {type(history_error).__name__}: {history_error}")
             if shadow_espn and arguments.competition in ESPN_LEAGUES:
                 try:
                     espn_payload = fetch_espn(arguments.competition, send)
@@ -895,11 +1255,101 @@ def watch(
         sleep(arguments.interval)
 
 
+def _per_match_source_updated(
+    payload: Mapping[str, Any],
+    round_entries: Sequence[Mapping[str, Any]],
+    active_round: int | None,
+) -> dict[str, str | None]:
+    if active_round is None or not payload:
+        return {}
+    by_source_id = {
+        str(entry["source_match_id"]): str(entry["match_id"])
+        for entry in round_entries
+        if entry.get("round") == active_round and entry.get("source_match_id") is not None
+    }
+    result: dict[str, str | None] = {}
+    for match in payload.get("matches", []):
+        match_id = by_source_id.get(str(match.get("id")))
+        if match_id is None:
+            continue
+        parsed = _parse_iso_utc(match.get("lastUpdated"))
+        result[match_id] = parsed.astimezone(UTC).isoformat() if parsed is not None else None
+    return result
+
+
+def _build_round_history_matches(
+    round_entries: Sequence[Mapping[str, Any]],
+    active_round: int | None,
+    accepted: Mapping[str, LiveScore],
+    manual_locks: Mapping[str, Mapping[str, Any]],
+    source_by_match_id: Mapping[str, str | None],
+) -> list[dict[str, Any]]:
+    matches: list[dict[str, Any]] = []
+    for entry in round_entries:
+        if entry.get("round") != active_round:
+            continue
+        match_id = str(entry["match_id"])
+        if entry.get("status") == "finished":
+            matches.append(
+                {
+                    "match_id": match_id,
+                    "status": "finished",
+                    "home_goals": entry.get("home_goals"),
+                    "away_goals": entry.get("away_goals"),
+                    "minute": None,
+                    "origin": "snapshot",
+                    "source_updated_at": None,
+                }
+            )
+            continue
+        lock = manual_locks.get(match_id)
+        if lock is not None:
+            matches.append(
+                {
+                    "match_id": match_id,
+                    "status": lock.get("status", "scheduled"),
+                    "home_goals": lock.get("home_goals"),
+                    "away_goals": lock.get("away_goals"),
+                    "minute": None,
+                    "origin": "manual",
+                    "source_updated_at": None,
+                }
+            )
+            continue
+        live_row = accepted.get(match_id)
+        if live_row is not None:
+            matches.append(
+                {
+                    "match_id": match_id,
+                    "status": live_row.status,
+                    "home_goals": live_row.home_goals,
+                    "away_goals": live_row.away_goals,
+                    "minute": live_row.minute,
+                    "origin": "automatic",
+                    "source_updated_at": source_by_match_id.get(match_id),
+                }
+            )
+            continue
+        matches.append(
+            {
+                "match_id": match_id,
+                "status": str(entry.get("status") or "scheduled"),
+                "home_goals": None,
+                "away_goals": None,
+                "minute": None,
+                "origin": "snapshot",
+                "source_updated_at": source_by_match_id.get(match_id),
+            }
+        )
+    return matches
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Placares do modo Ao vivo (live_round_scores).")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--match", help="match_id do snapshot, ex.: 2026-palmeiras-flamengo")
     action.add_argument("--release", help="libera trava manual (origin: manual) de um match_id ou 'all'")
+    action.add_argument("--backfill-history", help="reenvia arquivo JSONL de histórico para live_round_snapshots")
     action.add_argument("--from-json", help="arquivo JSON local com vários jogos")
     action.add_argument(
         "--init-round", type=int, help="cria a rodada inteira como scheduled (precisa de --predictions)"
@@ -937,6 +1387,17 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help="janela em segundos para confirmação de gol no --watch (padrão: 90)",
     )
+    parser.add_argument(
+        "--history",
+        action="store_true",
+        help="no --watch, grava histórico imutável intrarrodada (live_round_snapshots + JSONL local)",
+    )
+    parser.add_argument("--history-file", help="arquivo JSONL local para histórico intrarrodada")
+    parser.add_argument(
+        "--history-heartbeat",
+        type=int,
+        help="segundos mínimos entre observações repetidas sem mudança de estado (padrão: 60)",
+    )
     parser.add_argument("--state-file", help="arquivo local de travas manuais (origin: manual)")
     parser.add_argument("--score", help="placar mandante-visitante, ex.: 1-0")
     parser.add_argument("--status", choices=STATUSES, help="scheduled, live, ht (intervalo) ou finished")
@@ -963,6 +1424,20 @@ def planned_scores(arguments: argparse.Namespace) -> tuple[list[LiveScore], bool
     return round_from_predictions(read_json(arguments.predictions), arguments.init_round), True
 
 
+def backfill_history(path: Path, client: HistoryClient) -> int:
+    if not path.is_file():
+        raise LiveScoreError(f"arquivo de histórico não encontrado: {path}")
+    sent_count = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        record = json.loads(stripped)
+        client.insert(record)
+        sent_count += 1
+    return sent_count
+
+
 def run(arguments: argparse.Namespace, environ: Mapping[str, str], send: Sender = urllib_sender) -> list[str]:
     state_file = resolve_state_file(arguments, environ)
     if getattr(arguments, "release", None):
@@ -972,9 +1447,10 @@ def run(arguments: argparse.Namespace, environ: Mapping[str, str], send: Sender 
             if released
             else [f"nenhuma trava manual ativa para {arguments.release}"]
         )
+    backfill_path = getattr(arguments, "backfill_history", None)
     scores: list[LiveScore] = []
     keep_existing = False
-    if not arguments.list:
+    if not arguments.list and not backfill_path:
         scores, keep_existing = planned_scores(arguments)
         if arguments.dry_run:
             return [json.dumps(score.as_row(), ensure_ascii=False) for score in scores]
@@ -982,6 +1458,9 @@ def run(arguments: argparse.Namespace, environ: Mapping[str, str], send: Sender 
     service_key = environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
     if not base_url or not service_key:
         raise LiveScoreError("defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY (ambiente ou .env)")
+    if backfill_path:
+        count = backfill_history(Path(backfill_path), HistoryClient(base_url, service_key, send))
+        return [f"{count} observação(ões) reenviada(s) para {HISTORY_TABLE}"]
     client = LiveClient(base_url, service_key, send)
     if arguments.list:
         return [describe(row) for row in client.list(arguments.season)] or ["(tabela vazia)"]
@@ -994,10 +1473,11 @@ def run(arguments: argparse.Namespace, environ: Mapping[str, str], send: Sender 
     written = client.upsert(scores, keep_existing=keep_existing)
     if arguments.match and written:
         mark_manual_lock(state_file, scores[0], datetime.now(UTC))
-        return [f"{describe(row)} [origin: manual]" for row in written]
-    lines = [describe(row) for row in written]
-    if keep_existing and len(written) < len(scores):
-        lines.append(f"{len(scores) - len(written)} jogo(s) já estavam na tabela e não foram alterados")
+        lines = [f"{describe(row)} [origin: manual]" for row in written]
+    else:
+        lines = [describe(row) for row in written]
+        if keep_existing and len(written) < len(scores):
+            lines.append(f"{len(scores) - len(written)} jogo(s) já estavam na tabela e não foram alterados")
     return lines
 
 

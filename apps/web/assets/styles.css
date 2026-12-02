@@ -823,6 +823,12 @@ main p.state-text { margin: 0; max-width: 40ch; font-family: var(--sans); font-s
   table:has(td.pos) td.pos + td, table:has(td.pos) th:first-child + th { max-width: 84px; }
   main h1.screen-title { font-size: 24px; }
 }
+@media (max-width: 360px) {
+  .brand img { height: 22px; }
+  .masthead-inner { gap: 4px; }
+  .league-chip { max-width: 102px; padding: 0 6px 0 8px; }
+  .masthead-tools { gap: 4px; }
+}
 a.mc-team { text-decoration: none; }
 .round-mc .mc-team > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; }
 /* No claro, #D9381E sobre o fundo dá 4,43:1: links curtos ficam em tinta, com o vermelho só no sublinhado. */
@@ -1039,3 +1045,35 @@ main .privacy-section p, main .privacy-summary p { font-family: var(--sans); fon
 .tabbar-item.is-live::after { content: ""; position: absolute; top: 7px; left: calc(50% + 7px); width: 9px; height: 9px; border-radius: 50%; background: var(--live); border: 2px solid var(--surface); animation: live-tab-pulse 1.6s ease-out infinite; }
 .tabbar-item.is-live[aria-current="page"]::before { background: var(--live); }
 @media (prefers-reduced-motion: reduce) { .live-tab-dot, .tabbar-item.is-live::after { animation: none; } }
+
+.site-footer-v2 { display:block; padding-block:28px 16px; }
+.site-footer-v2 .footer-grid { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr)); gap:22px; }
+.site-footer-v2 .footer-brand { display:flex; align-items:center; gap:8px; font-size:23px; color:var(--ink); letter-spacing:-.04em; }
+.site-footer-v2 .footer-intro p { font-size:13px; margin:10px 0; max-width:30ch; }
+.site-footer-v2 .footer-principle { font-weight:700; color:var(--signal); }
+.site-footer-v2 nav { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+.site-footer-v2 nav h2 { margin:0 0 4px; padding:0; border:0; font:750 13px var(--sans); color:var(--ink); }
+.site-footer-v2 nav a { font-size:13px; line-height:1.5; text-decoration:none; padding:3px 0; }
+.site-footer-v2 nav a:hover { text-decoration:underline; }
+.site-footer-v2 .footer-credits { border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); margin:20px 0 12px; padding:10px 0; font-size:12px; }
+.site-footer-v2 .footer-credits summary { cursor:pointer; min-height:36px; align-content:center; }
+
+.site-footer-v2 .footer-brand img { width:auto; height:30px; }
+.site-footer-v2 .footer-brand .logo-light { display:none; }
+:root[data-theme="light"] .site-footer-v2 .footer-brand .logo-light { display:block; }
+:root[data-theme="light"] .site-footer-v2 .footer-brand .logo-dark { display:none; }
+.site-footer-v2 .footer-editorial-title { font-size:clamp(24px,3vw,38px); font-weight:850; line-height:1.08; letter-spacing:-.035em; color:var(--ink); max-width:none; }
+.site-footer-v2 .footer-editorial-cta { display:inline-flex; min-height:44px; padding-inline:12px; font-size:13px; margin-top:8px; }
+.site-footer-v2 nav a { min-height:32px; display:inline-flex; align-items:center; }
+.site-footer-v2 .footer-credits summary { min-height:44px; }
+.site-footer-v2 .footer-principle { color:var(--ink-soft); }
+.hero-number strong { font-size:clamp(42px,8vw,56px); }
+.team-hero .hero-grid { align-items:center; }
+@media(max-width:720px) {
+  .site-footer-v2 .footer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 12px; }
+  .site-footer-v2 .footer-editorial-title { font-size:24px; }
+  .site-footer-v2 .footer-intro { grid-column:1/-1; }
+  .site-footer-v2 .footer-grid > nav:last-of-type { grid-column:1/-1; flex-direction:row; flex-wrap:wrap; gap:4px 12px; }
+  .site-footer-v2 .footer-grid > nav:last-of-type h2 { flex-basis:100%; }
+  .site-footer-v2 nav a { min-height:44px; }
+}
