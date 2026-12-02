@@ -132,7 +132,7 @@ main .live-personal p, main .live-extensions p { font-family:var(--sans); font-s
 .live-personal-summary > div { border-top:1px solid var(--rule); padding:8px 0; color:var(--ink-soft); font-size:12px; }
 .live-personal-summary strong { display:block; color:var(--ink); font-size:20px; font-variant-numeric:tabular-nums; }
 .live-personal .live-refresh { width:100%; }
-.live-extensions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:0 0 18px; }
+.live-extensions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:14px; margin:0 0 18px; }
 .live-extensions > section { background:var(--surface); border:1px solid var(--rule); padding:14px; border-radius:var(--radius-card,16px); min-width:0; }
 main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8px; border:0; padding:0; }
 .live-event-list, .live-radar-list { list-style:none; padding:0; margin:0; }

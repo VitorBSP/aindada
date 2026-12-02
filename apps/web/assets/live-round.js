@@ -450,7 +450,7 @@
   async function fetchLiveRows(season) {
     const { supabaseUrl, supabaseAnonKey } = config();
     if (!supabaseUrl || !supabaseAnonKey) throw new Error("sem servidor");
-    const url = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/live_round_scores?season=eq.${encodeURIComponent(season)}&select=season,round,match_id,home_goals,away_goals,minute,status,updated_at`;
+    const url = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/live_round_scores?season=eq.${encodeURIComponent(season)}&competition=eq.serie-a&select=season,round,match_id,home_goals,away_goals,minute,status,updated_at`;
     const response = await fetch(url, { cache: "no-store", headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}`, Accept: "application/json" } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const rows = await response.json();
@@ -590,7 +590,7 @@
         const match = matchById.get(event.matchId);
         if (!match) return "";
         return `<li><time datetime="${new Date(event.at).toISOString()}">${brasiliaTime(event.at)}${Number.isInteger(event.minute) ? ` · ${event.minute}'` : ""}</time><strong>${longName(match.home_id)} × ${longName(match.away_id)}${event.score ? ` · ${escapeHtml(event.score)}` : ""}</strong><span>${escapeHtml(event.label)}</span></li>`;
-      }).join("")}</ul>` : `<p class="note">${controller.historyAvailable ? "Nenhuma mudança observada neste recorte." : "Histórico central indisponível. A linha do tempo será preenchida quando estiver acessível."}</p>`;
+      }).join("")}</ul>` : `<p class="note">${controller.historyAvailable ? "Aguardando os primeiros lances da rodada (gols e mudanças de placar aparecem aqui)." : "Histórico central indisponível. A linha do tempo será preenchida quando estiver acessível."}</p>`;
       const list = slot.querySelector(".live-event-list");
       if (list) list.scrollTop = oldScroll;
       updateReplayAvailability();
