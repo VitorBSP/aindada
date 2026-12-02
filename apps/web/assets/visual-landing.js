@@ -17,7 +17,8 @@
     return new Set(parts.includes("todos")?names:names.filter(name=>parts.includes(name)));
   }
   let activeEffects=experiments?effectSet(params.get("efeitos")):new Set();
-  let data=null,clubId="",metric="title",selected=[],roundIndex=0,lastValue=null,lastScenario=null,pointer=null;
+  let data=null,clubId="",metric="title",selected=[],roundIndex=0,lastValue=null,lastScenario=null,pointer=null,chartWidth=0;
+  let chartGeometry={width:640,left:44,right:20};
   function effects(next){
     activeEffects=new Set(next);
     for(const name of names){
@@ -69,7 +70,11 @@
     $("compare-count").textContent=`${selected.length}/4 clubes`;
     $("comparison-options").querySelectorAll("input").forEach(control=>control.addEventListener("change",()=>{
       if(control.checked&&selected.length===4){control.checked=false;$("compare-count").textContent="Limite de quatro clubes";return;}
-      selected=control.checked?[...selected,control.dataset.club]:selected.filter(id=>id!==control.dataset.club);renderComparison();drawChart();
+      const focused=control.dataset.club;
+      selected=control.checked?[...selected,focused]:selected.filter(id=>id!==focused);
+      renderComparison();
+      [...$("comparison-options").querySelectorAll("input")].find(input=>input.dataset.club===focused)?.focus({preventScroll:true});
+      drawChart();
     }));
   }
   function series(){
@@ -79,7 +84,10 @@
     const rows=data.rounds,svg=$("history-chart");
     if(!rows.length){$("history-empty").hidden=false;$("history-content").hidden=true;return;}
     $("history-empty").hidden=true;$("history-content").hidden=false;
-    const w=640,h=240,left=44,right=20,top=14,bottom=32;
+    const w=Math.max(240,Math.round(svg.clientWidth||640)),h=w<480?190:240,left=w<480?36:44,right=18,top=16,bottom=28;
+    chartWidth=w;
+    chartGeometry={width:w,left,right};
+    svg.setAttribute("viewBox",`0 0 ${w} ${h}`);
     const x=index=>left+(w-left-right)*(rows.length===1?.5:index/(rows.length-1)),y=value=>top+(1-value)*(h-top-bottom);
     const lines=series(),current=getRound(),previous=rows[roundIndex-1];
     const previousValues=[...$("chart-values").querySelectorAll("[data-series]")].map(node=>[node.dataset.series,node.dataset.value===""?null:Number(node.dataset.value)]),before=new Map(previousValues);
@@ -92,7 +100,8 @@
     if(animate)$("chart-values").querySelectorAll("[data-series]").forEach(el=>{const line=lines.find(line=>line.id===el.dataset.series);const value=line.values[roundIndex];if(Number.isFinite(before.get(line.id)))visual.animate(el,value,pct,{from:before.get(line.id)});});
     const grid=[0,.25,.5,.75,1].map(v=>`<line x1="${left}" x2="${w-right}" y1="${y(v)}" y2="${y(v)}" class="landing-axis"/><text x="${left-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`).join("");
     const paths=lines.map(line=>visual.split(line.values).map(segment=>segment.length===1?`<circle cx="${x(segment[0].index)}" cy="${y(segment[0].value)}" r="3" fill="var(${colors[line.index]})"/>`:`<polyline points="${segment.map(p=>`${x(p.index)},${y(p.value)}`).join(" ")}" fill="none" stroke="var(${colors[line.index]})" stroke-width="3" stroke-dasharray="${dashes[line.index]}" stroke-linejoin="round"/>`).join("")).join("");
-    const ticks=rows.map((row,i)=>rows.length<=8||i===0||i===rows.length-1||i%Math.ceil(rows.length/6)===0?`<text x="${x(i)}" y="${h-9}" text-anchor="middle">R${row.round_number}</text>`:"").join("");
+    const tickStep=Math.max(1,Math.ceil((rows.length-1)/(w<360?4:w<480?5:7)));
+    const ticks=rows.map((row,i)=>i===0||i===rows.length-1||(i%tickStep===0&&rows.length-1-i>=tickStep*.65)?`<text x="${x(i)}" y="${h-9}" text-anchor="middle">R${row.round_number}</text>`:"").join("");
     const dots=lines.map(line=>visual.probability(line.values[roundIndex])?`<circle cx="${x(roundIndex)}" cy="${y(line.values[roundIndex])}" r="5" stroke="var(${colors[line.index]})" stroke-width="3" fill="var(--surface)"/>`:"").join("");
     svg.innerHTML=grid+ticks+paths+`<line x1="${x(roundIndex)}" x2="${x(roundIndex)}" y1="${top}" y2="${h-bottom}" class="landing-cross"/>`+dots;
     const description=`Rodada ${current.round_number} · ${lines.map(line=>`${line.name}: ${pct(line.values[roundIndex])}`).join(" · ")}`;
@@ -100,7 +109,7 @@
     $("round-range").max=String(rows.length-1);$("round-range").value=String(roundIndex);$("round-range").setAttribute("aria-valuetext",description);
   }
   function chooseRound(index,animate=false){const next=Math.max(0,Math.min(data.rounds.length-1,index));if(next===roundIndex)return;roundIndex=next;drawChart(animate);}
-  function choosePointer(event){const svg=$("history-chart");const bounds=svg.getBoundingClientRect();if(bounds.width)chooseRound(Math.round(((event.clientX-bounds.left)/bounds.width*640-44)/576*(data.rounds.length-1)));}
+  function choosePointer(event){const svg=$("history-chart");const bounds=svg.getBoundingClientRect();const {width,left,right}=chartGeometry;if(bounds.width)chooseRound(Math.round(((event.clientX-bounds.left)/bounds.width*width-left)/(width-left-right)*(data.rounds.length-1)));}
   function init(dataset){
     data=dataset;clubId=data.teams[0].club_id;selected=[clubId];roundIndex=Math.max(0,data.rounds.length-1);
     $("loading").hidden=true;$("demo").hidden=false;
@@ -116,6 +125,7 @@
     $("match-open").addEventListener("click",()=>{const next=match();if(!next)return;$("match-dialog-title").textContent=`${next.home_name} × ${next.away_name}`;$("match-dialog-values").innerHTML=[["H","Mandante vence"],["D","Empate"],["A","Visitante vence"]].map(([key,label])=>`<div class="landing-reading"><span>${label}</span><strong>${pct(next[key])}</strong></div>`).join("");$("match-dialog").showModal();});
     $("match-close").addEventListener("click",()=>$("match-dialog").close());
     $("match-dialog").addEventListener("close",()=>$("match-open").focus({preventScroll:true}));
+    $("match-dialog").addEventListener("click",event=>{if(event.target!==$("match-dialog"))return;const box=event.target.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)event.target.close();});
     $("scenario-run").addEventListener("click",()=>{
       const value=data.scenarios?.[clubId]?.[$("scenario-choice").value]?.[metric];
       $("scenario-result").innerHTML=`<small>Probabilidade de ${metrics[metric].toLowerCase()} no cenário fictício</small><strong id="scenario-number"><span aria-hidden="true" data-metric-visible>${range(value)}</span><span class="visually-hidden" data-metric-final>${range(value)}</span></strong><span>Referência: ${pct(team()[metric])} · hipótese, não previsão oficial.</span>`;
@@ -129,6 +139,7 @@
     card.addEventListener("pointermove",event=>{if(!activeEffects.has("card")||event.pointerType!=="mouse"||!matchMedia("(hover: hover) and (min-width: 721px) and (prefers-reduced-motion: no-preference)").matches)return;const box=card.getBoundingClientRect();card.style.setProperty("--tilt-x",`${(event.clientY-box.top-box.height/2)/box.height*-6}deg`);card.style.setProperty("--tilt-y",`${(event.clientX-box.left-box.width/2)/box.width*6}deg`);});
     card.addEventListener("pointerleave",()=>{card.style.removeProperty("--tilt-x");card.style.removeProperty("--tilt-y");});
     updateHero();renderComparison();drawChart();
+    if(root.ResizeObserver){const observer=new ResizeObserver(()=>{const width=Math.round(svg.clientWidth);if(width>=240&&width!==chartWidth&&data.rounds.length)drawChart();});observer.observe(svg);}
   }
   $("effect-toolbar").hidden=!experiments;
   $("variant-a").addEventListener("click",()=>effects([]));$("variant-b").addEventListener("click",()=>effects(names));
