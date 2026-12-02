@@ -507,18 +507,57 @@
             <label>Disputa <select id="live-metric"></select></label>
           </div>
           <div id="live-personal-values"><p class="note">Calculando as probabilidades…</p></div>
-          <button type="button" class="live-refresh" id="live-share" disabled>Compartilhar ou baixar card</button>
+          <div class="live-primary-actions">
+            <button type="button" class="btn-primary live-refresh" id="live-scenario" disabled>Simular cenários</button>
+            <button type="button" class="live-refresh" id="live-share" disabled>Compartilhar</button>
+          </div>
           <p id="live-share-status" class="live-local-note" role="status"></p>
-          <div class="live-action-row"><button type="button" class="live-refresh" id="live-scenario" disabled>Simular cenários</button><button type="button" class="live-refresh" id="live-needs" disabled>O que meu time precisa?</button><button type="button" class="live-refresh" id="live-replay" disabled>Replay da rodada</button></div>
         </section>
-        <div class="live-extensions">
-          <section aria-labelledby="live-timeline-title"><h2 id="live-timeline-title">O que aconteceu na rodada</h2>
-            <label class="live-local-note"><input type="checkbox" id="live-timeline-mine"> Apenas jogos do clube selecionado</label>
-            <div id="live-timeline"><p class="note">Buscando observações…</p></div>
+        <div id="live-body" aria-busy="true">
+          <div class="live-overview-grid">
+            <section class="live-panel live-scoreboard" aria-labelledby="live-games-title">
+              <h2 class="live-h" id="live-games-title">Jogos da rodada <span id="live-games-tally"></span></h2>
+              <ul class="live-score-list" id="live-games"><li class="note">Buscando jogos…</li></ul>
+            </section>
+            <section class="live-panel live-guidance" id="live-guidance" aria-labelledby="live-guidance-title">
+              <h2 class="live-h" id="live-guidance-title">Para quem torcer?</h2>
+              <p id="live-guidance-context" class="live-panel-context"></p>
+              <div id="live-radar"><p class="note">Calculando…</p></div>
+              <button type="button" class="live-text-action" id="live-needs" hidden disabled>Comparar todos os resultados <span aria-hidden="true">›</span></button>
+            </section>
+          </div>
+          <div class="live-secondary-grid">
+            <section class="live-panel live-standings" aria-labelledby="live-now-title">
+              <h2 class="live-h" id="live-now-title">Tabela provisória</h2>
+              <p class="live-panel-context" id="live-table-context"></p>
+              <div id="live-now"></div>
+            </section>
+            <section class="live-panel live-activity" aria-labelledby="live-timeline-title">
+              <h2 class="live-h" id="live-timeline-title">Últimos acontecimentos</h2>
+              <div id="live-timeline"><p class="note">Buscando observações…</p></div>
+              <div class="live-history-actions">
+                <button type="button" class="live-text-action" id="live-history" hidden>Ver histórico <span aria-hidden="true">›</span></button>
+                <button type="button" class="live-text-action" id="live-replay" hidden disabled>Replay da rodada <span aria-hidden="true">›</span></button>
+              </div>
+            </section>
+          </div>
+          <section class="live-panel live-movements" id="live-movements" aria-labelledby="live-impact-title" hidden>
+            <h2 class="live-h" id="live-impact-title">O que mudou <span>desde o início da rodada</span></h2>
+            <div id="live-impact-preview"></div>
+            <details id="live-impact-options" class="live-disclosure">
+              <summary>Todas as mudanças e filtros</summary>
+              <div class="live-chips" role="group" aria-label="Mostrar mudanças de" id="live-filters"></div>
+              <div id="live-impact"></div>
+            </details>
           </section>
-          <section aria-labelledby="live-radar-title"><h2 id="live-radar-title">Radar de jogos decisivos</h2><div id="live-radar"><p class="note">Calculando…</p></div></section>
+          <details class="live-full live-disclosure" id="live-full-table"><summary>Tabela completa e todas as probabilidades</summary>
+            <div class="legend"><span class="l-lib">Libertadores (1º–5º)</span><span class="l-sula">Sul-Americana (6º–11º)</span><span class="l-z4">Rebaixamento</span></div>
+            <div id="live-table-full"></div>
+            <h3>Probabilidades agora</h3><p class="note" id="live-chances-note"></p><div id="live-chances"></div>
+          </details>
         </div>
-        <div id="live-body" aria-busy="true"></div>
+        <p class="live-empty" id="live-season-ended" role="status" hidden><strong>Temporada encerrada.</strong> Não há mais jogos para acompanhar ao vivo.</p>
+        <details class="live-data-details live-disclosure"><summary>Atualização e qualidade dos dados</summary><div id="live-diagnostics"><p class="note">Buscando placares…</p></div></details>
         <p class="live-foot">Calculado no seu navegador com os placares de agora · ${SIMULATIONS.toLocaleString("pt-BR")} simulações · não é a edição oficial</p>
         <details class="live-method"><summary>Como é calculado</summary>
           <div class="live-method-questions">${ux.methodology.map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p class="note">${escapeHtml(answer)}</p></details>`).join("")}</div><p class="note">Provisório: o oficial continua sendo a edição publicada. Jogo em andamento termina no sorteio com o placar atual mais os gols que faltam (Poisson com o xG do modelo, proporcional ao tempo que resta, ${MATCH_MINUTES} minutos com acréscimos); jogo que não começou usa as probabilidades de placar da edição. ${SIMULATIONS.toLocaleString("pt-BR")} simulações com semente fixa; empate que os critérios do Art. 15 não desfazem (cartões, sorteio) é sorteado. Libertadores e Sul-Americana aparecem como faixa entre os cenários dos outros torneios ainda em aberto. As variações comparam com o mesmo cálculo antes da rodada.</p></details>
@@ -560,54 +599,110 @@
       const range = ux.metricRange(club, metric.key);
       const before = ux.metricRange(baseline.clubs.get(controller.selected), metric.key);
       const series = ux.historySeries(controller.history, controller.selected, metric.key);
-      const position = tables(controller.model).find((row) => row.club_id === controller.selected);
+      const position = (controller.tableRows || tables(controller.model)).find((row) => row.club_id === controller.selected);
+      const phase = ux.roundPhase(controller.model.roundMatches);
       const isScalar = range && before && range.min === range.max && before.min === before.max;
       const delta = isScalar ? (range.min - before.min) * 100 : null;
       const deltaText = delta === null ? "" : `${delta > 0 ? "+" : ""}${delta.toFixed(1).replace(".", ",")} p.p.`;
       const observations = controller.reconstructed.size;
-      const historyLabel = observations ? `Histórico: ${observations} observações compatíveis recalculadas + registros desta sessão.` : "Histórico desta sessão; não representa toda a rodada.";
+      const historyLabel = observations ? `${observations} observações reconstruídas + sessão local.` : "Registros desta sessão; histórico parcial.";
+      main.querySelector("#live-personal-title").textContent = phase === "pre" ? "Seu time antes da rodada" : phase === "final" ? "Seu time ao fim da rodada" : "Seu time agora";
       main.querySelector("#live-personal-status").textContent = controller.calculatedAt ? `Cálculo ${brasiliaTime(controller.calculatedAt)}` : "";
       main.querySelector("#live-personal-values").innerHTML = `<div class="live-personal-grid">
         <div><div class="live-hero-label">${crest(controller.selected, 30)} ${longName(controller.selected)} · ${metric.label}</div>
           <div class="live-hero-value" style="color:${metric.color}">${escapeHtml(ux.valueText(range, pct))}</div>
-          <p>Antes da rodada: <strong>${escapeHtml(ux.valueText(before, pct))}</strong>${deltaText ? ` · ${deltaText}` : ""}</p>
+          ${phase !== "pre" ? `<p>Antes da rodada: <strong>${escapeHtml(ux.valueText(before, pct))}</strong>${deltaText ? ` · ${deltaText}` : ""}</p>` : ""}
           <div class="live-personal-summary"><div>Posição provisória<strong>${position ? position.position + "º" : "–"}</strong></div><div>Pontos se acabar assim<strong>${position ? position.points : "–"}</strong></div></div>
           <p>${gameNote(controller.model, controller.selected)}</p>
-        </div><div><strong>Evolução na rodada</strong>${ux.chartMarkup(series, metric, pct, escapeHtml)}<p class="live-local-note">${historyLabel} ${controller.historyBusy ? "Recuperando histórico…" : ""} Estimativas de 0% ou 100% não são garantia matemática.</p></div></div>`;
+        </div>${series.length >= 2 ? `<div class="live-personal-chart"><strong>Evolução na rodada</strong>${ux.chartMarkup(series, metric, pct, escapeHtml)}<p class="live-local-note">${historyLabel}${controller.historyBusy ? " Recuperando histórico…" : ""}</p></div>` : `<div class="live-personal-chart is-empty"><p class="note">${phase === "pre" ? "A evolução começa com as atualizações da rodada." : "Aguardando registros suficientes para mostrar a evolução."}</p></div>`}</div><p class="live-local-note">Probabilidade não é certeza; 0% e 100% são estimativas.</p>`;
       share.disabled = !range;
-      main.querySelector("#live-scenario").disabled = !controller.model.roundMatches.some((item) => item.state !== "finished");
-      main.querySelector("#live-needs").disabled = controller.trackedClub !== controller.selected || ["libertadores", "sudamericana"].includes(metric.key);
+      const scenario = main.querySelector("#live-scenario");
+      scenario.hidden = phase === "final";
+      scenario.disabled = phase === "final";
       updateReplayAvailability();
       updateRadar();
+      updateStandings();
     }
 
-    function updateTimeline() {
-      const filter = main.querySelector("#live-timeline-mine").checked ? controller.selected : "";
-      const events = ux.timeline(controller.historyRows, filter, matchById);
-      const slot = main.querySelector("#live-timeline");
-      const oldScroll = slot.querySelector(".live-event-list")?.scrollTop || 0;
-      slot.innerHTML = events.length ? `<p class="live-local-note">Horários de observação do monitor, em Brasília; não são horários exatos dos gols.</p><ul class="live-event-list">${events.map((event) => {
+    function eventList(events) {
+      return `<ul class="live-event-list">${events.map((event) => {
         const match = matchById.get(event.matchId);
         if (!match) return "";
         return `<li><time datetime="${new Date(event.at).toISOString()}">${brasiliaTime(event.at)}${Number.isInteger(event.minute) ? ` · ${event.minute}'` : ""}</time><strong>${longName(match.home_id)} × ${longName(match.away_id)}${event.score ? ` · ${escapeHtml(event.score)}` : ""}</strong><span>${escapeHtml(event.label)}</span></li>`;
-      }).join("")}</ul>` : `<p class="note">${controller.historyAvailable ? "Aguardando os primeiros lances da rodada (gols e mudanças de placar aparecem aqui)." : "Histórico central indisponível. A linha do tempo será preenchida quando estiver acessível."}</p>`;
-      const list = slot.querySelector(".live-event-list");
-      if (list) list.scrollTop = oldScroll;
+      }).join("")}</ul>`;
+    }
+
+    function updateTimeline() {
+      const events = ux.timeline(controller.historyRows, "", matchById, Infinity).filter((event) => matchById.has(event.matchId));
+      const phase = ux.roundPhase(controller.model?.roundMatches);
+      const slot = main.querySelector("#live-timeline");
+      const message = ux.timelineMessage(events, controller.historyAvailable, phase, false);
+      const markup = events.length ? eventList(events.slice(0, 3)) + (!controller.historyAvailable ? '<p class="live-local-note">Último histórico disponível.</p>' : "") : `<p class="note">${escapeHtml(message)}</p>`;
+      if (slot.innerHTML !== markup) slot.innerHTML = markup;
+      main.querySelector("#live-history").hidden = !events.length;
       updateReplayAvailability();
     }
 
+    function guidanceItems() {
+      if (!controller.result || controller.trackedClub !== controller.selected) return [];
+      return ux.guidance(controller.result.track, selectedMetric().key, matchById, controller.selected);
+    }
+
+    function guidanceLabel(item) {
+      if (item.favorable.length === 1) return "Resultado mais favorável";
+      return "Resultados com estimativas próximas";
+    }
+
+    function guidanceRow(item, full = false) {
+      const options = full ? ["H", "D", "A"].map((key) => ({ key, option: item.options.find((entry) => entry.outcome === key) })) : item.favorable.map((option) => ({ key: option.outcome, option }));
+      const outcomes = options.map(({ key, option }) => `<span><span>${outcomeLabel(item.match, key)}</span><strong>${option ? escapeHtml(ux.precisePercent(option.value)) : "–"}</strong>${full && option ? `<small>${option.n.toLocaleString("pt-BR")} sim.</small>` : ""}</span>`).join("");
+      return `<li class="live-guidance-item"><div class="live-guidance-match"><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong>${item.own ? '<span class="live-own-label">Seu clube</span>' : ""}</div>
+        <p class="live-guidance-label">${full ? `Amplitude${item.partial ? " parcial" : ""}: ${(item.spread * 100).toFixed(1).replace(".", ",")} p.p.` : guidanceLabel(item)}</p>
+        <div class="live-guidance-outcomes${full ? " is-full" : ""}">${outcomes}</div>
+        ${item.partial ? '<p class="live-local-note">Comparação parcial: desfecho com poucas simulações.</p>' : ""}${full && !item.separated ? '<p class="live-local-note">A diferença pode refletir ruído da simulação.</p>' : ""}</li>`;
+    }
+
     function updateRadar() {
+      const section = main.querySelector("#live-guidance");
       const slot = main.querySelector("#live-radar");
-      if (controller.trackedClub !== controller.selected) { slot.innerHTML = '<p class="note">Calculando impacto para este clube…</p>'; return; }
+      const button = main.querySelector("#live-needs");
       const metric = selectedMetric();
-      if (["libertadores", "sudamericana"].includes(metric.key)) { slot.innerHTML = '<p class="note">Selecione Título, G4, Permanência ou Rebaixamento para ver o impacto por resultado. Vagas continentais dependem de cenários externos.</p>'; return; }
-      const items = ux.radar(controller.result?.track, metric.key, matchById).filter((item) => item.spread >= .005).slice(0, 5);
-      slot.innerHTML = items.length ? `<p class="live-local-note">Diferença entre probabilidades condicionadas aos resultados possíveis. Não implica causalidade. Mínimo de ${ux.MIN_OUTCOME_SAMPLES} simulações por desfecho.</p><ol class="live-radar-list">${items.map((item) => `<li><div class="live-radar-head"><strong>${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><strong>${(item.spread * 100).toFixed(1).replace(".", ",")} p.p.</strong></div><div class="live-radar-outcomes">${["H", "D", "A"].map((key) => { const option = item.options.find((entry) => entry.outcome === key); const label = key === "H" ? shortName(item.match.home_id) + " vence" : key === "D" ? "Empate" : shortName(item.match.away_id) + " vence"; return `<span>${label}<strong>${option ? pct(option.value) : "–"}</strong></span>`; }).join("")}</div>${item.partial ? '<p class="live-local-note">Amplitude parcial: desfecho raro omitido.</p>' : ""}</li>`).join("")}</ol>` : '<p class="note">Nenhum jogo tem variação estimada relevante com amostras suficientes nesta disputa.</p>';
+      const phase = ux.roundPhase(controller.model?.roundMatches);
+      section.hidden = phase === "final" || phase === "empty";
+      main.querySelector("#live-guidance-context").textContent = `${teamOf.get(controller.selected)?.name || ""} · ${metric.label}`;
+      button.hidden = true;
+      button.disabled = true;
+      if (section.hidden) return;
+      if (controller.trackedClub !== controller.selected) { slot.innerHTML = '<p class="note">Calculando para este clube…</p>'; return; }
+      if (["libertadores", "sudamericana"].includes(metric.key)) { slot.innerHTML = '<p class="note">Esta vaga depende de cenários externos. Use o simulador para comparar hipóteses.</p>'; return; }
+      const items = guidanceItems();
+      const highlights = items.filter((item) => item.highlighted).slice(0, 2);
+      slot.innerHTML = highlights.length ? `<ol class="live-guidance-list">${highlights.map((item) => guidanceRow(item)).join("")}</ol><p class="live-local-note">Probabilidade do objetivo se esse resultado acontecer, um jogo por vez.</p>` : '<p class="note">Nenhum desfecho se destaca com diferença relevante e amostra suficiente.</p>';
+      button.hidden = !items.length;
+      button.disabled = !items.length;
     }
 
     function updateReplayAvailability() {
       const round = controller.model?.round ?? controller.historyRound;
-      main.querySelector("#live-replay").disabled = !ux.replayObservations(controller.historyRows, snapshot, round).length;
+      const replay = main.querySelector("#live-replay");
+      const available = ux.replayObservations(controller.historyRows, snapshot, round).length > 1;
+      replay.hidden = !available;
+      replay.disabled = !available;
+    }
+
+    function showTimeline() {
+      const rows = [...controller.historyRows];
+      const clubId = controller.selected;
+      showAnalysis("Acontecimentos da rodada", `<p class="note">Horários de observação do monitor, em Brasília; não são horários exatos dos gols. Registros disponíveis até a abertura desta análise.</p><label class="live-history-filter"><input type="checkbox" data-history-mine> Apenas jogos de ${longName(clubId)}</label><div data-history-events></div>`, (dialog) => {
+        const filter = dialog.querySelector("[data-history-mine]");
+        const slot = dialog.querySelector("[data-history-events]");
+        const paint = () => {
+          const events = ux.timeline(rows, filter.checked ? clubId : "", matchById, Infinity).filter((event) => matchById.has(event.matchId));
+          slot.innerHTML = events.length ? eventList(events) : `<p class="note">${escapeHtml(ux.timelineMessage(events, controller.historyAvailable, ux.roundPhase(controller.model?.roundMatches), filter.checked))}</p>`;
+        };
+        filter.addEventListener("change", paint);
+        paint();
+      });
     }
 
     const outcomeLabel = (match, outcome) => outcome === "H" ? `${shortName(match.home_id)} vence` : outcome === "A" ? `${shortName(match.away_id)} vence` : "Empate";
@@ -645,11 +740,10 @@
     }
 
     function showNeeds() {
-      const clubId = controller.selected;
       const metric = selectedMetric();
-      const items = ux.needs(controller.result?.track, metric.key, matchById, clubId).slice(0, 6);
-      const list = items.length ? `<ol class="live-radar-list">${items.map((item) => `<li><strong>${item.own ? "Jogo do seu clube · " : ""}${longName(item.match.home_id)} × ${longName(item.match.away_id)}</strong><div class="live-radar-outcomes">${item.options.map((option) => `<span>${outcomeLabel(item.match, option.outcome)}<strong>${pct(option.value)}</strong></span>`).join("")}</div><p class="note">Desfecho mais favorável entre os estimados: ${outcomeLabel(item.match, item.best.outcome)}. ${item.partial ? "Há desfechos omitidos por amostra insuficiente." : ""}</p></li>`).join("")}</ol>` : '<p class="note">Não há desfecho com diferença relevante e amostra suficiente nesta disputa.</p>';
-      showAnalysis("O que meu time precisa?", `<p><strong>${longName(clubId)} · ${metric.label}</strong></p><p class="note">Os resultados abaixo são os mais favoráveis entre os desfechos estimados, um jogo por vez. Não constituem uma lista de condições necessárias ou suficientes. Para combinar resultados, use o simulador.</p>${list}`);
+      const items = guidanceItems();
+      const list = items.length ? `<ol class="live-guidance-list">${items.map((item) => guidanceRow(item, true)).join("")}</ol>` : '<p class="note">Não há resultados com amostra suficiente para comparar nesta disputa.</p>';
+      showAnalysis("Para quem torcer?", `<p><strong>${longName(controller.selected)} · ${metric.label}</strong></p><p class="note">Cada coluna mostra a probabilidade desse objetivo condicionada ao resultado de uma partida, sem combinar outros resultados. Não são condições necessárias ou suficientes. O resumo destaca amplitudes de pelo menos 5 pontos percentuais com extremos separados por intervalos de Wilson de 95% para o ruído de Monte Carlo; essa triagem não é um teste formal nem mede a incerteza do modelo. Desfechos com menos de ${ux.MIN_OUTCOME_SAMPLES} simulações aparecem como “–”.</p>${list}<p class="note">Para combinar resultados de partidas diferentes, use Simular cenários.</p>`);
     }
 
     function showReplay() {
@@ -695,6 +789,7 @@
 
     main.querySelector("#live-scenario").addEventListener("click", showScenario);
     main.querySelector("#live-needs").addEventListener("click", showNeeds);
+    main.querySelector("#live-history").addEventListener("click", showTimeline);
     main.querySelector("#live-replay").addEventListener("click", showReplay);
 
     clubSelect.addEventListener("change", () => {
@@ -709,7 +804,10 @@
       controller.metric = metricSelect.value;
       updatePersonal();
     });
-    main.querySelector("#live-timeline-mine").addEventListener("change", updateTimeline);
+    main.querySelector("#live-games").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-live-match]");
+      if (button) showMatch(button.dataset.liveMatch);
+    });
     share.addEventListener("click", async () => {
       const data = currentShareData();
       if (!data) return;
@@ -790,20 +888,40 @@
       }
     }
 
-    function preserveBody() {
-      const activeElement = document.activeElement;
-      return { details: body.querySelector(".live-full")?.open || false,
-        filter: activeElement?.dataset?.liveFilter, summaryFocused: activeElement === body.querySelector(".live-full > summary"),
-        scroll: body.querySelector(".live-chips")?.scrollLeft || 0 };
+    function updateScoreboard(model) {
+      const list = main.querySelector("#live-games");
+      const focused = document.activeElement?.dataset?.liveMatch;
+      const rolling = model.roundMatches.filter((item) => LIVE_STATUSES.has(item.state) && !item.stale).length;
+      const ended = model.roundMatches.filter((item) => item.state === "finished").length;
+      const waiting = model.roundMatches.filter((item) => item.state === "scheduled").length;
+      const frozen = Boolean(controller.error || controller.freshness === "connected_stale_scores");
+      const tally = [rolling && !frozen ? `${rolling} em jogo` : "", ended ? `${ended} encerrados` : "", waiting ? `${waiting} sem placar` : ""].filter(Boolean).join(" · ");
+      main.querySelector("#live-games-tally").textContent = tally;
+      const ownFirst = [...model.roundMatches].sort((left, right) => Number([right.match.home_id, right.match.away_id].includes(controller.selected)) - Number([left.match.home_id, left.match.away_id].includes(controller.selected)));
+      const markup = ownFirst.map((item) => {
+        const match = item.match;
+        const own = [match.home_id, match.away_id].includes(controller.selected);
+        const scored = item.state !== "scheduled" && Number.isInteger(item.homeGoals) && Number.isInteger(item.awayGoals);
+        const score = scored ? `${item.homeGoals} × ${item.awayGoals}` : "–";
+        const waitingScore = Date.parse(match.kickoff_utc || "") <= Date.now();
+        const status = item.state === "scheduled" ? `${escapeHtml(kickoffText(match))} · ${waitingScore ? "Aguardando placar" : "A jogar"}` : item.state === "finished" ? item.official ? "Encerrado" : "Fim · provisório" : item.stale || frozen ? "Último placar · desatualizado" : item.state === "ht" ? "Intervalo" : Number.isInteger(item.minute) ? `${item.minute}' · Em jogo` : "Em jogo";
+        const tone = item.stale || (frozen && LIVE_STATUSES.has(item.state)) ? "is-warning" : LIVE_STATUSES.has(item.state) ? "is-live" : "";
+        return `<li><button type="button" class="live-score-row${own ? " is-own" : ""}" data-live-match="${escapeHtml(match.match_id)}"><span class="live-score-team">${crest(match.home_id, 24)}<span>${shortName(match.home_id)}</span></span><span class="live-score-center"><strong>${score}</strong><small class="${tone}">${status}</small></span><span class="live-score-team">${crest(match.away_id, 24)}<span>${shortName(match.away_id)}</span></span><span class="live-score-chevron" aria-hidden="true">›</span></button></li>`;
+      }).join("");
+      if (controller.scoreboardMarkup !== markup) {
+        list.innerHTML = markup;
+        controller.scoreboardMarkup = markup;
+        if (focused) [...list.querySelectorAll("[data-live-match]")].find((button) => button.dataset.liveMatch === focused)?.focus({ preventScroll: true });
+      }
     }
 
-    function restoreBody(saved) {
-      const details = body.querySelector(".live-full");
-      if (details) details.open = saved.details;
-      const chips = body.querySelector(".live-chips");
-      if (chips) chips.scrollLeft = saved.scroll;
-      if (saved.summaryFocused) details?.querySelector("summary")?.focus({ preventScroll: true });
-      if (saved.filter) [...body.querySelectorAll("[data-live-filter]")].find((button) => button.dataset.liveFilter === saved.filter)?.focus({ preventScroll: true });
+    function showMatch(matchId) {
+      const item = controller.model?.roundMatches.find((entry) => entry.match.match_id === matchId);
+      if (!item) return;
+      const frozen = controller.error || controller.freshness === "connected_stale_scores" || item.stale;
+      const detail = matchCard(item);
+      const effects = controller.result ? effectLine(item.match, controller.result) : "";
+      showAnalysis(`${longName(item.match.home_id)} × ${longName(item.match.away_id)}`, `<p class="note">${frozen ? "Última projeção disponível. Placares podem estar desatualizados." : "Probabilidade do resultado final desta partida, considerando o placar observado e o tempo restante."}</p><ul class="mc-list live-detail-match">${detail}</ul>${effects ? `<div class="live-match-season"><strong>Probabilidades na temporada</strong><p class="note">${effects}</p><p class="live-local-note">Não são probabilidades condicionadas ao resultado desta partida.</p></div>` : ""}`);
     }
 
     const kickoffText = (match) => {
@@ -895,8 +1013,7 @@
         const value = result.clubs.get(clubId)[key];
         const before = baseline ? baseline.clubs.get(clubId)[key] : undefined;
         if (typeof value === "number") return `<td><span class="prob prob-${kind}" style="--p:${Math.min(1, value)}">${pct(value)}</span>${deltaHtml(value, before, inverse)}</td>`;
-        const middle = (value.min + value.max) / 2;
-        return `<td><span class="prob prob-${kind}" style="--p:${Math.min(1, middle)}">${rangeText(value)}</span>${before ? deltaHtml(middle, (before.min + before.max) / 2) : ""}</td>`;
+        return `<td><span class="live-range-value">${escapeHtml(ux.valueText(value, pct))}</span></td>`;
       };
       return `<table class="live-table live-chances">
         <caption class="visually-hidden">Probabilidades com os placares de agora, em ${result.simulations.toLocaleString("pt-BR")} simulações</caption>
@@ -930,15 +1047,14 @@
       return `${done ? "empatou" : "empata"} com o ${rival} por ${own} × ${other}`;
     }
 
-    function impactHtml(model, result, baseline) {
-      const filter = controller.filter;
+    function impactHtml(model, result, baseline, filter = controller.filter, limit = 6) {
       if (filter === "mine" && !controller.selected) return `<p class="live-impact-empty">Selecione um clube acima.</p>`;
       if (["libertadores", "sudamericana"].includes(filter)) {
         const changes = [...result.clubs].map(([clubId, club]) => {
           const now = ux.metricRange(club, filter);
           const before = ux.metricRange(baseline.clubs.get(clubId), filter);
           return { clubId, now, before, distance: now && before ? Math.max(Math.abs(now.min - before.min), Math.abs(now.max - before.max)) : 0 };
-        }).filter((item) => item.distance >= .01).sort((a, b) => b.distance - a.distance).slice(0, 6);
+        }).filter((item) => item.distance >= .01).sort((a, b) => b.distance - a.distance).slice(0, limit);
         return changes.length ? `<ul class="live-impact-list">${changes.map((item) => `<li>${crest(item.clubId, 28)}<span class="live-impact-text"><strong>${longName(item.clubId)}</strong><span>Antes: ${escapeHtml(ux.valueText(item.before, pct))}</span></span><span class="live-impact-value"><strong>${escapeHtml(ux.valueText(item.now, pct))}</strong><span>até ${Math.round(item.distance * 100)} p.p.</span></span></li>`).join("")}</ul>` : '<p class="live-impact-empty">Nenhuma faixa mudou 1 p.p. ou mais.</p>';
       }
       const moves = [];
@@ -955,7 +1071,7 @@
         });
       });
       moves.sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta));
-      const shown = moves.slice(0, filter === "all" ? 5 : 6);
+      const shown = moves.slice(0, Math.min(limit, filter === "all" ? 5 : 6));
       if (!shown.length) return `<p class="live-impact-empty">Nenhuma probabilidade mudou 1 ponto percentual ou mais desde o início da rodada${filter === "all" ? "" : " neste filtro"}.</p>`;
       return `<ul class="live-impact-list">${shown.map((move) => {
         const points = Math.round(Math.abs(move.delta) * 100);
@@ -986,25 +1102,42 @@
       return [...groups.entries()].map(([label, parts]) => `<span><b>${label}:</b> ${parts.join(" · ")}</span>`).join("");
     }
 
-    // Tabela agora (compacta): só quem mudou de posição ou de probabilidade; a completa fica logo abaixo.
-    function compactTable(rows, result, baseline) {
-      const changed = rows.filter((row) => {
-        const now = result.clubs.get(row.club_id);
-        const before = baseline.clubs.get(row.club_id);
-        return (row.before !== undefined && row.before !== row.position) || Math.abs(now.title - before.title) >= 0.01 || Math.abs(now.relegation - before.relegation) >= 0.01;
-      });
-      const list = changed.length ? changed : rows.slice(0, 4);
-      const value = (clubId, key, inverse) => {
-        const now = result.clubs.get(clubId)[key];
-        return `<td>${pct(now)}${deltaHtml(now, baseline.clubs.get(clubId)[key], inverse)}</td>`;
-      };
-      return `<table class="live-table live-compact">
-        <caption class="visually-hidden">Clubes que mudaram de posição ou de probabilidade com os placares de agora</caption>
-        <thead><tr><th scope="col">#</th><th scope="col" class="left">Clube</th><th scope="col">Pts</th><th scope="col">Título</th><th scope="col">Z4</th></tr></thead>
-        <tbody>${list.map((row) => `<tr><td class="pos"><span>${row.position}</span>${movement(row)}</td>
-          <td class="left club">${crest(row.club_id, 18)} ${clubName(row.club_id)}</td><td><strong>${row.points}</strong></td>
-          ${value(row.club_id, "title", false)}${value(row.club_id, "relegation", true)}</tr>`).join("")}</tbody>
-      </table>`;
+    function updateStandings() {
+      const result = controller.result;
+      const model = controller.model;
+      if (!result || !model) return;
+      const rows = controller.tableRows || tables(model);
+      const metric = selectedMetric();
+      const phase = ux.roundPhase(model.roundMatches);
+      const shown = ux.standingsWindow(rows, controller.selected, metric.key);
+      main.querySelector("#live-now-title").textContent = phase === "pre" ? "Tabela antes da rodada" : "Tabela provisória";
+      main.querySelector("#live-table-context").textContent = `${metric.label} · ${shown.length} de ${rows.length} clubes${phase === "pre" ? "" : " · se terminasse assim"}`;
+      const markup = `<table class="live-table live-compact live-focused-table">
+        <caption class="visually-hidden">Recorte da classificação por disputa, com o clube selecionado</caption>
+        <thead><tr><th scope="col">#</th><th scope="col" class="left">Clube</th><th scope="col">Pts</th><th scope="col">${metric.label}</th></tr></thead>
+        <tbody>${shown.map((row) => `<tr${row.club_id === controller.selected ? ' class="is-own"' : ""}><td class="pos">${row.position}</td><td class="left club">${crest(row.club_id, 18)} ${clubName(row.club_id)}</td><td><strong>${row.points}</strong></td><td>${escapeHtml(ux.valueText(ux.metricRange(result.clubs.get(row.club_id), metric.key), pct))}</td></tr>`).join("")}</tbody></table>`;
+      if (controller.standingsMarkup !== markup) {
+        main.querySelector("#live-now").innerHTML = markup;
+        controller.standingsMarkup = markup;
+      }
+      updateScoreboard(model);
+    }
+
+    function updateMovements(model, result, baseline) {
+      const section = main.querySelector("#live-movements");
+      section.hidden = ux.roundPhase(model.roundMatches) === "pre";
+      if (section.hidden) return;
+      main.querySelector("#live-impact-preview").innerHTML = impactHtml(model, result, baseline, "all", 3);
+      const filters = main.querySelector("#live-filters");
+      if (!filters.children.length) {
+        filters.innerHTML = chipsHtml();
+        filters.querySelectorAll("[data-live-filter]").forEach((button) => button.addEventListener("click", () => {
+          controller.filter = button.dataset.liveFilter;
+          filters.querySelectorAll("[data-live-filter]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+          if (controller.result && controller.model && controller.baseline) main.querySelector("#live-impact").innerHTML = impactHtml(controller.model, controller.result, controller.baseline);
+        }));
+      }
+      main.querySelector("#live-impact").innerHTML = impactHtml(model, result, baseline);
     }
 
     async function draw(model) {
@@ -1028,53 +1161,18 @@
         controller.history = ux.recordHistory(controller.history, result, controller.calculatedAt);
         ux.saveHistory(storage, ux.historyKey(snapshot, model.round), controller.history);
       }
-      updatePersonal();
-      const preserved = preserveBody();
+      controller.tableRows = rows;
       roundShown = model.round;
       main.querySelector("#live-title").textContent = `Ao vivo · R${model.round}`;
-      const rolling = model.roundMatches.filter((item) => LIVE_STATUSES.has(item.state) && !item.stale).length;
-      const ended = model.roundMatches.filter((item) => item.state === "finished").length;
-      const waiting = model.roundMatches.filter((item) => item.state === "scheduled").length;
-      const tally = [rolling ? `${rolling} ao vivo` : "", ended ? `${ended} ${ended === 1 ? "encerrado" : "encerrados"}` : "", waiting ? `${waiting} a jogar` : ""].filter(Boolean).join(" · ");
-      const notices = [];
-      if (model.ignored) notices.push(`<p class="note">${model.ignored === 1 ? "1 placar ignorado" : `${model.ignored} placares ignorados`}: jogo desconhecido, de outra temporada ou já encerrado de forma diferente.</p>`);
-      body.innerHTML = `
-        ${notices.join("")}
-        <div class="live-chips" role="group" aria-label="Mostrar mudanças de">${chipsHtml()}</div>
-        <section class="live-impact" aria-labelledby="live-impact-title">
-          <p class="live-impact-head"><strong id="live-impact-title">O que está mudando agora</strong><span>desde o início da rodada</span></p>
-          <div id="live-impact">${hasScores ? `<p class="live-impact-empty">Calculando…</p>` : `<p class="live-impact-empty">${model.liveFinished ? "" : "Sem jogos ao vivo no momento. "}Quando a bola rolar, as mudanças aparecem aqui sozinhas (a página confere a cada 15 segundos).</p>`}</div>
-        </section>
-        <h2 class="live-h">Jogos <span>${rolling ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${escapeHtml(tally)}</span></h2>
-        <ul class="mc-list live-matches">${model.roundMatches.map(matchCard).join("")}</ul>
-        ${hasScores ? `
-          <section class="live-now" aria-labelledby="live-now-title">
-            <h2 class="live-h" id="live-now-title">Tabela agora <span>se terminasse assim</span></h2>
-            <div id="live-now"><p class="live-impact-empty">Calculando…</p></div>
-            <details class="live-full"><summary>Tabela completa e todas as probabilidades</summary>
-              <div class="legend"><span class="l-lib">Libertadores (1º–5º)</span><span class="l-sula">Sul-Americana (6º–11º)</span><span class="l-z4">Rebaixamento</span></div>
-              ${tableHtml(rows)}
-              <h3>Probabilidades agora</h3><p class="note" id="live-chances-note">Calculando…</p><div id="live-chances"></div>
-            </details>
-          </section>` : ""}`;
-      restoreBody(preserved);
-      body.setAttribute("aria-busy", hasScores ? "true" : "false");
-      const bindChips = (result) => body.querySelectorAll("[data-live-filter]").forEach((button) => button.addEventListener("click", () => {
-        controller.filter = button.dataset.liveFilter;
-        body.querySelectorAll("[data-live-filter]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-        if (result) body.querySelector("#live-impact").innerHTML = impactHtml(model, result, controller.baseline);
-      }));
-      if (!hasScores) { bindChips(null); body.setAttribute("aria-busy", "false"); return; }
-      bindChips(result);
-      body.querySelector("#live-impact").innerHTML = impactHtml(model, result, controller.baseline);
-      body.querySelector("#live-now").innerHTML = compactTable(rows, result, controller.baseline);
-      body.querySelectorAll("[data-effect]").forEach((slot) => {
-        const item = model.roundMatches.find((entry) => entry.match.match_id === slot.dataset.effect);
-        const line = item ? effectLine(item.match, result) : "";
-        if (line) { slot.innerHTML = line; slot.hidden = false; }
-      });
-      body.querySelector("#live-chances-note").textContent = `${result.simulations.toLocaleString("pt-BR")} simulações no seu navegador. O número pequeno é a variação em pontos percentuais desde antes da rodada. Vagas continentais: faixa entre ${result.scenarios} cenários dos outros torneios; as vagas pela tabela podem descer se o campeão da Copa do Brasil ou da Libertadores já estiver classificado.`;
-      body.querySelector("#live-chances").innerHTML = chancesHtml(rows, result, controller.baseline);
+      main.querySelector("#live-personal").hidden = false;
+      main.querySelector("#live-season-ended").hidden = true;
+      body.hidden = false;
+      updatePersonal();
+      updateTimeline();
+      updateMovements(model, result, controller.baseline);
+      main.querySelector("#live-table-full").innerHTML = tableHtml(rows);
+      main.querySelector("#live-chances-note").textContent = `${result.simulations.toLocaleString("pt-BR")} simulações. Variação escalar em pontos percentuais desde antes da rodada; vagas continentais em faixa entre ${result.scenarios} cenários externos.`;
+      main.querySelector("#live-chances").innerHTML = chancesHtml(rows, result, controller.baseline);
       body.setAttribute("aria-busy", "false");
     }
 
@@ -1108,15 +1206,19 @@
       } else if (freshness === "connected_stale_scores" && latest) {
         model = prepare(snapshot, controller.rows, Date.parse(latest.observed_at));
       }
-      const messages = { connected_fresh: "Monitor com observação recente", connected_stale_scores: "Placares sem observação recente", last_valid_cached: "Exibindo última informação válida", source_unavailable: "Fonte indisponível", history_unavailable: "Sem confirmação do horário de observação", round_not_started: "Aguardando início", round_finished: "Rodada encerrada no monitor" };
-      stamp.innerHTML = `<span class="live-badge">${escapeHtml(messages[freshness])}</span> ${latest ? `<span class="note">Observação: ${brasiliaTime(latest.observed_at)} · </span>` : ""}${controller.updatedAt ? `<span class="note">Consulta: ${brasiliaTime(controller.updatedAt)} · a cada 15 s</span>` : ""}${controller.error ? ` <span class="sim-warning">${escapeHtml(controller.error)}</span>` : ""}`;
+      const messages = { connected_fresh: "Dados recentes", connected_stale_scores: "Placares desatualizados", last_valid_cached: "Exibindo última informação válida", source_unavailable: "Fonte indisponível", history_unavailable: "Horário da fonte não confirmado", round_not_started: "Aguardando início", round_finished: "Rodada encerrada · provisório" };
+      const warning = ["connected_stale_scores", "last_valid_cached", "source_unavailable", "history_unavailable"].includes(freshness);
+      const statusMarkup = `<span class="live-badge${warning ? " is-warning" : ""}">${escapeHtml(messages[freshness])}</span>${latest ? ` <span class="note">Observação: ${brasiliaTime(latest.observed_at)}</span>` : controller.updatedAt ? ` <span class="note">Consulta: ${brasiliaTime(controller.updatedAt)}</span>` : ""}`;
+      if (controller.statusMarkup !== statusMarkup) { stamp.innerHTML = statusMarkup; controller.statusMarkup = statusMarkup; }
+      main.querySelector("#live-diagnostics").innerHTML = `<p class="note">${latest ? `Última observação do monitor: ${brasiliaTime(latest.observed_at)}. ` : "Sem horário de observação confirmado. "}${controller.updatedAt ? `Última consulta: ${brasiliaTime(controller.updatedAt)}. ` : ""}Consulta automática a cada 15 segundos. A fonte pode ter atraso. ${controller.error ? escapeHtml(controller.error) : ""}</p>${model.ignored ? `<p class="note">${model.ignored} registro(s) de placar não utilizado(s): identificador desconhecido, temporada diferente ou registro inválido. Confira a cobertura da rodada.</p>` : ""}`;
       const signature = JSON.stringify([model.round, model.ignored, controller.selected, freshness, ...model.roundMatches.map((item) => [item.match.match_id, item.state, item.homeGoals, item.awayGoals, item.minute, item.stale])]);
-      if (controller.error && controller.result && controller.trackedClub === controller.selected) return;
+      if (controller.error && controller.result && controller.trackedClub === controller.selected) { updateScoreboard(controller.model); updateTimeline(); return; }
       if (!force && signature === controller.signature) { reconstructHistory(model); return; }
       controller.signature = signature;
       if (model.round === null) {
         main.querySelector("#live-personal").hidden = true;
-        body.innerHTML = `<p class="live-empty" role="status"><strong>Temporada encerrada.</strong> Não há mais jogos para acompanhar ao vivo.</p>`;
+        body.hidden = true;
+        main.querySelector("#live-season-ended").hidden = false;
         body.setAttribute("aria-busy", "false");
         return;
       }
@@ -1127,6 +1229,7 @@
           controller.signature = null;
           body.setAttribute("aria-busy", "false");
           stamp.textContent = "Não foi possível atualizar o cálculo. A última projeção válida permanece na tela.";
+          controller.statusMarkup = null;
         }
       } finally {
         controller.refreshing = false;
