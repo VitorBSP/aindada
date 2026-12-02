@@ -4515,3 +4515,27 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   - Rodapé editorial, landing, Modo TV e destaque da aba ainda sem registro em `docs/brand/BRAND_DECISIONS.md`.
 - **Próximos responsáveis**: etapa 2 (ajuste visual verificado no navegador) e etapa 3 (legibilidade do JS novo e
   suíte WebKit no CI), na ordem, sobre esta branch; Agente 06 revisa ao fim.
+
+## Homologação da evolução visual (PR #22): etapa 2 e CI verde (2026-12-02)
+
+- **Etapa 2 (commit `0c35d80`, do dono)**: card "Seu time agora" em duas colunas no PC (sem vazio à direita); diálogo
+  "Simular cenários da rodada" com chips (Modelo atual, mandante, Empate, visitante) no lugar de 10 `<select>`, sem a
+  barra branca no título; selects do Modo TV sem corte no celular; seta em "Como é calculado"; rodapé do celular volta
+  a mostrar Explore, Transparência e Competições em duas colunas.
+  - **Evidência**: Playwright em 1280, 390 e 320 px, claro e escuro (dados sintéticos, Supabase simulado): sem rolagem
+    horizontal, zero erro de console; colunas do card 599/399 px no PC; 40 chips, marcar um chip e calcular devolve o
+    resultado; foco volta a "Simular cenários" ao fechar; selects da TV sem corte. `node --test` 152/152;
+    `visual-lab.cjs` 628/0.
+  - **Pendente da etapa 2**: mockups A/B da `/conhecer/` (não feitos); no celular os chips ficam 2×2 e "Modelo atual"
+    marcado pinta os 10 jogos de vermelho; o rótulo do chip passa duas vezes por `escapeHtml`; a caixa vazia do
+    gráfico no PC é grande para uma frase.
+- **CI do PR #22 (falhava desde `f472a70`)**:
+  - `visual-qa.yml` copiado para `infrastructure/github-workflows/` (`test_copies_match_active_workflows`).
+  - `watch-live-scores.yml`: removido o envio de `data/snapshots/live_history_*.jsonl` como artefato
+    (`test_no_workflow_uploads_data_files`, ADR-0008). Decisão do dono: o histórico durável fica só no Supabase
+    (`live_round_snapshots`); o JSONL continua sendo escrito no runner como reserva local e é descartado ao fim.
+    Runbook atualizado.
+  - **Evidência**: `pytest -q tests/unit/test_workflows.py` 62 passaram; `pytest -q tests` 1163 passaram, 6 pulados
+    (sem `fastapi` neste ambiente e CSV local).
+- **Próximos responsáveis**: Antigravity — pendências da etapa 2 e mockups A/B; GPT/Codex — etapa 3 (legibilidade do
+  JS e suíte WebKit no CI); Agente 06 — revisão final antes de sair do rascunho.

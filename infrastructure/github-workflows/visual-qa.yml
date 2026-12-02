@@ -1,0 +1,38 @@
+name: visual-qa
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'previews/visual-evolution/**'
+      - 'tests/browser/**'
+      - 'tests/fixtures/visual_lab_synthetic.json'
+      - '.github/workflows/visual-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  visual-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/visual-qa" --no-save --package-lock=false --ignore-scripts playwright@1.51.1
+          "$RUNNER_TEMP/visual-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Responsive interaction tests and captures
+        env:
+          NODE_PATH: ${{ runner.temp }}/visual-qa/node_modules
+        run: node tests/browser/visual-lab.cjs qa-visual-lab
+      - name: Retain evidence even if tests fail
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: visual-lab-responsive-evidence
+          path: qa-visual-lab/
+          if-no-files-found: warn
+          retention-days: 14

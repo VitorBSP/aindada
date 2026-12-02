@@ -37,6 +37,8 @@ python3 scripts/update_live_scores.py \
 ```
 
 - O histórico local é gravado em `data/snapshots/live_history_serie-a_2026_r38.jsonl` (ignorado pelo git).
+- No GitHub Actions (`watch-live-scores.yml`) esse JSONL fica só no runner e é descartado ao fim: o histórico
+  durável é a tabela `live_round_snapshots` do Supabase. Nenhum arquivo de dados vai para artefato (ADR-0008).
 - Se a tabela `live_round_snapshots` ainda não existir no Supabase, o monitor registra um aviso e **continua atualizando `live_round_scores` e o JSONL local sem interromper a rodada**.
 
 ## 4. Intervenção manual (`origin: manual` e `--release`)
