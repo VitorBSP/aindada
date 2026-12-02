@@ -186,7 +186,7 @@ main .live-extensions h2 { font-family:var(--sans); font-size:16px; margin:0 0 8
 .live-panel { min-width: 0; border: 1px solid var(--rule); border-radius: var(--radius-card,16px); background: var(--surface); padding: 14px; }
 main .live-panel h2.live-h { margin: 0 0 8px; }
 main .live-panel-context { font: 12px/1.4 var(--sans); color: var(--ink-soft); margin: 0 0 10px; }
-.live-overview-grid:has(> .live-guidance[hidden]) { grid-template-columns: minmax(0,1fr); }
+.live-sidebar { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .live-primary-actions, .live-history-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; }
 .live-primary-actions .live-refresh { width: auto; min-height: 44px; }
 .live-primary-actions .btn-primary { background: var(--signal-fill); color: var(--on-signal-fill); border-color: var(--signal-fill); }
@@ -248,7 +248,7 @@ main .live-guidance-label, .live-dialog .live-guidance-label { font: 12px var(--
 .live-focused-table td.club { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
 .live-focused-table tr.is-own { background: var(--libertadores-soft); }
 .live-range-value { font-variant-numeric: tabular-nums; font-size: 12px; }
-.live-movements { margin-bottom: 14px; }
+.live-movements { margin-bottom: 0; }
 .live-disclosure { border: 1px solid var(--rule); border-radius: var(--radius-control,10px); padding: 0 12px; margin: 8px 0; background: var(--surface); min-width: 0; }
 .live-disclosure > summary { display: list-item; cursor: pointer; min-height: 44px; align-content: center; color: var(--ink-soft); font: 650 13px/1.4 var(--sans); }
 .live-disclosure[open] { padding-bottom: 12px; }
