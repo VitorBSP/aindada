@@ -1,5 +1,5 @@
-# Medição pontual (2026-12-02, rodada 38): horário em que cada placar aparece na ESPN, para comparar com o log do
-# watch-live-scores (football-data.org). Só leitura do JSON público; não grava nada. Remover depois da medição.
+# Medição pontual (2026-12-02, rodada 38): placar da ESPN e do Supabase lado a lado. Só leitura (chave pública anon,
+# a mesma do site). Remover depois da medição.
 name: espn-medicao
 on:
   push:
@@ -7,36 +7,42 @@ on:
 permissions:
   contents: read
 jobs:
-  medir:
+  comparar:
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 10
     steps:
-      - name: Ler a ESPN a cada 20 s por 100 min
+      - name: ESPN e Supabase a cada 30 s por 4 min
+        env:
+          ANON: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkcmV2Z25mcW1id2d1cWtjcHZmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQwMjEyNzcsImV4cCI6MjEwOTU5NzI3N30.1m0WXnNusHclRunW7UW5hf7mlXspMyN9DGMIZM9M_R4"
         run: |
           python3 -u - <<'PY'
-          import json, time, urllib.request
+          import json, os, time, urllib.request
           from datetime import datetime, timedelta, timezone
-          url = "https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard"
           brt = timezone(timedelta(hours=-3))
-          last = {}
-          end = time.time() + 100 * 60
-          while time.time() < end:
+          def get(url, headers):
+              return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=15))
+          anon = os.environ["ANON"]
+          for _ in range(8):
               now = datetime.now(brt).strftime("%H:%M:%S")
               try:
-                  req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "ainda-da-medicao/1.0"})
-                  data = json.load(urllib.request.urlopen(req, timeout=15))
-                  for event in data.get("events", []):
+                  espn = get("https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard", {"User-Agent": "ainda-da-medicao/1.0"})
+                  line = []
+                  for event in espn.get("events", []):
                       comp = event["competitions"][0]
                       teams = {c["homeAway"]: c for c in comp["competitors"]}
-                      name = f'{teams["home"]["team"]["abbreviation"]} x {teams["away"]["team"]["abbreviation"]}'
-                      score = f'{teams["home"].get("score")}-{teams["away"].get("score")}'
-                      status = comp["status"]["type"].get("shortDetail", "")
-                      state = comp["status"]["type"].get("state", "")
-                      key = (score, state)
-                      if last.get(name) != key:
-                          print(f"{now} {name} {score} {state} {status}", flush=True)
-                          last[name] = key
+                      line.append(f'{teams["home"]["team"]["abbreviation"]} {teams["home"].get("score")}-{teams["away"].get("score")} {teams["away"]["team"]["abbreviation"]} ({comp["status"]["type"].get("shortDetail","")})')
+                  print(f"{now} ESPN: " + " | ".join(line), flush=True)
               except Exception as error:
-                  print(f"{now} erro: {error}", flush=True)
-              time.sleep(20)
+                  print(f"{now} ESPN erro: {error}", flush=True)
+              try:
+                  rows = get("https://tdrevgnfqmbwguqkcpvf.supabase.co/rest/v1/live_round_scores?competition=eq.serie-a&round=eq.38&select=match_id,home_goals,away_goals,status,minute,updated_at&order=match_id",
+                             {"apikey": anon, "Authorization": f"Bearer {anon}"})
+                  parts = []
+                  for row in rows:
+                      upd = datetime.fromisoformat(row["updated_at"]).astimezone(brt).strftime("%H:%M:%S")
+                      parts.append(f'{row["match_id"][5:]} {row["home_goals"]}-{row["away_goals"]} {row["status"]} {row["minute"]}\' (gravado {upd})')
+                  print(f"{now} SUPABASE: " + " | ".join(parts), flush=True)
+              except Exception as error:
+                  print(f"{now} SUPABASE erro: {error}", flush=True)
+              time.sleep(30)
           PY
