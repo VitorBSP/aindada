@@ -359,9 +359,24 @@ def test_disallowed_goal_enters_after_three_readings() -> None:
 
 def test_minute_never_goes_back_while_live() -> None:
     stabilizer = live.ScoreStabilizer()
-    stabilizer.accept(_reading("0-0", minute=80))
-    kept = stabilizer.accept(_reading("0-0", minute=46))
+    stabilizer.accept(live.replace(_reading("0-0", minute=80), source="espn"))
+    kept = stabilizer.accept(live.replace(_reading("0-0", minute=46), source="espn"))
     assert kept is not None and kept.minute == 80
+
+
+def test_minute_can_go_back_when_source_changes() -> None:
+    stabilizer = live.ScoreStabilizer()
+    stabilizer.accept(live.replace(_reading("0-0", minute=59), source="football-data"))
+    kept = stabilizer.accept(live.replace(_reading("0-0", minute=52), source="espn"))
+    assert kept is not None and kept.minute == 52
+
+
+def test_seeded_minute_does_not_hold_back_the_source() -> None:
+    stabilizer = live.ScoreStabilizer()
+    row = {"match_id": MATCH, "status": "live", "home_goals": 0, "away_goals": 0, "minute": 59, "round": 37}
+    stabilizer.seed([row])
+    kept = stabilizer.accept(live.replace(_reading("0-0", minute=52), source="espn"))
+    assert kept is not None and kept.minute == 52
 
 
 def test_seed_from_table_blocks_old_answer_after_restart() -> None:

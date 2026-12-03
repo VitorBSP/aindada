@@ -34,7 +34,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -125,6 +125,9 @@ class LiveScore:
     minute: int | None = None
     round: int | None = None
     competition: str = "serie-a"
+    # De onde veio a leitura (espn, football-data); não vai ao banco. Serve para o minuto poder descer quando a fonte
+    # muda (a estimativa da football-data pode estar à frente do relógio real da ESPN).
+    source: str = field(default="", compare=False)
 
     @property
     def season(self) -> int:
@@ -514,7 +517,14 @@ class ScoreStabilizer:
             self._pending_goals[reading.match_id] = (reading, count_goal, first_seen)
             if count_goal < self.goal_confirmations:
                 return None
-        if previous is not None and previous.status == reading.status == "live" and previous.minute and reading.minute:
+        same_source = previous is not None and previous.source == reading.source and reading.source != ""
+        if (
+            previous is not None
+            and same_source
+            and previous.status == reading.status == "live"
+            and previous.minute
+            and reading.minute
+        ):
             reading = replace(reading, minute=max(previous.minute, reading.minute))
         self._pending.pop(reading.match_id, None)
         self._pending_goals.pop(reading.match_id, None)
@@ -1178,6 +1188,7 @@ def watch(
                 try:
                     espn_payload = fetch_espn(arguments.competition, send)
                     fd_scores, espn_notes = espn_scores(espn_payload, predictions, aliases, site_code, now)
+                    fd_scores = [replace(score, source="espn") for score in fd_scores]
                     from_espn = True
                     for note in espn_notes:
                         if note not in seen_notes:
@@ -1194,6 +1205,7 @@ def watch(
                     fd_scores, notes = league_scores(payload, predictions, aliases, league[0], now)
                 else:
                     fd_scores, notes = football_data_scores(payload, predictions, now)
+                fd_scores = [replace(score, source="football-data") for score in fd_scores]
                 for note in notes:
                     if note not in seen_notes:
                         seen_notes.add(note)
