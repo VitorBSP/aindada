@@ -4695,3 +4695,11 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   (a ESPN corrigiu; o filtro aceitou o recuo depois de 3 leituras iguais). Os 10 jogos encerrados entre 23h25 e 23h35.
 - **Pendente**: o minuto ficou preso em 59–60' de 22h46 a ~22h56 porque o filtro nunca deixa o minuto voltar e a
   estimativa antiga da football-data estava à frente do relógio real; na troca de fonte o minuto deve poder descer.
+- **Ajuste (2026-12-03)**: `LiveScore.source` (fora do banco) marca de onde veio a leitura; o `ScoreStabilizer` só
+  segura o maior minuto quando a fonte é a mesma. Na troca de fonte (ou depois de reiniciar a partir da tabela) o minuto
+  pode descer para o relógio real. 2 testes novos.
+- **Avaliação (2026-12-03)**: ESPN como fonte fixa funciona bem (rodada 38 sem falhas), mas é endpoint não documentado,
+  sem contrato nem garantia, com licença proprietária; mantida com reserva automática. Ordem proposta: ESPN →
+  football-data.org (reserva; plano pago com placar sem atraso a confirmar) → API-Football como terceira (plano grátis
+  com 100 chamadas/dia não sustenta consulta a cada 30 s; plano pago necessário para uso contínuo). Preços e termos
+  vieram de fontes secundárias e precisam ser conferidos nas páginas oficiais antes de contratar.
