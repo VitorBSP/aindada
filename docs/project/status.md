@@ -4634,3 +4634,53 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Pendente**: revisão dos Agentes 00 e 06 (AGENTS.md exige antes de deploy público; ficou para depois, por
   decisão do dono de publicar hoje); conferir no log do `watch-live-scores` da rodada final se houve
   "aviso (histórico)"; mockup B da `/conhecer/`.
+## Primeiro jogo real com placar ao vivo gravado: Espanyol x Getafe, LaLiga (2026-11-30)
+
+- **Execução**: `watch-live-scores` 46497904077 (PD, `auto=false`, 150 min, 30 s), disparada às 16h41 de Brasília;
+  terminou com sucesso às 19h11.
+- **Evidência (log)**: 87 gravações em `live_round_scores` com `competition=la-liga`, nenhum erro do Supabase.
+  Primeira leitura às 17h06 (fonte só mostrou o jogo ~6 min depois do pontapé das 17h); 0-0 do 7' ao 48';
+  intervalo gravado às 17h55; 2º tempo de 46' a 95'; `finished` 0-0 às 19h02. Nenhum recuo de placar para o filtro
+  segurar (o jogo terminou 0-0). A fonte sumiu com o jogo em 17 consultas espalhadas (ex.: 17h11, 17h53, 18h32,
+  18h56); como o monitor não grava nada nessas leituras, a página não piscou. Maior intervalo sem gravação: 10 min
+  (95' até o fim), abaixo dos 40 min do "sem atualização".
+- **Pendente**: confirmar com print do dono que a aba `la-liga/#/ao-vivo` mostrou o jogo (o teste só fecha com banco
+  e página). Avisos "fora do forecast" de 4 jogos já encerrados de 29/11 são esperados (a janela da fonte pega
+  ontem e amanhã) e não afetam nada.
+
+## Segundo jogo real: Coventry x Ipswich, Premier League (2026-12-01)
+
+- **Execução**: `watch-live-scores` 46729110959 (PL, `auto=false`, 150 min, 30 s), 16h41–19h11 de Brasília, sucesso.
+- **Evidência (log)**: 85 gravações com `competition=premier-league`, nenhum erro. Primeira leitura às 17h05 (6' estimado;
+  mesmo atraso de ~5–6 min da LaLiga). 0-0 até 17h47; 1-0 às 17h49 (acréscimos do 1º tempo); 2º tempo a partir de
+  18h06; 2-0 às 18h55 (já no limite de 95' da estimativa); `finished` 2-0 às 19h02. Nenhuma resposta antiga segurada
+  (a fonte não voltou placar desta vez). O intervalo não chegou como `PAUSED`: entre 17h49 e 18h06 a fonte não trouxe
+  o jogo, e a página ficou com 48' (o relógio para no limite do 1º tempo). Não conferido: minuto real dos gols.
+- **Comparação com a LaLiga (30/11)**: mesmo atraso inicial, mesma oscilação (o jogo some da fonte em várias leituras),
+  gravação e encerramento corretos nos dois.
+- **Pendente**: print da aba Ao vivo durante um jogo (nenhum recebido até agora).
+
+## Ao vivo das ligas: confirmado na página e ajustes (2026-12-02)
+
+- **Confirmação**: print do dono com Real Sociedad x Real Madrid (R23, adiado) em `la-liga/#/ao-vivo`: placar 0 x 0,
+  54', probabilidade de agora; fecha o teste de ponta a ponta (fonte → monitor → Supabase → página).
+- **O que mudou** (`apps/web/assets/league-live.js`, `apps/web-ligas/app.js`): jogos da aba em ordem (ao vivo,
+  sem atualização, próximos por horário, encerrados); `data-live-count` no `<html>` acende a pílula "Ao vivo" do menu
+  em qualquer aba do site da liga (mesmo mecanismo da Série A, D-055), com consulta a cada minuto só enquanto algum
+  jogo pode estar rolando (15 min antes até 3 h depois do início).
+- **Evidência**: teste novo no Node (ao vivo primeiro, encerrado por último); `pytest -q` 1163 passaram, 1 falhou
+  (`test_match_priors`, igual na `main` neste ambiente); navegador 375 e 1280 px: pílula na página inicial e ordem certa.
+
+## Ao vivo: ESPN como fonte principal (2026-12-02, decisão do dono)
+
+- **Medição (rodada 38, Série A)**: workflow temporário leu o scoreboard público da ESPN a cada 20 s e o Supabase a
+  cada 30 s. Gols na ESPN x gravação da football-data: Bahia 1-1 22h09 x 22h29 (~20 min), Athletico 1-1 22h11 x 22h29
+  (~18 min), Vasco 2-0 22h18 x 22h29 (~11 min); a football-data gravou os 10 jogos em blocos (22h17:19 e 22h29:37) e
+  não marcou o intervalo (ESPN: 10 jogos em HT às 22h27; Supabase: "ao vivo 48'").
+- **Decisão do dono**: "vamos alterar para ESPN". Registrada em `docs/data-sources/catalog.md` (uso só no ao vivo
+  provisório; licença proprietária e risco de bloqueio assumidos).
+- **O que mudou** (`scripts/update_live_scores.py`): `LIVE_SOURCE` padrão `espn` (BSA, PL, PD); a football-data
+  entra só quando a consulta à ESPN falha; `LIVE_SOURCE=football-data` volta ao modo anterior. Intervalo vem do
+  `STATUS_HALFTIME` e o minuto do relógio da ESPN.
+- **Evidência**: 3 testes novos (ESPN padrão, intervalo, reserva da football-data); nomes da ESPN dos 20 clubes da
+  Série A 2026 resolvem para os `club_id`.

@@ -16,7 +16,12 @@ from typing import Any
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "update_live_scores.py"
-ENVIRON = {"SUPABASE_URL": "https://exemplo.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "chave-sintetica"}
+ENVIRON = {
+    "SUPABASE_URL": "https://exemplo.supabase.co",
+    "SUPABASE_SERVICE_ROLE_KEY": "chave-sintetica",
+    # Estes testes cobrem o histórico com a football-data como fonte (a ESPN virou o padrão em 2026-12-02).
+    "LIVE_SOURCE": "football-data",
+}
 T0 = datetime(2099, 12, 2, 21, 30, tzinfo=UTC)
 
 

@@ -173,6 +173,7 @@
   S.start({
     names: (data) => {
       document.title = `AInda dá? ${data.competition_name}`;
+      if (window.AIndaDaLeagueLive) window.AIndaDaLeagueLive.watchTab(data);
       document.getElementById("league-tag").textContent = leagueName(data);
       document.querySelectorAll("#leagues a[data-league]").forEach((link) => {
         if (link.dataset.league === data.competition) link.setAttribute("aria-current", "page");

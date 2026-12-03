@@ -139,3 +139,8 @@ def test_settled_round_gives_title_to_leader() -> None:
 def test_zone_probabilities_sum_to_zone_size() -> None:
     result = _run([_row(0, "live", 1, 1)])["result"]
     assert sum(value["top4"] for value in result.values()) == pytest.approx(4)
+
+
+def test_live_match_listed_first() -> None:
+    states = _run([_row(5, "live", 0, 0), _row(2, "finished", 1, 0, None)])["states"]
+    assert (states[0][1], states[-1][1]) == ("live", "finished")
