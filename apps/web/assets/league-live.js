@@ -127,7 +127,11 @@
       const minute = row.status === "live" ? clockMinute(row, now) : Number.isInteger(row.minute) ? row.minute : null;
       return { match, state: row.status, homeGoals: row.home_goals, awayGoals: row.away_goals, minute, stale, updatedAt: row.updated_at };
     });
-    const roundItems = items.filter((item) => item.match.round === round || item.state !== "scheduled");
+    // Ao vivo primeiro (o sem atualização logo depois), quem ainda vai jogar por horário e os encerrados por último.
+    const group = (item) => (LIVE_STATUSES.has(item.state) ? (item.stale ? 1 : 0) : item.state === "scheduled" ? 2 : 3);
+    const when = (item) => Date.parse(item.match.kickoff_utc || `${item.match.match_date}T23:59:00Z`) || Number.MAX_SAFE_INTEGER;
+    const roundItems = items.filter((item) => item.match.round === round || item.state !== "scheduled")
+      .sort((left, right) => group(left) - group(right) || when(left) - when(right));
     const live = roundItems.filter((item) => LIVE_STATUSES.has(item.state) && !item.stale).length;
     const scored = roundItems.filter((item) => item.state !== "scheduled").length;
     return { data, round, items, roundItems, live, scored, ignored };
@@ -229,6 +233,30 @@
   });
 
   let active = null;
+
+  /* Ao vivo na aba (D-055): `data-live-count` no <html> acende a pílula "Ao vivo" do menu (mobile-nav.js). */
+  function setTab(model) {
+    if (model && model.live > 0) document.documentElement.dataset.liveCount = String(model.live);
+    else delete document.documentElement.dataset.liveCount;
+  }
+
+  /* Em qualquer aba do site: a cada minuto, com a página visível, enquanto algum jogo pode estar rolando. */
+  const TAB_POLL_MS = 60000;
+  const PLAY_WINDOW_MS = 3 * 60 * 60 * 1000;
+  function mayBePlaying(data, now = Date.now()) {
+    return data.remaining.some((match) => {
+      const kickoff = Date.parse(match.kickoff_utc || "");
+      return !Number.isNaN(kickoff) && now >= kickoff - 15 * 60000 && now <= kickoff + PLAY_WINDOW_MS;
+    });
+  }
+  function watchTab(data) {
+    const tick = async () => {
+      if (document.hidden || !mayBePlaying(data)) return;
+      try { setTab(prepare(data, await fetchLiveRows(data.competition, data.season))); } catch (error) { /* sem rede: a pílula fica como estava */ }
+    };
+    tick();
+    setInterval(tick, TAB_POLL_MS);
+  }
 
   function route(S) {
     const { escapeHtml, pct } = S;
@@ -390,6 +418,7 @@
           ? `<span class="live-badge">${brasiliaTime(controller.updatedAt)} · a cada 15 s</span> <span class="note">Placar com atraso de alguns minutos (fonte gratuita).</span>${controller.error ? ` <span class="ll-warning">${escapeHtml(controller.error)}</span>` : ""}`
           : `<span class="ll-warning">${escapeHtml(controller.error)}</span>`;
         const model = prepare(data, controller.rows);
+        setTab(model);
         const latestRecord = model.roundItems.map((item) => Date.parse(item.updatedAt || "")).filter(Number.isFinite).sort((a,b) => b-a)[0] ?? null;
         const stale = model.roundItems.some((item) => item.stale);
         const status = controller.error ? (controller.result ? "Falha na consulta · última projeção válida" : "Fonte indisponível") : stale ? "Há placares desatualizados" : "Consulta concluída · observação da fonte não confirmada";
@@ -433,5 +462,5 @@
 
   function stop() { if (active) active.stop(); }
 
-  root.AIndaDaLeagueLive = { route, stop, prepare, tableNow, simulate, distribution, outcomeChances, clockMinute, isStaleRow, fetchLiveRows };
+  root.AIndaDaLeagueLive = { route, stop, watchTab, mayBePlaying, prepare, tableNow, simulate, distribution, outcomeChances, clockMinute, isStaleRow, fetchLiveRows };
 })(typeof window !== "undefined" ? window : globalThis);

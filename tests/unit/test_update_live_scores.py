@@ -17,7 +17,12 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "update_live_scores.py"
 MATCH = "2099-sintetico-01-sintetico-02"
-ENVIRON = {"SUPABASE_URL": "https://exemplo.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "chave-sintetica"}
+ENVIRON = {
+    "SUPABASE_URL": "https://exemplo.supabase.co",
+    "SUPABASE_SERVICE_ROLE_KEY": "chave-sintetica",
+    # Os testes antigos cobrem o caminho da football-data; a ESPN como principal tem testes próprios.
+    "LIVE_SOURCE": "football-data",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -654,7 +659,18 @@ def test_watch_shadow_espn_logs_without_writing_to_supabase(tmp_path: Path) -> N
         return 200, json.dumps({"matches": []})
 
     arguments = live.build_parser().parse_args(
-        ["--watch", "--once", "--competition", "PL", "--shadow-espn", "--dry-run", "--predictions", str(forecast)]
+        [
+            "--watch",
+            "--once",
+            "--competition",
+            "PL",
+            "--source",
+            "football-data",
+            "--shadow-espn",
+            "--dry-run",
+            "--predictions",
+            str(forecast),
+        ]
     )
     original = live.load_aliases
     live.load_aliases = lambda path: LEAGUE_ALIASES
@@ -664,3 +680,80 @@ def test_watch_shadow_espn_logs_without_writing_to_supabase(tmp_path: Path) -> N
         live.load_aliases = original
     assert writes == []
     assert any("[sombra ESPN]" in line and "2-1 live" in line for line in lines)
+
+
+ESPN_PREDICTIONS = {
+    "season": 2099,
+    "matches": [
+        {
+            "match_id": MATCH,
+            "round": 38,
+            "status": "scheduled",
+            "home_id": "sintetico-01",
+            "away_id": "sintetico-02",
+            "source_match_id": "900",
+        }
+    ],
+}
+ESPN_ALIASES_SYNTHETIC = {"Sintético 1": "sintetico-01", "Sintético 2": "sintetico-02"}
+
+
+def _espn_payload(state: str, name: str, clock: str, home: int, away: int) -> dict[str, Any]:
+    return {
+        "events": [
+            {
+                "id": "7001",
+                "date": "2099-11-27T23:00Z",
+                "competitions": [
+                    {
+                        "status": {"displayClock": clock, "type": {"state": state, "name": name, "completed": False}},
+                        "competitors": [
+                            {"homeAway": "home", "score": str(home), "team": {"displayName": "Sintético 1"}},
+                            {"homeAway": "away", "score": str(away), "team": {"displayName": "Sintético 2"}},
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+
+
+def _espn_watch(espn: tuple[int, dict[str, Any]], tmp_path: Path) -> tuple[list[Any], list[str]]:
+    forecast = tmp_path / "predictions.json"
+    forecast.write_text(json.dumps(ESPN_PREDICTIONS), encoding="utf-8")
+    writes: list[Any] = []
+    lines: list[str] = []
+
+    def sender(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+        if "espn" in url:
+            return espn[0], json.dumps(espn[1])
+        if "football-data" in url:
+            return 200, json.dumps({"matches": [_source_match("IN_PLAY", {"home": 0, "away": 1}, minute=30)]})
+        if method == "POST":
+            writes.extend(json.loads(body or b"[]"))
+        return 200, "[]"
+
+    environ = {k: v for k, v in ENVIRON.items() if k != "LIVE_SOURCE"} | {"FOOTBALL_DATA_ORG_TOKEN": "token-sintetico"}
+    arguments = live.build_parser().parse_args(["--watch", "--once", "--predictions", str(forecast)])
+    original = live.load_aliases
+    live.load_aliases = lambda path: ESPN_ALIASES_SYNTHETIC
+    try:
+        live.watch(arguments, environ, sender, clock=lambda: SOURCE_NOW, output=lines.append)
+    finally:
+        live.load_aliases = original
+    return writes, lines
+
+
+def test_espn_is_the_default_source(tmp_path: Path) -> None:
+    writes, _ = _espn_watch((200, _espn_payload("in", "STATUS_IN_PROGRESS", "67'", 2, 1)), tmp_path)
+    assert (writes[0]["home_goals"], writes[0]["away_goals"], writes[0]["minute"]) == (2, 1, 67)
+
+
+def test_espn_half_time_is_recorded(tmp_path: Path) -> None:
+    writes, _ = _espn_watch((200, _espn_payload("in", "STATUS_HALFTIME", "45'", 1, 0)), tmp_path)
+    assert writes[0]["status"] == "ht"
+
+
+def test_football_data_covers_when_espn_fails(tmp_path: Path) -> None:
+    writes, lines = _espn_watch((503, {}), tmp_path)
+    assert (writes[0]["away_goals"], any("ESPN falhou" in line for line in lines)) == (1, True)

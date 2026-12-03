@@ -69,7 +69,7 @@ NON_PLAYING_SOURCE_STATUS = {
 FIRST_HALF_END = 48
 HALF_TIME_BREAK = 15
 LAST_MINUTE = 95
-LIVE_SOURCES = ("football-data", "off", "manual")
+LIVE_SOURCES = ("espn", "football-data", "off", "manual")
 DEFAULT_STATE_FILE = ROOT / "data" / "snapshots" / "live_manual_locks.json"
 DEFAULT_HISTORY_DIR = ROOT / "data" / "snapshots"
 DEFAULT_GOAL_WINDOW_SECONDS = 90
@@ -667,7 +667,7 @@ def fetch_espn(
     if espn_league is None:
         raise LiveScoreError(f"ESPN sombra não configurada para {competition}")
     url = ESPN_URL.format(league=espn_league)
-    headers = {"Accept": "application/json", "User-Agent": "ainda-da-shadow/1.0"}
+    headers = {"Accept": "application/json", "User-Agent": "ainda-da/1.0", "Cache-Control": "no-cache"}
     status, text = send("GET", url, headers, None)
     if status >= 300:
         raise RuntimeError(f"espn ({espn_league}): HTTP {status}: {text[:200]}")
@@ -1077,15 +1077,21 @@ def watch(
     output: Callable[[str], None] = print,
 ) -> None:
     """Confere a fonte a cada `--interval` segundos e grava só o que mudou. `--once` faz uma volta só."""
-    live_source = (getattr(arguments, "source", None) or environ.get("LIVE_SOURCE") or "football-data").strip().lower()
+    # Decisão do dono (2026-12-02, depois da medição da rodada 38): ESPN é a fonte principal do ao vivo, porque a
+    # football-data.org gratuita chegou 11–20 min atrás nos gols e não marcou o intervalo. A football-data fica de
+    # reserva, usada só quando a ESPN falha numa consulta. LIVE_SOURCE=football-data volta ao modo anterior.
+    live_source = (getattr(arguments, "source", None) or environ.get("LIVE_SOURCE") or "espn").strip().lower()
     if live_source in ("off", "manual"):
         output(f"fonte automática desligada (LIVE_SOURCE={live_source}): usando apenas placares manuais")
         return
-    if live_source != "football-data":
-        raise LiveScoreError(f"LIVE_SOURCE desconhecido: {live_source!r} (use football-data ou off)")
-    shadow_espn = bool(getattr(arguments, "shadow_espn", False) or environ.get("ESPN_SHADOW") == "1")
+    if live_source not in ("espn", "football-data"):
+        raise LiveScoreError(f"LIVE_SOURCE desconhecido: {live_source!r} (use espn, football-data ou off)")
+    espn_primary = live_source == "espn" and arguments.competition in ESPN_LEAGUES
+    shadow_espn = (
+        bool(getattr(arguments, "shadow_espn", False) or environ.get("ESPN_SHADOW") == "1") and not espn_primary
+    )
     token = environ.get("FOOTBALL_DATA_ORG_TOKEN", "")
-    if not token and not (shadow_espn and arguments.dry_run):
+    if not token and not espn_primary and not (shadow_espn and arguments.dry_run):
         raise LiveScoreError("--watch precisa de FOOTBALL_DATA_ORG_TOKEN (ambiente ou .env)")
     league = LIVE_LEAGUES.get(arguments.competition)
     rehearsal = arguments.competition != "BSA" and league is None
@@ -1108,7 +1114,9 @@ def watch(
         site_code = "serie-a"
         predictions = {} if rehearsal else read_json(arguments.predictions or PREDICTIONS_URL)
         clubs_path = ROOT / "data" / "reference" / "clubs.csv"
-        aliases = load_aliases(clubs_path) if (shadow_espn and clubs_path.is_file()) else {}
+        aliases = load_aliases(clubs_path) if ((shadow_espn or espn_primary) and clubs_path.is_file()) else {}
+    if espn_primary:
+        output(f"fonte principal: ESPN ({ESPN_LEAGUES[arguments.competition]}); reserva: football-data.org")
     state_file = resolve_state_file(arguments, environ)
     goal_confirmations = int(getattr(arguments, "confirm_goals", None) or environ.get("LIVE_GOAL_CONFIRMATIONS") or 1)
     goal_window = int(
@@ -1165,7 +1173,19 @@ def watch(
         try:
             fd_scores: list[LiveScore] = []
             payload: Mapping[str, Any] = {}
-            if token:
+            from_espn = False
+            if espn_primary and not rehearsal:
+                try:
+                    espn_payload = fetch_espn(arguments.competition, send)
+                    fd_scores, espn_notes = espn_scores(espn_payload, predictions, aliases, site_code, now)
+                    from_espn = True
+                    for note in espn_notes:
+                        if note not in seen_notes:
+                            seen_notes.add(note)
+                            output(f"aviso (ESPN): {note}")
+                except (LiveScoreError, RuntimeError, OSError, json.JSONDecodeError) as espn_error:
+                    output(f"aviso (ESPN falhou, usando a football-data nesta consulta): {espn_error}")
+            if token and not from_espn:
                 payload = fetch_football_data(token, now, send, arguments.competition)
                 if rehearsal:
                     fd_scores, labels = rehearsal_scores(payload, now)
@@ -1197,7 +1217,7 @@ def watch(
                 sent[score.match_id] = score.as_row()
                 label = f" [{labels[score.match_id]}]" if score.match_id in labels else ""
                 output(f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} {describe(score.as_row())}{label}")
-            if token and not fd_scores:
+            if (token or from_espn) and not fd_scores:
                 output(
                     f"{now.astimezone(BRASILIA_OFFSET):%H:%M:%S} nenhum jogo de {arguments.competition} em andamento"
                 )
@@ -1212,7 +1232,7 @@ def watch(
                         source_by_match_id,
                     )
                     source_updated = extract_source_updated_at(payload)
-                    obs_source = "mixed" if manual_locks else "football-data"
+                    obs_source = "mixed" if manual_locks else ("espn" if from_espn else "football-data")
                     obs = recorder.build_observation(
                         round_snapshot_matches,
                         observed_at=now,
@@ -1370,7 +1390,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--source",
         choices=LIVE_SOURCES,
-        help="fonte automática do --watch (padrão: LIVE_SOURCE ou football-data; off desliga)",
+        help="fonte automática do --watch (padrão: LIVE_SOURCE ou espn; off desliga)",
     )
     parser.add_argument(
         "--shadow-espn",
