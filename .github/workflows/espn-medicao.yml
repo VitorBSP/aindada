@@ -22,7 +22,7 @@ jobs:
           def get(url, headers):
               return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=15))
           anon = os.environ["ANON"]
-          for _ in range(8):
+          for _ in range(4):
               now = datetime.now(brt).strftime("%H:%M:%S")
               try:
                   espn = get("https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard", {"User-Agent": "ainda-da-medicao/1.0"})
