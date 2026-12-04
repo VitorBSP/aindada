@@ -1,137 +1,117 @@
 # Levantamento de fontes gratuitas — fase 0 da entressafra (Agente 01, 2026-12-04)
 
-**Situação: fechado em 2026-12-04 (segunda passada).** O que ainda não pôde ser lido na fonte virou pendência
-com responsável na última seção; nenhuma linha fica "a pesquisar" sem dono.
+**Situação: levantamento fechado em 2026-12-04.** Fechado quer dizer que cada fonte pedida tem um registro do que
+foi lido, testado ou bloqueado. **Nenhuma fonte foi adotada nem descartada por este documento**, salvo onde o
+próprio texto da licença, citado abaixo, elimina o uso. Adoção e descarte são decisão do Agente 00 e do dono
+(perguntas numeradas no fim).
 
-Pedido do dono (2026-12-04): buscar de graça os dados para Seleções, NBA, Estaduais, CBLOL e F1, além de
-cartões, xG, odds e sinais contextuais para o futebol (ADR-0018). Na segunda passada entraram também as fontes
-sugeridas para a ponte com o MitaAI (ADR-0019) e para dados por atleta (Cartola, FBref, Sofascore, StatsBomb,
-ClubElo). **Nenhuma fonte abaixo foi adotada.** A adoção de cada uma exige entrada no `catalog.md`, manifesto
-de ingestão e o status de licença do ADR-0008.
+Pedido do dono (2026-12-04): dados gratuitos para Seleções, NBA, Estaduais, CBLOL e F1, além de cartões, xG,
+odds e sinais contextuais para o futebol (ADR-0018). Na segunda passada entraram as fontes sugeridas por um
+auxiliar do dono (Cartola, FBref, Sofascore, StatsBomb, ClubElo, odds da ESPN, API-Football).
 
-## Legenda de evidência
+## Legenda
 
-- **Lido na fonte**: o texto da licença ou dos termos foi lido nesta sessão, na página ou arquivo do próprio
-  mantenedor (URL e data na tabela).
-- **Testado**: a resposta da fonte foi baixada e os campos conferidos nesta sessão.
-- **Secundário**: só resumo de busca na web ou de terceiros. Não serve para adotar; precisa ser lido na fonte.
-- **Bloqueado (proxy)**: a rede desta sessão recusou o host. Nada foi concluído.
-- **Recusado pelo site**: o próprio site respondeu 403 ao acesso de datacenter (anti-robô). Não é falha do nosso
-  ambiente e vai se repetir no GitHub Actions.
+- **Verificado (termo)**: termo aberto na fonte nesta data; trecho citado entre aspas, no original.
+- **Verificado (teste)**: resposta baixada e campos conferidos nesta data.
+- **Inferido**: conclusão a partir de evidência indireta; diz qual.
+- **`[não lido]`**: o termo não foi aberto. Nada sobre ele é afirmado.
+- **`declarado`**: número ou fato de terceiro sem fonte no repositório; diz quem declarou.
 
-### Acesso na segunda passada (2026-12-04, ~04:30 UTC)
+## Acesso (2026-12-04, segunda passada, ~04:30 UTC)
 
 | Resultado | Hosts |
 |---|---|
 | Responderam | `www.sports-reference.com`, `the-odds-api.com`, `www.riotgames.com`, `www.nba.com`, `openf1.org`, `understat.com`, `www.fotmob.com`, `site.api.espn.com`, `raw.githubusercontent.com` |
-| Recusado pelo site (403 do servidor de origem) | `fbref.com`, `www.sofascore.com`, `www.api-football.com`, `oracleselixir.com` |
-| Bloqueado (proxy) | `api.cartola.globo.com`, `www.cbf.com.br`, `clubelo.com` (nem resolve DNS), `api.clubelo.com`, `www.kaggle.com`, `web.archive.org`, `open-meteo.com`, `api.football-data.org`, `www.espn.com.br`, `disneytermsofuse.com` |
+| 403 do próprio site (anti-robô; vai se repetir no Actions) | `fbref.com`, `www.sofascore.com`, `www.api-football.com`, `oracleselixir.com` |
+| Recusados pelo proxy desta sessão | `api.cartola.globo.com`, `www.cbf.com.br`, `api.clubelo.com`, `www.kaggle.com`, `web.archive.org`, `open-meteo.com`, `api.football-data.org`, `www.espn.com.br`, `disneytermsofuse.com` |
+| DNS não resolve | `clubelo.com` |
 
-## Resumo por necessidade
+## Fontes com termo lido
 
-| Necessidade | Melhor candidata gratuita | Licença | Evidência | Situação |
-|---|---|---|---|---|
-| Resultados de seleções (Elo internacional) | `martj42/international_results` (GitHub) | **CC0 1.0** | Lido na fonte: `LICENSE` e `README.md` em raw.githubusercontent.com, 2026-12-04 | **Boa candidata.** O README diz "up to 2024"; a data do último commit não foi conferida. Colunas: data, mandante, visitante, placar (com prorrogação, sem pênaltis), torneio, cidade, país, campo neutro; arquivos de pênaltis e de autores de gols |
-| F1: resultados, grid, voltas | Jolpica-F1 (sucessora do Ergast) | **CC BY-NC-SA 4.0**, uso **não comercial**; uso comercial "contact us" | Lido na fonte: `TERMS.md` (atualizado em 2025-08-27) | Candidata. Projeto voluntário, com limites de taxa |
-| F1: telemetria e dados por sessão | OpenF1 | Repositório sob **CC BY-NC-SA 4.0** | Lido na fonte (licença do repositório) | Candidata para histórico. O site respondeu na segunda passada; termos da API ficam para quando a F1 entrar (fase 12, última da fila) |
-| NBA: jogos, box score, jogadores | `stats.nba.com` via `nba_api` | **Termos do NBA.com, seção "NBA Statistics"**: atribuição visível ao NBA.com; só notícia ou uso **privado e não comercial**; proibido em jogo de fantasia, aposta, patrocínio, play-by-play (ao vivo ou arquivado) e em site com **base abrangente e atualizada** de estatísticas sem autorização | Lido na fonte: <https://www.nba.com/termsofuse> (última atualização 2026-07-13); README do `nba_api` | **Não serve para publicação.** Uso privado só para pesquisa. Além disso, o `stats.nba.com` recusa IPs de nuvem (README do `nba_api`) |
-| NBA: alternativa | balldontlie | Proprietária | Secundário | A testar com chave grátis (01; precisa de cadastro do dono) |
-| NBA: desfalques | Relatório oficial de lesões da NBA | Mesmos termos do NBA.com | Não pesquisado | Fica para quando a NBA entrar (fase 12) |
-| CBLOL: partidas e jogadores | Oracle's Elixir | Secundário: não comercial | Recusado pelo site (403) | Pendente; o download já tinha falhado por cota do Google Drive (ADR-0013). Pedir os arquivos ao mantenedor (seção "Dados cedidos") |
-| CBLOL: resultados (sem jogador) | Wikipédia | CC BY-SA 4.0 | Já em uso no Mundial (catálogo) | Candidata imediata para o nível de time |
-| CBLOL: política da Riot | "Legal Jibber Jabber" | Licença pessoal, **não comercial**, revogável a qualquer momento. Proibido: projeto ligado a empresa ou pessoa jurídica, financiamento coletivo, paywall, app em loja, logos e marcas da Riot (inclusive em domínio, rede social e palavra-chave). Permitido: **anúncio passivo por pessoa física**. Aviso obrigatório: "[título] was created under Riot Games' 'Legal Jibber Jabber' policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project." | Lido na fonte: <https://www.riotgames.com/en/legal> ("Last Updated: August 2018") | O secundário da primeira passada está confirmado. Abrir empresa para o projeto quebra a licença: o 00 registra isso no ADR-0018 |
-| Odds históricas (Série A) | Football-Data.co.uk (`BRA`) | "My data is free", sem licença declarada (catálogo) | Bloqueado na segunda passada (redireciona para host recusado) | Só pesquisa local, nunca publicado (catálogo) |
-| Odds atuais (abertura e fechamento) | **ESPN `summary`**, bloco `pickcenter` | Proprietária; termos da ESPN/Disney bloqueados (proxy) | **Testado** (R38/2026, jogo 401841341): DraftKings, moneyline de **abertura e fechamento** (mandante, empate, visitante), total e handicap. Nos jogos de 2022–2025 testados o bloco vem **vazio** | **Arquivar a partir de agora**: a ESPN não guarda odds de jogos passados. Serve como régua (benchmark) em pesquisa local até os termos serem lidos |
-| Odds atuais (alternativa com termos claros) | The Odds API | Proprietária. **Permite**: guardar indefinidamente, exibir (inclusive com uso comercial), **exibir valores derivados** e **treinar modelos estatísticos e de aprendizado de máquina**. **Proíbe**: revender ou redistribuir como dado bruto (API, feed, arquivo para download). Atribuição não exigida | Lido na fonte: <https://the-odds-api.com/terms-and-conditions.html> ("Last updated: 31 August 2026"); cota grátis: secundário (500 créditos/mês) | **Melhor candidata para odds como variável publicada**: os termos são os mais claros do levantamento. Falta confirmar a chave da Série A e o custo por rodada com uma chave grátis |
-| Cartões, escalações, finalizações (futebol, por jogo) | **ESPN `summary`** | Proprietária (catálogo) | **Testado**: `rosters` com titular, entrou e saiu, posição (G, CD-L, CD-R…), camisa, posição na formação e, por atleta, FC, FA, YC, RC, SHOT, SOG, SV, G, A, OFF; `keyEvents` com minuto de cartões e substituições; `boxscore` por time com posse, finalizações, no alvo, desarmes certos e totais, interceptações, faltas, escanteios, defesas. Escalações e números por time também em 2022, 2023, 2024 e 2025 (um jogo de cada, abril). Sem xG. Árbitro: `officials` vazio no jogo testado | **Melhor fonte gratuita de escalação e eventos encontrada.** Responde de datacenter (ao contrário de FBref e Sofascore). Bloqueio: termos não lidos. Até lá, só pesquisa local; nada exibido |
-| Cartões 2014–2024 | Adão Duque (Kaggle v18) | GPL-2.0 (catálogo) | Já ingerido com hash (20.953 cartões) | **Disponível.** Falta 2025–2026 (ESPN, acima) |
-| Minuto dos gols (histórico) | Adão Duque (Kaggle v18), `campeonato-brasileiro-gols.csv` | GPL-2.0 | Arquivo na fonte, fora da ingestão (catálogo) | **Disponível** para calibrar o ao vivo |
-| xG do Brasileirão | — | — | FBref: recusado pelo site; os termos da Sports Reference (abaixo) proíbem o uso de qualquer forma. Understat respondeu, mas a página é montada em JavaScript; cobertura do Brasil não confirmada. Sofascore: recusado pelo site. StatsBomb: sem Brasileirão no repositório aberto e termos proibitivos (abaixo) | **Não há fonte gratuita com licença utilizável.** Caminho: proxy por finalizações (SHOT e SOG da ESPN), que já é um preditor razoável; xG fica fora até existir fonte licenciada |
-| FBref / Sports Reference (qualquer dado) | — | **Proíbe** usar conteúdo do site, "including statistics or data", para treinar ou **apoiar métodos de aprendizado de máquina que prevejam, classifiquem ou pontuem**; proíbe base que concorra com o site; robôs só sem prejudicar o site, com limite de **10 requisições por minuto** no FBref (bloqueio de até um dia). A página de uso de dados diz: "you should not create websites or tools based on data you scrape from Sports Reference" | Lido na fonte: <https://www.sports-reference.com/termsofuse.html> (última atualização 2023-05-19), `/data_use.html` e `/bot-traffic.html` (atualizada 2024-05-29) | **Descartado** para o modelo e para o site. A Wayback Machine não muda isso: a restrição está no uso, não no acesso. A sugestão de "1 requisição por segundo tolerada" está errada (o limite publicado é 10 por minuto) |
-| Eventos com coordenadas (para treinar xG) | StatsBomb Open Data | **StatsBomb Public Data User Agreement**: proíbe distribuir a terceiros e **explorar comercialmente os dados "or any analysis derived"**; exige o logo da StatsBomb em qualquer publicação | Lido na fonte: `README.md` e `LICENSE.pdf` (versão de 2023-09-08) | Só pesquisa não comercial. Um xG treinado nesses dados herda a restrição: não entra no produto, que pode vir a ter renda (ADR-0017) |
-| Dados por atleta do Cartola (mercado, pontuados, status) | API do Cartola (`api.cartola.globo.com`) | Não oficial, sem termos de API conhecidos | Bloqueado (proxy) | **Fica com o MitaAI** (ADR-0019): o Ainda Dá recebe o mapeamento e as janelas de mercado, não coleta o Cartola |
-| Histórico do Cartola 2014–2026 | `henriquepgomide/caRtola` (GitHub) | MIT, mas a licença cobre o **software** do repositório; os dados vêm da API da Globo e o MIT não concede direito sobre eles | Lido na fonte: `LICENSE` e `README.md` (ramos `master` e `main`) | Pesquisa local, no MitaAI. Não é fonte publicável |
-| Força de clube pronta (prior) | ClubElo (`clubelo.com/BRA`) | Não verificada | Bloqueado (proxy; DNS não resolve) | **Não priorizado**: o Ainda Dá já calcula Elo próprio desde 2003 e trata promovidos com a Série B (ADR-0010). Útil só como comparação; licença a ler antes |
-| Calendário oficial, súmulas, mando, horários | CBF | Termos a verificar | Bloqueado (proxy) | Mantém a regra do ADR-0008 (pendência 5): nenhum programa lê o site da CBF; o 01 confere divergências com evidência pontual. O MitaAI, que já extrai súmulas, pode devolver a reconciliação (ADR-0019) |
-| Clima no apito | Open-Meteo | Secundário: CC BY 4.0 nos dados | Bloqueado (proxy) | Candidata para o modelo sombra; ler a licença na fonte quando o sinal entrar na fila |
-| Estádios: coordenadas e altitude | Wikidata | CC0 (catálogo) | Já usada no projeto | **Disponível** para altitude e distância de viagem |
-| Troca de técnico (datas) | Wikipédia | CC BY-SA 4.0 | Não pesquisado em detalhe | Candidata; medir cobertura quando o sinal entrar na fila (`sinais-contextuais.md`) |
-| Calendário de Libertadores, Sul-Americana e Copa do Brasil | ESPN (ligas `conmebol.libertadores`, `conmebol.sudamericana`, `bra.copa_do_brazil`); Wikipédia | Proprietária / CC BY-SA 4.0 | Não testado | Para dias de descanso; o mesmo bloqueio de termos da ESPN vale aqui |
-| Estaduais (resultados) | Wikipédia (página de cada estadual) | CC BY-SA 4.0 | Mesmo caminho da Série B (ADR-0010) | Candidata; cobertura e qualidade variam por estado |
+| Fonte | Necessidade | Trecho citado (fonte, data de leitura) | Efeito |
+|---|---|---|---|
+| `martj42/international_results` | Seleções | `LICENSE`: "CC0 1.0 Universal". `README.md`: "starting from the very first official match in 1872 up to 2024"; "gathered from several sources including but not limited to Wikipedia, rsssf.com, and individual football associations' websites" (raw.githubusercontent.com, 2026-12-04) | Sem restrição de uso. A data do último commit não foi conferida |
+| Jolpica-F1 | F1 | `TERMS.md` ("Last updated: August 27, 2025"): "The API is freely available for **non-commercial use**"; "The data is licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0"; "For commercial usage, please contact us" (2026-12-04) | Só uso não comercial (pergunta 1) |
+| OpenF1 (repositório) | F1 | `LICENSE`: "Attribution-NonCommercial-ShareAlike 4.0 International" (2026-12-04). Termos da API no site: `[não lido]` | Só uso não comercial (pergunta 1) |
+| NBA.com, seção "NBA Statistics" | NBA | "(ii) the NBA Statistics may only be used, displayed, or published for legitimate news reporting or private, non-commercial purposes"; "(v) ... may not be used in connection with any fantasy game or other commercial product or service"; "(vii) ... may not be used in connection with any website, product, or service that features a database (in any medium or format) of comprehensive, regularly updated statistics from NBA, WNBA or G-League games ... without the Operator's express prior consent" (<https://www.nba.com/termsofuse>, "LAST UPDATED: July 13, 2026", lido em 2026-12-04) | **O item (vii) elimina por escrito** publicar uma base de estatísticas da NBA atualizada sem autorização. Uso privado: pergunta 2 |
+| `nba_api` (acesso ao NBA.com) | NBA | README: "`stats.nba.com` throttles rapid requests and does not respond to many cloud-hosting IP ranges (AWS, GCP, Azure, Colab, and others)"; "Data retrieved with this package comes from NBA.com and is subject to the NBA.com Terms of Use" (2026-12-04) | Risco operacional no Actions (Azure). Inferido: vai falhar lá; não testado |
+| Riot, "Legal Jibber Jabber" | CBLOL | "strictly for noncommercial (except as specifically provided below) community use"; "You may not create commercial Projects, including any Project that crowdsources any portion of its funding, any Project that involves a business or legal entity, or any Project where you gate the content with a paywall"; "We permit individual players to promote their Projects ... and passively generate revenue through appropriate advertisements"; aviso obrigatório: "[The title of your Project] was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project." (<https://www.riotgames.com/en/legal>, "Last Updated: August 2018", lido em 2026-12-04) | Projeto ligado a empresa fica proibido por escrito. Pergunta 1 |
+| The Odds API | Odds | "Do not resell, repackage, or redistribute our data as a standalone data product"; "Permitted uses include ... Storing our data and retaining it indefinitely ... Displaying our data in a UI, website, or mobile app, including for commercial use ... Calculating and displaying values you derive from our data ... Using our data to train statistical and machine learning models"; "Attribution to The Odds API is not required" (<https://the-odds-api.com/terms-and-conditions.html>, "Last updated: 31 August 2026", lido em 2026-12-04). Cota grátis e cobertura da Série A: `[não lido]` | Termo permite o uso que o modelo sombra faria. Adoção: pergunta 3 |
+| Sports Reference (FBref) | xG, eventos por jogador | Termos de uso, seção 5: "you may not ... copy or use any material or Content from the Site, including without limitation any statistics, data, text, graphics, or images, for purposes of training, fine-tuning, prompting, or instructing artificial intelligence models or technologies in any manner, including without limitation for purposes of ... (ii) supporting machine learning methods used to predict, classify, label, or score inputs into the models" (<https://www.sports-reference.com/termsofuse.html>, "Last Updated: May 19, 2023"). Página de uso de dados: "you should not create websites or tools based on data you scrape from Sports Reference" (`/data_use.html`). Limite: "FBref and Stathead sites more often than ten requests in a minute" (`/bot-traffic.html`, "Update: May 29, 2024"). Lidos em 2026-12-04 | **Eliminada por escrito** para modelo e site. Cópia da Wayback Machine não muda o uso proibido |
+| StatsBomb Open Data | Eventos para treinar xG | `LICENSE.pdf` ("last updated 8 September 2023"): "1.2. The User may not: 1.2.1. edit, distort, distribute, reproduce, sell or in any way provide the data to any external or third party; 1.2.2. commercially exploit the data or any analysis derived from the use of the Service"; "1.4. The User is required to accredit any publication of analysis formed from StatsBomb Data with the StatsBomb brand logo" (raw.githubusercontent.com, 2026-12-04) | Um xG treinado nesses dados herda a restrição comercial. Pergunta 1 |
+| `henriquepgomide/caRtola` | Histórico do Cartola 2014–2026 | `LICENSE`: "The MIT License (MIT) ... Permission is hereby granted ... to any person obtaining a copy of this software and associated documentation files (the "Software")" (2026-12-04) | Inferido: o MIT cobre o software; os dados vêm da API da Globo, cujos termos são `[não lido]` |
+| `adaoduque/Brasileirao_Dataset` (GitHub) | Resultados | `README.md`: "Dataset do Campeonato Brasileiro de Futebol - 2003 até 2024". `LICENSE`: 404 (não existe) (2026-12-04) | Sem licença no GitHub. A versão do Kaggle (v18, GPL-2.0 no catálogo) já está ingerida |
 
-## Sugestões externas avaliadas (2026-12-04)
+## Fontes testadas
 
-O dono trouxe uma lista de ideias de um auxiliar. O que foi conferido:
-
-| Afirmação | Verificação | Conclusão |
+| Fonte | O que foi conferido (2026-12-04) | Termos |
 |---|---|---|
-| "FBref: 1 requisição por segundo é tolerado; cacheie" | Termos lidos: 10 por minuto e proibição de uso em modelos de previsão | **Não usar FBref.** A cache não resolve uma restrição de uso |
-| "FBref não tem xG" | Coerente com a retirada das estatísticas avançadas (secundário, primeira passada) | Sem efeito: o FBref já está descartado |
-| "Understat e StatsBomb não cobrem o Brasil" | StatsBomb: o repositório aberto não lista o Brasileirão no README; Understat não confirmado | Sem fonte gratuita de xG |
-| "Sofascore: 403 de datacenter; uso pessoal passa" | 403 confirmado (servidor de origem). Os termos não foram lidos | **Descartado.** "Passa" não é licença, e o projeto publica. A primeira passada já tinha registrado que o `brasileirao-dataset` 2024+ vem do Sofascore, e por isso ficou `research_only_unverified` |
-| "Modelo de xG próprio treinado no StatsBomb" | Termos lidos: análise derivada não pode ser explorada comercialmente | Só pesquisa não comercial; fora do produto |
-| "API-Football em modo backfill para xG histórico" | Site recusou o acesso (403); termos não lidos; xG no plano grátis não confirmado | Pendente de chave grátis e leitura dos termos de outra máquina |
-| "Wayback Machine para backfill do FBref" | Proxy bloqueou | Mesmo com acesso, a restrição de uso do FBref vale para cópias arquivadas |
-| "Odds de fechamento da ESPN (DraftKings)" | **Testado**: abertura e fechamento, só na temporada corrente | Arquivar desde já. Também resolve a régua do `sinais-contextuais.md` sem Football-Data.co.uk, se os termos permitirem |
-| "ClubElo como prior para promovidos" | Bloqueado | Não priorizado: o Ainda Dá já tem Elo e a Série B |
-| "Árbitro, dias de descanso, viagem, chuva" | ESPN `officials` vazio no jogo testado; descanso e viagem já estão no plano | Entram no `sinais-contextuais.md`; árbitro sem fonte confirmada |
-| "status_id do Cartola e fechamento do mercado como variáveis de primeira classe" | Bloqueado | Domínio do MitaAI. O Ainda Dá só recebe o horário de fechamento por rodada (ADR-0019) |
-| "Cartola como mochila (programação inteira), otimizar P(pontos > limiar)" | Fora do escopo do Ainda Dá | Registrado para o MitaAI; não muda nada aqui |
-| "Brasileirao_Dataset (GitHub/Kaggle) para resultados" | `adaoduque/Brasileirao_Dataset`: README diz 2003–2024 e **não tem `LICENSE`** no GitHub (404). A versão do Kaggle (v18, GPL-2.0) já está ingerida | Nada a fazer: o Ainda Dá já usa a versão com licença declarada |
-| "Archive antes de qualquer outra coisa" | Confirmado na ESPN: odds não ficam para jogos passados | Concordo. Vira o registro prospectivo do ADR-0017 e o pacote pré-fechamento do ADR-0019 |
+| ESPN `site.api.espn.com/.../soccer/bra.1/summary` | Jogo 401841341 (R38/2026): `rosters` com titular, entrou, saiu, posição (G, CD-L, CD-R…), camisa e posição na formação; por atleta, FC, FA, YC, RC, SHOT, SOG, SV, G, A, OFF; `keyEvents` com minuto de cartões e substituições; `boxscore` por time com posse, finalizações, no alvo, desarmes, interceptações, faltas, escanteios, defesas; `pickcenter` DraftKings com moneyline de abertura e fechamento. Jogos 732618 (2025), 699350 (2024), 665822 (2023) e 631140 (2022): escalações e 28 números por time presentes, `pickcenter` vazio. `officials` vazio no jogo de 2026. Sem xG | `[não lido]` (hosts de termos recusados pelo proxy). Catálogo: proprietária |
+| Understat | Página inicial respondeu 200 com 38 caracteres de texto | Inferido: conteúdo montado em JavaScript. Cobertura do Brasil não confirmada. Termos `[não lido]` |
 
-## Dados cedidos
+## Fontes sem termo lido
 
-Pedir autorização por escrito a mantenedores (por exemplo Leaguepedia, Oracle's Elixir, Jolpica para uso
-comercial futuro, autores de datasets). A autorização vale como licença se registrada no `catalog.md` com data,
-escopo e cópia do texto. Nenhum pedido foi enviado: enviar exige aprovação do dono (é comunicação externa em
-nome do projeto).
+| Fonte | Necessidade | Estado | Termos |
+|---|---|---|---|
+| Sofascore | xG por finalização, escalações | 403 do próprio site | `[não lido]`. O catálogo já registra que o `brasileirao-dataset` 2024+ vem dele e ficou `research_only_unverified` |
+| API-Football | Cartões, escalações, xG histórico | 403 do próprio site | `[não lido]`. O catálogo diz "proíbe revenda; termos não lidos (403)" |
+| balldontlie | NBA | Não acessado | `[não lido]` |
+| Oracle's Elixir | CBLOL por jogador | 403 do próprio site; o download já tinha falhado por cota do Google Drive (ADR-0013) | `[não lido]` |
+| API do Cartola | Mercado, pontuados, status dos atletas | Recusado pelo proxy | `[não lido]` |
+| CBF | Calendário oficial, súmulas | Recusado pelo proxy | `[não lido]`. Regra vigente: nenhum programa lê o site (pendência 5 do ADR-0008) |
+| ClubElo | Força de clube pronta | DNS não resolve; API recusada pelo proxy | `[não lido]` |
+| Open-Meteo | Clima | Recusado pelo proxy | `[não lido]` |
+| Football-Data.co.uk | Odds históricas da Série A | Redireciona para host recusado | Catálogo: "My data is free", sem licença declarada; uso atual só local |
+| Wikipédia | CBLOL (time), estaduais, troca de técnico | Não acessada nesta passada | CC BY-SA 4.0 (catálogo, já em uso no Mundial). Cobertura de estaduais e técnicos não medida |
+| Wikidata | Estádios: coordenadas e altitude | Não acessada nesta passada | CC0 (catálogo, já em uso) |
+| Calendário de Libertadores, Sul-Americana e Copa do Brasil | Dias de descanso | Não pesquisado nesta passada | `[não lido]` |
+| Adão Duque (Kaggle v18) | Cartões 2014–2024, minuto dos gols | Já ingerido (cartões); `campeonato-brasileiro-gols.csv` fora da ingestão (catálogo) | GPL-2.0 (catálogo) |
 
-## Conclusões para o dono
+## Sugestões do auxiliar do dono, conferidas
 
-1. **Seleções está desbloqueada do lado dos dados**: resultados internacionais em CC0, estádios em CC0.
-2. **F1, CBLOL e NBA têm dados gratuitos só para uso não comercial.** A Riot proíbe expressamente projeto ligado a
-   empresa; o NBA.com proíbe uso em site com base abrangente de estatísticas. Servem enquanto o projeto for
-   pessoal e sem renda além de anúncio passivo (Riot); a NBA nem isso, para dado por atleta publicado.
-3. **xG gratuito e licenciado do Brasileirão não existe hoje.** FBref e StatsBomb proíbem o uso que faríamos;
-   Sofascore recusa o acesso e não tem termos que permitam. Proxy por finalizações (ESPN) é o caminho.
-4. **A ESPN é a fonte gratuita mais completa por jogo** (escalação, posição, substituições com minuto, cartões,
-   finalizações, desarmes, odds de abertura e fechamento) e responde do Actions. O único bloqueio é ler os
-   termos de uso; até lá, só pesquisa local.
-5. **Odds para publicação**: The Odds API tem os termos mais claros (permite treinar e exibir derivados).
-6. **Archive já**: odds da ESPN e mercado do Cartola só existem no presente. Cada rodada não gravada é perdida.
-7. **Dados por atleta do Cartola ficam com o MitaAI** (ADR-0019). O Ainda Dá não duplica essa coleta.
-
-## Pendências com responsável (fecham o levantamento)
-
-| Pendência | Responsável | Como |
+| Afirmação do auxiliar | O que foi conferido | Resultado |
 |---|---|---|
-| Ler os termos da ESPN (`disneytermsofuse.com`, `espn.com.br`) | 01, com o dono | Liberar os hosts no ambiente ou abrir de outra máquina; registrar no catálogo |
-| Ler os termos da API-Football e da balldontlie; testar chave grátis | 01, com o dono (cadastro) | Abrir de outra máquina; site da API-Football recusa datacenter |
-| Ler a licença da ClubElo e da Open-Meteo | 01 | Só quando o sinal correspondente entrar na fila do modelo sombra |
-| Confirmar se o Understat cobre o Brasil | 01 | Abrir no navegador; baixa prioridade |
-| Testar se a ESPN preenche `officials` (árbitro) em outros jogos | 01 | Amostra de uma rodada inteira |
-| Registrar no ADR-0018 que abrir empresa quebra a licença da Riot | 00 | Emenda ao ADR |
-| Pedir arquivos ao Oracle's Elixir e autorização à Jolpica | dono | Comunicação externa; só com aprovação |
+| "FBref: uma requisição por segundo é tolerado" | Página de robôs da Sports Reference (citada acima) | **Divergente**: o limite publicado é 10 por minuto, e o uso em modelos é proibido |
+| "FBref não tem xG" | Não conferido nesta passada (site recusa) | Inferido, coerente com a primeira passada (fonte secundária) |
+| "Understat e StatsBomb não cobrem o Brasil" | README da StatsBomb não lista competições; Understat não conferido | Não verificado |
+| "Sofascore: uso pessoal passa" | Termos `[não lido]` | Não verificado |
+| "Modelo de xG próprio treinado no StatsBomb" | Licença citada acima | Possível só sem exploração comercial |
+| "API-Football: backfill de xG histórico no plano grátis" | Site recusou; termos `[não lido]` | Não verificado |
+| "Wayback Machine para backfill do FBref" | Proxy recusou | O termo do FBref proíbe o uso, não o acesso |
+| "Odds de fechamento da ESPN (DraftKings)" | Teste citado acima | **Confirmado**, só na temporada corrente |
+| "ClubElo cobre os 20 clubes da A e os 20 da B" | Não acessado | Não verificado |
+| "status_id do Cartola: 7 provável, 2 dúvida, 3 suspenso, 5 contundido, 6 nulo" | Não acessado | Não verificado |
+| "/atletas/pontuados só da rodada corrente; arquive" | Não acessado | Não verificado. A ESPN mostra o mesmo padrão para odds (teste acima) |
 
-## Fontes consultadas (2026-12-04)
+## Perguntas ao dono e ao Agente 00
 
-- Lido na fonte (primeira passada): <https://raw.githubusercontent.com/jolpica/jolpica-f1/main/TERMS.md>,
-  <https://raw.githubusercontent.com/br-g/openf1/main/LICENSE>,
-  <https://raw.githubusercontent.com/martj42/international_results/master/LICENSE>,
-  <https://raw.githubusercontent.com/martj42/international_results/master/README.md>,
-  <https://github.com/swar/nba_api>.
-- Lido na fonte (segunda passada): <https://www.sports-reference.com/termsofuse.html>,
-  <https://www.sports-reference.com/data_use.html>, <https://www.sports-reference.com/bot-traffic.html>,
-  <https://the-odds-api.com/terms-and-conditions.html>, <https://www.riotgames.com/en/legal>,
-  <https://www.nba.com/termsofuse>, <https://raw.githubusercontent.com/statsbomb/open-data/master/README.md>,
-  <https://raw.githubusercontent.com/statsbomb/open-data/master/LICENSE.pdf>,
-  <https://raw.githubusercontent.com/henriquepgomide/caRtola/master/LICENSE>,
-  <https://raw.githubusercontent.com/adaoduque/Brasileirao_Dataset/master/README.md> (e `LICENSE`: 404).
-- Testado: `https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard?dates=20261202` e `summary`
-  dos jogos 401841341 (2026), 732618 (2025), 699350 (2024), 665822 (2023) e 631140 (2022).
-- Secundário (resultados de busca, primeira passada): <https://docs.balldontlie.io/>,
-  <https://the-odds-api.com/manage/faqs.html>, <https://www.api-football.com/pricing>,
-  <https://grid.gg/oracles-elixir-brings-cutting-edge-valorant-stats-to-esports-fans/>,
-  <https://awfulannouncing.com/soccer/sports-reference-pulls-advanced-data-agreement-violation-dispute.html>,
-  <https://baselight.app/u/kaggle/dataset/felipebandeiraramos_brazilian_soccer_odds_data>.
+1. **Uso comercial.** Jolpica, OpenF1, StatsBomb e Riot proíbem uso comercial (trechos acima); a Riot proíbe
+   também projeto ligado a empresa. Recomendação: tratar o projeto como pessoal e não comercial enquanto F1, CBLOL
+   ou xG da StatsBomb estiverem nele, e registrar no ADR-0018. Consequência: abrir empresa, cobrar ou buscar
+   patrocínio exige trocar essas fontes ou pedir autorização antes.
+2. **NBA em uso privado.** O item (vii) impede publicar uma base de estatísticas da NBA. Recomendação: NBA só
+   no nível de time e resultado, com fonte a definir, e o NBA.com só em pesquisa local. Consequência: a nota por
+   atleta da NBA (ADR-0018) fica sem fonte publicável.
+3. **Odds.** Recomendação: arquivar já, em pesquisa local, as odds da ESPN (só existem no presente) e testar uma
+   chave grátis da The Odds API, cujo termo permite treinar e exibir derivados. Consequência: sem arquivar,
+   cada rodada passa sem odds registradas; a ESPN segue sem termo lido.
+4. **ESPN para escalação e eventos.** É a fonte gratuita mais completa testada e responde de datacenter.
+   Recomendação: o dono abre os termos da ESPN/Disney de outra máquina antes de qualquer uso além de pesquisa
+   local. Consequência: sem isso, cartões 2025–2026 e escalações ficam só em pesquisa.
+5. **xG.** Com FBref eliminado por escrito e Sofascore `[não lido]`, não há fonte gratuita de xG com termo que
+   permita o uso. Recomendação: proxy por finalizações (SHOT, SOG) da ESPN no modelo sombra, se a pergunta 4
+   for resolvida. Consequência: sem xG, o modelo de gols segue só com placares.
+6. **Cartola no Ainda Dá.** O dono definiu que o cruzamento com o Cartola vem do MitaAI (ADR-0019).
+   Recomendação: o Ainda Dá não coleta o Cartola. Consequência: o alinhamento com o calendário do jogo depende
+   da entrega do MitaAI.
+7. **ClubElo.** Recomendação: não priorizar, porque o Ainda Dá já calcula Elo desde 2003 e trata promovidos com
+   a Série B (ADR-0010). Consequência: perde-se uma comparação externa barata.
+
+## Pendências que dependem de outra máquina ou de cadastro
+
+| Pendência | Quem | Como |
+|---|---|---|
+| Termos da ESPN/Disney, API-Football, Sofascore, API do Cartola, CBF, ClubElo, Open-Meteo, balldontlie, Oracle's Elixir | dono | Abrir de outra máquina e trazer URL, data e trecho |
+| Chaves grátis da API-Football, balldontlie e The Odds API | dono (cadastro) e 01 (teste) | Cobertura da Série A e custo por rodada |
+| Amostra de `officials` (árbitro) da ESPN numa rodada inteira | 01 | Uma requisição por jogo |
+| Pedido de arquivos ao Oracle's Elixir e de autorização à Jolpica | dono | Comunicação externa; só com aprovação |
