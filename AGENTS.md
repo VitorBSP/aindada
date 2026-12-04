@@ -24,8 +24,8 @@ Os mesmos contratos estão disponíveis como subagentes executáveis do Claude C
 
 Registro de sessão, mantido por quem encontrar bloqueio novo:
 
-- Bloqueados na rede: Cartola, CBF, ClubElo, Kaggle, Wayback Machine, Open-Meteo, termos da ESPN.
-- Recusam acesso de datacenter (vai se repetir no GitHub Actions): FBref, Sofascore, API-Football, Oracle's Elixir.
+- Bloqueados na rede (verificado em 2026-12-04): Cartola, CBF, ClubElo, Kaggle, Wayback Machine, Open-Meteo, termos da ESPN.
+- Recusam acesso de datacenter (verificado em 2026-12-04; vai se repetir no GitHub Actions): FBref, Sofascore, API-Football, Oracle's Elixir.
 
 Regras:
 
