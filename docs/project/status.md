@@ -4777,3 +4777,25 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Decisão do dono (chat, 2026-12-04)**: sem PR por enquanto. A branch abriga um trabalho extenso que não deve
   afetar a `main`; os commits seguem por push direto nela até o dono pedir o PR.
 - **Commits cobertos até agora**: `31fca65`, `6796e46`, `1e85877`, `aa088ab`, `9af7b81` e o commit deste registro.
+
+## Revisão da fase 0 pelas regras novas do AGENTS.md (2026-12-04)
+
+- **Pedido do dono**: refazer o pedido inicial (levantamento da fase 0 e proposta de ponte com o MitaAI) e
+  reavaliar a entrega pelas regras novas de escopo e evidência.
+- **O que mudou**:
+  - `docs/data-sources/levantamento-fase-0.md`: termos com URL, data e trecho no original; `[não lido]` no lugar
+    de paráfrases de fonte secundária (Open-Meteo, Oracle's Elixir, Sofascore, API-Football, balldontlie); o
+    documento deixa de adotar ou descartar fontes. Só FBref (uso em modelos) e o item (vii) do NBA.com
+    (base publicada) ficam eliminados por escrito. Sete perguntas numeradas ao dono e ao 00.
+  - `docs/decisions/ADR-0019-ponte-de-dados-mitaai.md`: números da auditoria v1.2 marcados `declarado` (dono);
+    auditoria ausente do repositório registrada como bloqueio; 3.799 marcado como inferido; licença como
+    perguntas 4 e 5.
+  - Desfeitas as edições fora do pedido em `docs/methodology/sinais-contextuais.md` (02) e `docs/roadmap.md`
+    (fase 13, 00).
+- **Correções em relação à entrega anterior**: Sofascore tinha sido "descartado" sem termo lido; ClubElo, The Odds
+  API e ESPN tinham recomendações de produto escritas como conclusão; os termos estavam parafraseados.
+- **Propostas (não executadas)**:
+  - 02: acrescentar ao `sinais-contextuais.md` árbitro (sem fonte confirmada), clima no apito (Open-Meteo,
+    `[não lido]`) e agregados de elenco do MitaAI (ADR-0019, segunda entrega).
+  - 00: fase 13 no roadmap para a ponte com o MitaAI, depois do aceite do ADR-0019.
+- **Próximo responsável**: dono (perguntas 1–7 do levantamento e 1–5 do ADR-0019; termos de outra máquina).
