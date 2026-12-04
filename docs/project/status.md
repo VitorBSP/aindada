@@ -4703,3 +4703,35 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   football-data.org (reserva; plano pago com placar sem atraso a confirmar) → API-Football como terceira (plano grátis
   com 100 chamadas/dia não sustenta consulta a cada 30 s; plano pago necessário para uso contínuo). Preços e termos
   vieram de fontes secundárias e precisam ser conferidos nas páginas oficiais antes de contratar.
+
+## Fase 0 da entressafra: registro prospectivo, plataforma multiesporte e levantamento de fontes (2026-12-04)
+
+- **Decisões do dono (chat, 2026-12-04)**: registro das previsões publicadas em repositório privado no GitHub;
+  custo zero até gerar renda; Supabase segue no plano gratuito; congelamento do modelo delegado ao 00 com
+  justificativa (adotado: congelado na temporada + modelo sombra); ordem Seleções (com cartão vermelho e minutos
+  no ao vivo, odds e sinais contextuais) → NBA → Estaduais (estados com clubes na A ou na B) → CBLOL → F1;
+  restrições de licença e de marca não mudam a prioridade; nota por atleta e escalação primeiro em NBA, CBLOL e
+  F1; buscar cartões e xG gratuitos; odds entram como sinal.
+- **O que mudou (só documentação, nenhum código)**:
+  - `docs/decisions/ADR-0017-registro-prospectivo-e-modelo-sombra.md` (aceito pelo dono);
+  - `docs/decisions/ADR-0018-plataforma-multiesporte.md` (proposto; ordem e dados decididos pelo dono);
+  - `docs/data-sources/levantamento-fase-0.md` (Agente 01) e aviso no topo do `catalog.md`;
+  - `docs/methodology/sinais-contextuais.md` (Agente 02) e `docs/methodology/eliminatorias-2030.md` (Agente 03);
+  - `docs/roadmap.md`: fases 11 e 12.
+- **Evidência**: licenças lidas na fonte nesta sessão: Jolpica-F1 `TERMS.md` (CC BY-NC-SA 4.0, não comercial),
+  OpenF1 `LICENSE` (CC BY-NC-SA 4.0), `martj42/international_results` `LICENSE` (CC0 1.0) e README do
+  `nba_api` (dados sujeitos aos termos do NBA.com; `stats.nba.com` não responde a muitos IPs de nuvem). O resto
+  é secundário (busca na web) e está marcado assim.
+- **Limitações**: o proxy desta sessão recusou 15 hosts (lista no levantamento), entre eles os termos da Riot,
+  do Oracle's Elixir, do NBA.com, da API-Football, do Football-Data.co.uk, da The Odds API, da FIFA e a ESPN.
+  Nenhuma fonte foi adotada. As vagas da CONMEBOL e o formato das eliminatórias de 2030 não estão definidos em
+  fonte oficial lida.
+- **Próximos responsáveis**:
+  - **00 e 06**: registrar em `validation.md`, antes de 2027, o critério da avaliação prospectiva e o da faixa
+    de 90%; o 06 revisa os ADRs 0017 e 0018.
+  - **01**: ler na fonte os termos bloqueados (liberar os hosts no ambiente ou conferir de outra máquina);
+    conferir num runner do Actions se a ESPN traz expulsões e escalações; testar chaves grátis da
+    API-Football e da balldontlie.
+  - **03**: acompanhar o regulamento oficial das eliminatórias de 2030 e levantar os estaduais de 2027.
+  - **04 e 07**: implementar o ADR-0017 quando o dono pedir.
+  - **08**: nomes e avisos de F1 e CBLOL (marcas de terceiros; aviso de fã da Riot).
