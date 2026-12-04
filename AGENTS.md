@@ -29,7 +29,8 @@ Registro de sessão, mantido por quem encontrar bloqueio novo:
 
 Regras:
 
-- Uma tentativa por host, sem retry. Registre o código e siga.
+- Recusa (403 do proxy ou do site, DNS que não resolve): uma tentativa por host, sem retry. Registre o código e siga.
+- Falha passageira (timeout, 408, 429, 5xx): no máximo uma segunda tentativa. Se falhar de novo, registre como recusa.
 - Host fora da lista que falhar: mesma regra, e acrescente à lista.
 - Leitura de termo de uso em host inalcançável é delegada ao dono do produto, de outra máquina. O agente não declara termo lido por reputação do mantenedor.
 - Alternativa obtida por contorno de rede é registrada como tal, com o host de origem e o host de saída.
@@ -77,7 +78,7 @@ Curto e obrigatório. Tabela com três colunas, sem prosa livre:
 
 | Afirmação | Evidência | Status |
 |---|---|---|
-| `feito`, `parcial` ou `bloqueado` |
+| o que foi afirmado | commit, arquivo, teste ou log | `feito`, `parcial` ou `bloqueado` |
 
 Regras do relatório:
 
@@ -91,11 +92,11 @@ Regras do relatório:
 
 Uma etapa só é concluída quando existem arquivos concretos, testes passando e, para modelos, métricas de backtesting registradas em `docs/methodology/validation.md`. Etapas sem evidência ficam como "em andamento" ou "pendente" em `docs/project/status.md`.
 
-Para mudança só de documentação, o aceite é: link relativo válido, front-matter quando o padrão do diretório exigir, referência cruzada ao ADR correspondente e revisão do diff. Sem teste, o revisor é o diff — por isso o diff precisa ser pequeno e por unidade coerente.
+Para mudança só de documentação, o aceite é: link relativo válido, front-matter nos contratos de `.claude/agents/` e `infrastructure/claude-agents/`, referência cruzada ao ADR correspondente e revisão do diff. Sem teste, o revisor é o diff — por isso o diff precisa ser pequeno e por unidade coerente.
 
 ## Git
 
-- Um commit por unidade coerente de trabalho. Nunca misture documentação e código no mesmo commit.
+- Um commit por unidade coerente de trabalho. Nunca misture documentação e código no mesmo commit. Exceção: o registro de handoff que acompanha a entrega (`docs/project/status.md`, `docs/methodology/validation.md`) vai no mesmo commit do código.
 - Mensagem de commit descreve o que muda, não o que foi tentado.
 - PR sempre, salvo instrução contrária do Agente 00. Push sem PR é exceção registrada.
 - Nunca force-push em branch compartilhada.
