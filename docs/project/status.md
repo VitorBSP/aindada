@@ -4771,3 +4771,9 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   - **01 e 02**: estender o `export-match-priors` com instantes, evidência, `fit_id` e elegibilidade.
   - **04**: layout e manifesto dos pacotes junto com o ADR-0017.
   - **06**: revisar ADR-0019 e auditar o piloto da R38/2026.
+
+### Exceção à regra "PR sempre": branch `plan/fase-0-entressafra` (2026-12-04)
+
+- **Decisão do dono (chat, 2026-12-04)**: sem PR por enquanto. A branch abriga um trabalho extenso que não deve
+  afetar a `main`; os commits seguem por push direto nela até o dono pedir o PR.
+- **Commits cobertos até agora**: `31fca65`, `6796e46`, `1e85877`, `aa088ab`, `9af7b81` e o commit deste registro.
