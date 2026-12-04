@@ -26,14 +26,17 @@ O AInda dá? já tem um exportador somente leitura de probabilidades pré-jogo e
 
 ### O problema que a ponte precisa resolver
 
-Segundo o dono, a auditoria da v1.2 do AInda dá? feita no MitaAI encontrou, na R38/2026, 370/370 placares dos
-ratings com evidência no limite auditado e 10/10 partidas cruzadas com o Cartola, mas **a disponibilidade
-histórica dos 3.799 jogos declarados no treino de 2026 ficou sem comprovação** e o gate estrito ficou em zero.
-(O arquivo da auditoria está na máquina do dono e não foi lido nesta sessão.) O número confere com o código:
-o modelo de 2026 treina com as 10 temporadas anteriores (`ModelTrainingConfig.training_seasons_window = 10`),
-2016–2025, com 380 jogos cada e 379 em 2016 (exceção conhecida no catálogo): 3.799.
+`declarado` (dono, chat de 2026-12-04, citando a auditoria da v1.2 do AInda dá? feita no MitaAI): na R38/2026,
+370/370 placares dos ratings com evidência no limite auditado e 10/10 partidas cruzadas com o Cartola, mas **a
+disponibilidade histórica dos 3.799 jogos declarados no treino de 2026 ficou sem comprovação** e o gate estrito
+ficou em zero. **Bloqueio**: a auditoria (`docs/aindada_v12_auditoria_20261201.md`, no repositório do MitaAI na
+máquina do dono) não está neste repositório e não foi lida (pergunta 3).
 
-O gate fica em zero por construção, não por defeito: a fonte histórica (Kaggle v18) foi baixada em 2026 e o
+Inferido do código e do catálogo, sem recontar os dados (a base bruta não está neste ambiente): o modelo de
+2026 treina com as 10 temporadas anteriores (`ModelTrainingConfig.training_seasons_window = 10`), 2016–2025, com
+380 jogos cada e 379 em 2016 (exceção conhecida no catálogo), o que dá 3.799.
+
+Inferido: o gate fica em zero por construção, não por defeito. A fonte histórica (Kaggle v18) foi baixada em 2026 e o
 `retrieved_at` dela é o horário do download (catálogo, achado N7 do 06). Nada no projeto prova **quando** cada
 placar ficou disponível. O export point-in-time garante que nenhum jogo posterior ao corte entra, mas assume
 que todo jogo encerrado antes do corte já era conhecido no corte. Essa premissa é razoável para placar final
@@ -56,8 +59,10 @@ novo que aponta para o anterior (`supersedes`).
 | MitaAI → AInda dá? (segunda entrega) | Titularidade, minutos, substituições e carga entre competições, só onde o vínculo for confiável, agregados por clube ou grupo de posição, com cobertura explícita | Testar no modelo sombra (ADR-0017) se desfalques, rotação e descanso acrescentam sinal |
 | Ambos | Inventário de fontes, qualidade, permissões de redistribuição e divergências por partida | Uma divergência reconciliada e documentada serve aos dois |
 
-Os IDs canônicos de clube e partida são os do AInda dá? (`data/reference/clubs.csv` e `match_key`, contrato).
-O MitaAI é dono do lado Cartola e CBF do mapeamento. O AInda dá? **não coleta o Cartola**.
+Divisão definida pelo dono: o AInda dá? lidera partidas e projeções por clube; o MitaAI devolve o cruzamento com
+o Cartola e os dados por atleta. Proposta de implementação: IDs canônicos de clube e partida são os do AInda dá?
+(`data/reference/clubs.csv` e `match_key`, contrato); o MitaAI é dono do lado Cartola e CBF do mapeamento; o
+AInda dá? não coleta o Cartola (pergunta 6 do levantamento).
 
 ### 3. Tempo: o que era conhecido em cada corte
 
@@ -89,7 +94,7 @@ partidas, com versão de cada linha, efetivamente usadas no ajuste.
 Correção acrescenta versão (`row_version`, `supersedes_row_version`); nada é sobrescrito. Valor desconhecido é
 nulo. Placar desconhecido nunca vira 0 x 0 (AGENTS.md).
 
-### 6. Licença
+### 6. Licença (proposta; perguntas 1, 4 e 5)
 
 - Os pacotes não são públicos. Ficam num repositório privado do dono (decisão pendente 1) ou na máquina dele.
 - Cada tabela carrega `source_name` e `allowed_use` por linha; o manifesto repete a licença de cada fonte.
@@ -132,7 +137,12 @@ Limitação conhecida, a declarar no pacote: a previsão da R38 do lado do AInda
 2. Aceite do nível `presumed` como nível declarado e separado do gate estrito (sem ele, todo o histórico anterior a
    2027 fica só em pesquisa e nenhum modelo treina).
 3. Copiar para este repositório (em `docs/project/`) a auditoria da v1.2 feita no MitaAI, para que a evidência
-   citada aqui possa ser lida e conferida.
+   citada aqui possa ser lida e conferida. Sem isso, os números da seção "Contexto" continuam `declarado`.
+4. Linhas do football-data.org (termo sem redistribuição, catálogo) podem circular entre os dois projetos do dono?
+   Recomendação: sim, só entre eles e nunca publicadas. Consequência do não: os placares de 2026 saem do pacote e o
+   MitaAI usa a reconciliação própria.
+5. Dados do Cartola recebidos pelo AInda dá? ficam fora do site? Recomendação: sim, só alinhamento e validação,
+   porque os termos da API são `[não lido]`. Consequência do não: exige ler os termos antes de exibir.
 
 ## Consequências
 
