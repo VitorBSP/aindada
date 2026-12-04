@@ -4735,3 +4735,39 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   - **03**: acompanhar o regulamento oficial das eliminatórias de 2030 e levantar os estaduais de 2027.
   - **04 e 07**: implementar o ADR-0017 quando o dono pedir.
   - **08**: nomes e avisos de F1 e CBLOL (marcas de terceiros; aviso de fã da Riot).
+
+## Fase 0 fechada: segunda passada do levantamento e ponte com o MitaAI (2026-12-04)
+
+- **Pedido do dono (chat, 2026-12-04)**: fechar o levantamento de fontes da fase 0 e trabalhar a proposta de base
+  comum com o MitaAI (Parquet + manifesto, DuckDB, piloto da R38/2026). Avaliar a lista de fontes trazida por um
+  auxiliar (Cartola, FBref, Sofascore, StatsBomb, ClubElo, odds da ESPN, API-Football).
+- **O que mudou (só documentação, nenhum código)**:
+  - `docs/data-sources/levantamento-fase-0.md`: marcado como fechado; termos lidos na fonte; ESPN testada;
+    tabela das sugestões externas; pendências com responsável;
+  - `docs/decisions/ADR-0019-ponte-de-dados-mitaai.md` (proposto) e `docs/data-sources/ponte-mitaai.md`
+    (contrato v0);
+  - `docs/methodology/sinais-contextuais.md`: árbitro, clima e agregados de elenco do MitaAI; fontes de odds;
+  - `docs/data-sources/catalog.md` (aviso no topo) e `docs/roadmap.md` (fase 13).
+- **Evidência**:
+  - Termos lidos na fonte: Sports Reference (proíbe uso dos dados para apoiar modelos que prevejam ou pontuem;
+    10 requisições/min no FBref), StatsBomb Open Data (proíbe explorar comercialmente os dados e análises
+    derivadas; exige logo), The Odds API (permite guardar, exibir derivados e treinar modelos; proíbe revender
+    dado bruto), Riot "Legal Jibber Jabber" (não comercial; proíbe projeto ligado a empresa), NBA.com seção
+    "NBA Statistics" (só notícia ou uso privado não comercial), `caRtola` (MIT cobre o código, não os dados).
+  - ESPN `summary` testada (jogo 401841341, R38/2026): escalação com posição, substituições com minuto, cartões,
+    finalizações, desarmes e posse; odds DraftKings de abertura e fechamento só na temporada corrente;
+    escalações e números por time também em jogos de 2022 a 2025.
+  - 3.799 jogos do treino de 2026 = temporadas 2016–2025 (janela de 10; 2016 com 379), coerente com o código.
+- **Limitações**: hosts bloqueados pelo proxy nesta sessão: Cartola, CBF, ClubElo, Kaggle, Wayback Machine,
+  Open-Meteo, football-data.org e os termos da ESPN/Disney. FBref, Sofascore, API-Football e Oracle's Elixir
+  recusam datacenter (403 do próprio site). A auditoria da v1.2 do MitaAI está na máquina do dono e não foi lida;
+  os números dela entram no ADR-0019 como declaração do dono.
+- **Decisões pendentes do dono**: onde ficam os pacotes da ponte; aceite do nível `presumed` separado do gate
+  estrito; copiar a auditoria da v1.2 para `docs/project/`; ler (de outra máquina) os termos da ESPN.
+- **Próximos responsáveis**:
+  - **00**: aceite do ADR-0019; emenda ao ADR-0018 (empresa quebra a licença da Riot).
+  - **01**: termos da ESPN e da API-Football; amostra de `officials` da ESPN; arquivar odds da ESPN desde já
+    em pesquisa local.
+  - **01 e 02**: estender o `export-match-priors` com instantes, evidência, `fit_id` e elegibilidade.
+  - **04**: layout e manifesto dos pacotes junto com o ADR-0017.
+  - **06**: revisar ADR-0019 e auditar o piloto da R38/2026.
