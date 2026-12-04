@@ -16,7 +16,6 @@
 | 10 | Champions League: Elo entre ligas, fase de liga e mata-mata (ADR-0012) | ⏳ implementada e validada localmente (2026-10-29); auditoria do 06 e publicação pendentes |
 | 11 | Entressafra 2026/27: registro prospectivo das previsões, modelo congelado na temporada e modelo sombra (ADR-0017) | ⏳ aceito pelo dono (2026-12-04); implementação pendente (04 → 07 → 02; 06 audita) |
 | 12 | Plataforma multiesporte (ADR-0018). Ordem do dono: Seleções 2030 (com cartão vermelho e minutos no ao vivo, odds e sinais contextuais no futebol) → NBA → Estaduais (estados com clubes na A ou na B) → CBLOL → F1 | ⏳ proposto (2026-12-04); fase 0 (documentos e levantamento de fontes) feita; revisão do 06 pendente |
-| 13 | Ponte de dados com o MitaAI: pacotes Parquet + manifesto lidos com DuckDB, instantes de disponibilidade por linha e piloto da R38/2026 (ADR-0019) | ⏳ proposto (2026-12-04); aceite do dono e implementação pendentes (01 → 02 → 04; 06 audita) |
 
 ## Trilha de marca (Agente 08, paralela às fases técnicas)
 
