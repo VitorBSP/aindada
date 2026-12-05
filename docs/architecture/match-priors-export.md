@@ -21,7 +21,12 @@ feita (`data/gold/matches_model.csv`, `data/silver/sources.json`). Sai com códi
   (janela e primeira temporada de `ModelTrainingConfig`: 10 temporadas, a partir de 2006), com os ratings de cada
   jogo já calculados antes dele. Os ratings (Elo e ataque/defesa) aquecem com todo o histórico da base (2003+).
 - Jogo remarcado para depois do início da rodada vale com a informação do início da rodada, não da data nova.
-- `as_of_round`: maior rodada da temporada entre as partidas usadas (0 = nenhuma da temporada, como na rodada 1).
+- Além do corte por data, a rodada **R** ignora toda partida da mesma temporada com rodada **≥ R** (`round_view`),
+  mesmo que tenha sido antecipada para antes do corte. Sem isso, um jogo adiantado de rodada futura entrava nos
+  ratings de R. Na v1.0 isso deu 30 linhas com `as_of_round >= round` (10 em cada uma das R34, R35 e R36/2025),
+  apontadas pelo MitaAI (card #61) e recontadas no parquet v1.0 em 2026-12-05.
+- `as_of_round`: maior rodada da temporada entre as partidas usadas, sempre **menor que `round`** (0 = nenhuma da
+  temporada, como na rodada 1).
 - Mesmo motor dos snapshots (`RatingEngine`, `GoalsModel`, `data/gold/model_config.json`,
   `config.MODEL_VERSION`). Determinístico: não há sorteio, então não há semente (`seed: null` no manifesto).
 
@@ -45,9 +50,9 @@ validação recusa `pre_close` sem esse instante e reconstrução com ele preenc
 
 ## Validações (falham a exportação)
 
-Colunas do schema; `match_id` único; zero NaN em probabilidades e lambdas; probabilidades em [0, 1]; resultado soma 1
-(tolerância 1e-9); over 2,5 + under 2,5 = 1 e over 2,5 ≤ over 1,5; placar nulo se e só se não `finished`; contagem por
-temporada (padrão 380; `--expected-matches-per-season 0` desliga); fonte do gold igual à composição
+Colunas do schema; `match_id` único; `as_of_round < round` em toda linha; zero NaN em probabilidades e lambdas;
+probabilidades em [0, 1]; resultado soma 1 (tolerância 1e-9); over 2,5 + under 2,5 = 1 e over 2,5 ≤ over 1,5; placar
+nulo se e só se não `finished`; contagem por temporada (padrão 380; `--expected-matches-per-season 0` desliga); fonte do gold igual à composição
 (`check_g1_gold_sources`: 2024–2025 `adaoduque_kaggle` v18, 2026 `football_data_org`).
 
 ## Manifesto
