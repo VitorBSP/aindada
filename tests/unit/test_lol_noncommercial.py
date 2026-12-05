@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
 import pytest
-import yaml
 
 from brasileirao.esports.cli import main as lol_cli
 from brasileirao.esports.noncommercial import check_noncommercial, league_references, strip_league_links
@@ -86,12 +86,17 @@ def test_remove_from_site_drops_lol_directory(full_artifact: Path) -> None:
     assert not (full_artifact / "mundial-lol").exists()
 
 
+def _step_condition(workflow: str, name: str) -> str | None:
+    block = workflow.split(f"- name: {name}", 1)[1].split("\n      - name:", 1)[0]
+    match = re.search(r"^\s+if:\s*(.+)$", block, re.MULTILINE)
+    return match.group(1).strip() if match else None
+
+
 def test_publish_skips_lol_when_monetization_is_on() -> None:
-    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "publish-site.yml").read_text(encoding="utf-8"))
-    steps = {step.get("name"): step for step in workflow["jobs"]["build"]["steps"]}
+    workflow = (ROOT / ".github" / "workflows" / "publish-site.yml").read_text(encoding="utf-8")
     conditions = {
-        steps["Mundial de LoL — ingestão, previsão e gate"].get("if"),
-        steps["Mundial de LoL — incluir no artefato"].get("if"),
-        steps["Mundial de LoL — fora do site com monetização ligada"].get("if"),
+        _step_condition(workflow, "Mundial de LoL — ingestão, previsão e gate"),
+        _step_condition(workflow, "Mundial de LoL — incluir no artefato"),
+        _step_condition(workflow, "Mundial de LoL — fora do site com monetização ligada"),
     }
     assert conditions == {"env.MONETIZATION_ENABLED != 'true'", "env.MONETIZATION_ENABLED == 'true'"}
