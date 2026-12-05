@@ -142,6 +142,44 @@ def test_as_of_round_is_zero_in_round_one_and_below_the_round_after(priors: pd.D
     assert (season_priors["as_of_round"] < season_priors["round"]).all()
 
 
+def _advance_future_match(matches_data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """Antecipa um jogo encerrado da rodada 20/2032 para antes do primeiro jogo da rodada 10 (caso R34–R36/2025)."""
+    advanced = matches_data.copy()
+    candidates = advanced.index[
+        (advanced["season"] == 2032) & (advanced["round"] == 20) & (advanced["status"] == "finished")
+    ]
+    first_round_10 = advanced.loc[(advanced["season"] == 2032) & (advanced["round"] == 10), "match_date"].min()
+    advanced.loc[candidates[0], "match_date"] = first_round_10 - pd.Timedelta(days=2)
+    return advanced, advanced.index == candidates[0]
+
+
+def test_match_advanced_from_a_future_round_keeps_as_of_round_below_round(priors_inputs: PriorInputs) -> None:
+    advanced, _ = _advance_future_match(priors_inputs.matches_data)
+    advanced_priors = build_match_priors(
+        PriorInputs(advanced, priors_inputs.registry, priors_inputs.model_config, priors_inputs.training),
+        [2032],
+        generated_at=GENERATED_AT,
+    )
+    assert (advanced_priors["as_of_round"] < advanced_priors["round"]).all()
+
+
+def test_match_advanced_from_a_future_round_does_not_reach_earlier_round(priors_inputs: PriorInputs) -> None:
+    advanced, moved = _advance_future_match(priors_inputs.matches_data)
+    altered = advanced.copy()
+    altered.loc[moved, "home_goals"] = altered.loc[moved, "home_goals"] + 5
+    built = [
+        build_match_priors(
+            PriorInputs(matches, priors_inputs.registry, priors_inputs.model_config, priors_inputs.training),
+            [2032],
+            generated_at=GENERATED_AT,
+        )
+        for matches in (advanced, altered)
+    ]
+    pd.testing.assert_frame_equal(
+        _round_frame(built[0], 2032, 10)[MODEL_COLUMNS], _round_frame(built[1], 2032, 10)[MODEL_COLUMNS]
+    )
+
+
 def test_club_names_come_from_the_reference(priors: pd.DataFrame, synthetic_registry: ClubRegistry) -> None:
     row = priors.iloc[0]
     club = synthetic_registry.clubs[row["home_club_id"]]
@@ -206,6 +244,13 @@ def test_validation_rejects_score_on_scheduled_match(priors: pd.DataFrame) -> No
     position = broken.index[broken["status"] == "scheduled"][0]
     broken.loc[position, "home_score"] = 0
     with pytest.raises(ExportError, match="não encerrada com placar"):
+        validate_match_priors(broken)
+
+
+def test_validation_rejects_as_of_round_not_below_round(priors: pd.DataFrame) -> None:
+    broken = priors.copy()
+    broken["as_of_round"] = broken["round"]
+    with pytest.raises(ExportError, match="as_of_round >= round"):
         validate_match_priors(broken)
 
 

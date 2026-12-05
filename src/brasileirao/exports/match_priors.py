@@ -100,6 +100,19 @@ def point_in_time_view(matches_data: pd.DataFrame, cutoff: date) -> pd.DataFrame
     return view
 
 
+def round_view(matches_data: pd.DataFrame, cutoff: date, season: int, round_number: int) -> pd.DataFrame:
+    """Visão point-in-time da rodada `round_number`: até `cutoff` e sem jogos da temporada com rodada >= a dela.
+
+    Um jogo de rodada futura antecipado para antes do corte não entra nos ratings da rodada, e por isso
+    `as_of_round < round` vale em toda linha.
+    """
+    view = point_in_time_view(matches_data, cutoff)
+    later = (view["season"] == season) & (view["round"] >= round_number)
+    view.loc[later, ["home_goals", "away_goals"]] = pd.NA
+    view.loc[later & (view["status"] == MatchStatus.FINISHED.value), "status"] = MatchStatus.SCHEDULED.value
+    return view
+
+
 def round_cutoffs(season_matches: pd.DataFrame) -> dict[int, date]:
     """Para cada rodada, o último dia anterior ao primeiro jogo dela (data da base, em Brasília)."""
     first_days = season_matches.groupby("round")["match_date"].min()
@@ -116,9 +129,9 @@ class PriorInputs:
     training: ModelTrainingConfig
 
 
-def _fit_season_model(inputs: PriorInputs, season: int, first_cutoff: date) -> tuple[GoalsModel, int]:
+def _fit_season_model(inputs: PriorInputs, season: int, first_round: int, first_cutoff: date) -> tuple[GoalsModel, int]:
     """Modelo de gols da temporada: treina só com temporadas anteriores, com ratings até o corte da rodada 1."""
-    view = point_in_time_view(inputs.matches_data, first_cutoff)
+    view = round_view(inputs.matches_data, first_cutoff, season, first_round)
     _, features = build_state_as_of(view, first_cutoff, season, inputs.model_config.rating_params)
     if features.empty:
         raise ExportError(f"temporada {season}: sem histórico anterior para treinar o modelo")
@@ -138,11 +151,12 @@ def _fit_season_model(inputs: PriorInputs, season: int, first_cutoff: date) -> t
     return model, int(features["season"].min())
 
 
-def _as_of_round(view: pd.DataFrame, season: int, cutoff: date) -> int:
+def _as_of_round(view: pd.DataFrame, season: int, cutoff: date, round_number: int) -> int:
     used = view[
         (view["season"] == season)
         & (view["status"] == MatchStatus.FINISHED.value)
         & (view["match_date"].dt.date <= cutoff)
+        & (view["round"] < round_number)
     ]
     return int(used["round"].max()) if len(used) else 0
 
@@ -157,9 +171,9 @@ def _round_rows(
     competition_id: str,
     generated_at_utc: str,
 ) -> list[dict[str, Any]]:
-    view = point_in_time_view(inputs.matches_data, cutoff)
+    view = round_view(inputs.matches_data, cutoff, season, round_number)
     engine, _ = build_state_as_of(view, cutoff, season, inputs.model_config.rating_params)
-    as_of_round = _as_of_round(view, season, cutoff)
+    as_of_round = _as_of_round(view, season, cutoff, round_number)
     features = pd.DataFrame(
         [engine.pre_match_features(str(match.home_id), str(match.away_id)) for match in round_matches.itertuples()]
     )
@@ -256,7 +270,8 @@ def build_match_priors(
         if season_matches["round"].isna().any():
             raise ExportError(f"temporada {season} tem partidas sem rodada")
         cutoffs = round_cutoffs(season_matches)
-        model, _ = _fit_season_model(inputs, season, cutoffs[min(cutoffs)])
+        first_round = min(cutoffs)
+        model, _ = _fit_season_model(inputs, season, first_round, cutoffs[first_round])
         for round_number, round_matches in season_matches.groupby("round", sort=True):
             number = int(str(round_number))
             all_rows.extend(
@@ -314,6 +329,8 @@ def validate_match_priors(frame: pd.DataFrame, expected_per_season: int | None =
         problems.append("linha pre_close sem first_available_at_utc")
     if frame.loc[~pre_close, "first_available_at_utc"].notna().any():
         problems.append("reconstrução histórica com first_available_at_utc preenchido")
+    if (frame["as_of_round"] >= frame["round"]).any():
+        problems.append(f"{int((frame['as_of_round'] >= frame['round']).sum())} linhas com as_of_round >= round")
     counts = {int(str(season)): int(count) for season, count in frame.groupby("season").size().items()}
     if expected_per_season is not None:
         wrong = {season: count for season, count in counts.items() if count != expected_per_season}
@@ -480,7 +497,9 @@ def build_manifest(
                 "previsão da rodada R usa só partidas encerradas com data (Brasília) anterior ao primeiro jogo "
                 "da rodada R; o modelo de gols treina só com temporadas anteriores à da partida"
             ),
-            "as_of_round": "maior rodada da temporada entre as partidas usadas (0 = nenhuma da temporada)",
+            "as_of_round": (
+                "maior rodada da temporada entre as partidas usadas, sempre < round (0 = nenhuma da temporada)"
+            ),
             "simulated_cutoff_date": "dia anterior ao primeiro jogo da rodada (data da base, em Brasília)",
             "kickoff_utc": "só com horário confirmado na fonte; senão nulo",
         },

@@ -4821,3 +4821,19 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Próximos responsáveis**: dono (regerar a entrega 1.3 na própria máquina; decidir se a branch de integridade entra
   na `main` do `duckai-match-priors`); 07 (agendar C1–C4 para a R1/2027 depois do aceite do 00 e do 06); 06
   (revisar H001 e o schema 1.3).
+
+### Correção: `as_of_round < round` em toda linha (2026-12-05, exigência do MitaAI no #61)
+
+- **O que mudou**: `src/brasileirao/exports/match_priors.py`. O corte da rodada R (`round_view`) passa a ignorar
+  partidas da mesma temporada com rodada ≥ R, mesmo antecipadas para antes do corte. `_as_of_round` também filtra
+  `round < R`. `validate_match_priors` recusa qualquer linha com `as_of_round >= round`. Três testes novos em
+  `tests/unit/test_match_priors.py`; `docs/architecture/match-priors-export.md` atualizado.
+- **Evidência**:
+  - O parquet v1.0 do `duckai-match-priors` (arquivo da raiz e `archive/a6c0a03/`) tem 30 linhas com
+    `as_of_round >= round`, 10 em cada uma das R34, R35 e R36/2025. O 2026 verificado e o de quarentena têm 0.
+  - Os três testes novos falham no código anterior e passam no novo.
+  - `pytest tests/unit/test_match_priors.py`: 39 passaram. suíte sem `test_supabase_sync.py` (falta `httpx`): 1.168 passaram, 6 pulados. ruff e `ruff format` limpos. mypy limpo no módulo; no
+    arquivo de teste restam 2 erros que já existiam (linhas 98 e 461).
+- **Limitação**: a correção não foi aplicada aos dados reais aqui (gold fora deste ambiente). Ela muda as previsões
+  das rodadas que tinham jogo antecipado de rodada futura antes do corte; as demais não mudam.
+- **Próximo responsável**: o dono regera o bundle 1.3 na própria máquina e confere 0 violações; depois, o 06 revisa.
