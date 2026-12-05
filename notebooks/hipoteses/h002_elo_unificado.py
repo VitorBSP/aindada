@@ -96,9 +96,7 @@ class LinkedEngine(RatingEngine):
         self.state.season = season
         self.state.season_clubs = clubs_in_season
 
-    def _newcomer_entries(
-        self, newcomers: list[str], prior: ClubRating, has_history: bool
-    ) -> dict[str, ClubRating]:
+    def _newcomer_entries(self, newcomers: list[str], prior: ClubRating, has_history: bool) -> dict[str, ClubRating]:
         delta = self.cross.delta if (self.apply_delta and has_history) else 0.0
         entries = {club: replace(prior, elo=prior.elo + delta) for club in newcomers}
         other = self.other
@@ -180,7 +178,7 @@ def run_linked(
                             }
                         )
                 engine.process_batch(_batch(season_matches))
-        serie_a.state.last_match_date = pd.Timestamp(match_date).date()
+        serie_a.state.last_match_date = pd.Timestamp(str(match_date)).date()
     return LinkedRun(serie_a, serie_b, pd.DataFrame(feature_rows))
 
 
@@ -242,7 +240,8 @@ def match_log_losses(predictions: pd.DataFrame) -> np.ndarray:
         predictions["home_goals"].to_numpy(dtype=np.int64), predictions["away_goals"].to_numpy(dtype=np.int64)
     )
     probabilities = predictions[["p_home", "p_draw", "p_away"]].to_numpy()
-    return -np.log(np.clip(probabilities[np.arange(len(outcomes)), outcomes], 1e-15, 1.0))
+    observed = probabilities[np.arange(len(outcomes)), outcomes]
+    return np.asarray(-np.log(np.clip(observed, 1e-15, 1.0)), dtype=np.float64)
 
 
 def newcomer_mask(predictions: pd.DataFrame, max_round: int = 10) -> np.ndarray:
@@ -257,7 +256,7 @@ def summarize(predictions: pd.DataFrame, seasons: Iterable[int], max_round: int 
     probabilities = subset[["p_home", "p_draw", "p_away"]].to_numpy()
     mask = newcomer_mask(subset, max_round)
     return {
-        "n_global": int(len(subset)),
+        "n_global": len(subset),
         "log_loss_global": log_loss(probabilities, outcomes),
         "n_newcomer_r1_10": int(mask.sum()),
         "log_loss_newcomer_r1_10": log_loss(probabilities[mask], outcomes[mask]),
@@ -279,7 +278,7 @@ def paired_bootstrap(
         "mean_difference": float(difference.mean()),
         "ci95_low": float(low),
         "ci95_high": float(high),
-        "n": int(len(difference)),
+        "n": len(difference),
     }
 
 
@@ -307,7 +306,9 @@ def relegation_checkpoint(
     model = GoalsModel.fit(training, FEATURE_SET, goal_dispersion=True)
     rules = replace(rules_template, season=season)
     season_matches = experiment.matches_a[experiment.matches_a["season"] == season]
-    simulator = SeasonSimulator(season_matches, checkpoint.reference_date, engine.state, model, experiment.params_a, rules)
+    simulator = SeasonSimulator(
+        season_matches, checkpoint.reference_date, engine.state, model, experiment.params_a, rules
+    )
     result = simulator.run(n_simulations, seed, False)
     club_ids = list(result.club_ids)
     order = actual_final_order(season_matches, rules)
