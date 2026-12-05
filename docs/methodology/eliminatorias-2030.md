@@ -1,6 +1,6 @@
 # Eliminatórias da Copa de 2030 — o que se sabe (Agente 03, 2026-12-04)
 
-Levantamento para o Termômetro de Seleções (ADR-0018). **Nada aqui é regulamento oficial.** Cada item tem o
+Levantamento para o Termômetro de Seleções (ADR-0019). **Nada aqui é regulamento oficial.** Cada item tem o
 nível de evidência; a implementação só começa com o regulamento publicado pela FIFA e pela CONMEBOL.
 
 | Ponto | O que se sabe | Evidência |

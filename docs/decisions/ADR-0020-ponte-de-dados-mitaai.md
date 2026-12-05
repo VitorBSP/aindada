@@ -1,12 +1,12 @@
-# ADR-0019 — Ponte de dados com o MitaAI (Parquet + manifesto versionado)
+# ADR-0020 — Ponte de dados com o MitaAI (Parquet + manifesto versionado)
 
 - Status: **proposto** (2026-12-04). O desenho geral (base comum, Parquet + manifesto, DuckDB, divisão de
   papéis, piloto da R38/2026) foi trazido pelo dono no chat; o detalhamento abaixo é do Agente 00 e espera o
   aceite do dono nos itens da seção "Decisões pendentes". **Nada implementado.**
 - Responsáveis: 00 (decisão e contrato), 01 (pacotes de partidas e evidência de disponibilidade), 02 (previsões
-  e insumos do ajuste), 04 (formato e gravação, junto com o ADR-0017), 06 (auditoria do piloto e do gate
+  e insumos do ajuste), 04 (formato e gravação, junto com o ADR-0018), 06 (auditoria do piloto e do gate
   estrito).
-- Relacionados: ADR-0004 (snapshots imutáveis), ADR-0008 (fontes licenciadas), ADR-0010 (Série B), ADR-0017
+- Relacionados: ADR-0004 (snapshots imutáveis), ADR-0008 (fontes licenciadas), ADR-0010 (Série B), ADR-0018
   (registro prospectivo), `docs/architecture/match-priors-export.md`, contrato em
   `docs/data-sources/ponte-mitaai.md`, levantamento em `docs/data-sources/levantamento-fase-0.md`.
 
@@ -56,7 +56,7 @@ novo que aponta para o anterior (`supersedes`).
 |---|---|---|
 | AInda dá? → MitaAI | Calendário e reagendamentos, placares finais, mando, ratings (Elo, ataque e defesa), gols esperados dos dois lados e probabilidade de SG por clube. Cada previsão leva versão do modelo, corte e referência aos insumos do ajuste | Contexto de confronto para SG, gols esperados, projeção do técnico e blocos defensivos |
 | MitaAI → AInda dá? | Mapeamento revisado de clubes e partidas CBF ↔ Cartola ↔ AInda dá?, horário de fechamento do mercado, validade das partidas no Cartola e resultados oficiais reconciliados | Alinhar previsões ao calendário do jogo, inclusive rodadas com jogos antecipados, adiados ou excluídos |
-| MitaAI → AInda dá? (segunda entrega) | Titularidade, minutos, substituições e carga entre competições, só onde o vínculo for confiável, agregados por clube ou grupo de posição, com cobertura explícita | Testar no modelo sombra (ADR-0017) se desfalques, rotação e descanso acrescentam sinal |
+| MitaAI → AInda dá? (segunda entrega) | Titularidade, minutos, substituições e carga entre competições, só onde o vínculo for confiável, agregados por clube ou grupo de posição, com cobertura explícita | Testar no modelo sombra (ADR-0018) se desfalques, rotação e descanso acrescentam sinal |
 | Ambos | Inventário de fontes, qualidade, permissões de redistribuição e divergências por partida | Uma divergência reconciliada e documentada serve aos dois |
 
 Divisão definida pelo dono: o AInda dá? lidera partidas e projeções por clube; o MitaAI devolve o cruzamento com
@@ -86,7 +86,7 @@ partidas, com versão de cada linha, efetivamente usadas no ajuste.
   não entra em treino nem em ratings históricos daquele corte.
 - **Só pesquisa**: linha sem evidência, sem licença que permita o uso ou com vínculo não revisado.
 - Cada linha do pacote diz em qual nível está e por quê (`eligibility`, `eligibility_reason`).
-- **O modelo publicado não muda por causa desta ponte** durante a temporada (ADR-0017). O gate estrito é uma
+- **O modelo publicado não muda por causa desta ponte** durante a temporada (ADR-0018). O gate estrito é uma
   métrica de auditoria; trocar a regra de treino só entre temporadas, por ADR, com o 06.
 
 ### 5. Correções e ausências
@@ -115,7 +115,7 @@ nulo. Placar desconhecido nunca vira 0 x 0 (AGENTS.md).
    de carga e de promovidos, com a origem explícita.
 3. **Os dois, desde a rodada 1 de 2027**: pacote pré-fechamento de verdade. Antes do corte, congelar calendário,
    mercado, status dos atletas e previsões dos dois projetos; depois, anexar placares e scouts finais em outro
-   pacote. Do lado do AInda dá?, a gravação é a mesma do registro prospectivo (ADR-0017), com um pacote da ponte
+   pacote. Do lado do AInda dá?, a gravação é a mesma do registro prospectivo (ADR-0018), com um pacote da ponte
    gerado a partir dela. Odds de abertura e fechamento da ESPN entram no mesmo pacote, em pesquisa local, até os
    termos serem lidos (levantamento).
 
@@ -133,7 +133,7 @@ Limitação conhecida, a declarar no pacote: a previsão da R38 do lado do AInda
 ## Decisões pendentes do dono
 
 1. Onde ficam os pacotes: repositório privado novo (sugestão do 00, sem custo), o mesmo repositório do registro
-   prospectivo do ADR-0017, ou só na máquina do dono.
+   prospectivo do ADR-0018, ou só na máquina do dono.
 2. Aceite do nível `presumed` como nível declarado e separado do gate estrito (sem ele, todo o histórico anterior a
    2027 fica só em pesquisa e nenhum modelo treina).
 3. Copiar para este repositório (em `docs/project/`) a auditoria da v1.2 feita no MitaAI, para que a evidência
@@ -157,6 +157,6 @@ Limitação conhecida, a declarar no pacote: a previsão da R38 do lado do AInda
 
 1. 00: aceite das pendências; contrato fechado em `docs/data-sources/ponte-mitaai.md`.
 2. 01 e 02: estender o `export-match-priors` com as colunas do contrato e gerar `fit_inputs`.
-3. 04: layout de pastas, manifesto e teste de que nada é sobrescrito (mesmo formato do ADR-0017).
+3. 04: layout de pastas, manifesto e teste de que nada é sobrescrito (mesmo formato do ADR-0018).
 4. MitaAI: pacote de mapeamento, mercado, validade e resultados da R38/2026.
 5. 06: auditoria do piloto e registro do resultado em `validation.md`.

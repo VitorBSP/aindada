@@ -1,4 +1,4 @@
-# ADR-0018 — Plataforma multiesporte e ordem das próximas competições
+# ADR-0019 — Plataforma multiesporte e ordem das próximas competições
 
 - Status: **proposto** pelo Agente 00 (2026-12-04). A ordem das competições e as escolhas de dados foram
   **decididas pelo dono** no chat (2026-12-04); a arquitetura abaixo ainda precisa de revisão do 06 antes do
@@ -6,7 +6,7 @@
 - Responsáveis: Agente 00 (arquitetura), 01 (fontes), 02 (modelos), 03 (regulamentos), 04 (contrato do
   snapshot), 06 (validação).
 - Relacionados: ADR-0010 (Série B), ADR-0011 (ligas europeias), ADR-0012 (Champions), ADR-0013 (Mundial de
-  LoL), ADR-0017 (registro prospectivo), `docs/data-sources/levantamento-fase-0.md`,
+  LoL), ADR-0018 (registro prospectivo), `docs/data-sources/levantamento-fase-0.md`,
   `docs/methodology/sinais-contextuais.md`, `docs/methodology/eliminatorias-2030.md`.
 
 ## Decisões do dono (2026-12-04)
@@ -34,7 +34,7 @@ Três camadas, com contratos tipados:
 
 | Camada | O que faz | Exemplos |
 |---|---|---|
-| **Comum** | ratings da família Elo (com variância por participante quando o 02 adotar), registro prospectivo (ADR-0017), gate de publicação, proveniência, contrato do snapshot | já existe espalhado; consolidar sem mudar números |
+| **Comum** | ratings da família Elo (com variância por participante quando o 02 adotar), registro prospectivo (ADR-0018), gate de publicação, proveniência, contrato do snapshot | já existe espalhado; consolidar sem mudar números |
 | **Por esporte** (modelo de resultado) | transforma forças em probabilidade de resultado | futebol: gols (Poisson/COM-Poisson); basquete: margem de pontos; LoL: mapa e série MD1/MD3/MD5; F1: ordem de chegada (tipo Plackett-Luce) com abandono |
 | **Por formato** (simulador) | sorteia a competição e aplica o regulamento | pontos corridos; grupos + mata-mata (ida e volta, pênaltis); temporada regular + play-in + playoffs; campeonato por pontos de corrida |
 

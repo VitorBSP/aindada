@@ -3,7 +3,7 @@
 Pedido do dono (2026-12-04): medir fatores que parecem subjetivos, como "se esse time ganhar, prejudica
 outro", troca de técnico, time sem nada em jogo, jogo no meio da semana, altitude, distância de viagem e odds.
 **Nada implementado.** Este é o desenho do teste. Cada sinal entra primeiro no **modelo sombra**
-(ADR-0017) e só passa ao modelo publicado entre temporadas, se ganhar na validação.
+(ADR-0018) e só passa ao modelo publicado entre temporadas, se ganhar na validação.
 
 ## Regras que valem para todos
 

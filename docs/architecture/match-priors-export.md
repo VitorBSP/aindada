@@ -40,7 +40,7 @@ feita (`data/gold/matches_model.csv`, `data/silver/sources.json`). Sai com códi
 
 **Schema 1.3 (2026-12-05, cards #71 e #96, notebook `notebooks/hipoteses/H001_*.ipynb`).**
 `availability_status` é `historical_reconstruction` em toda linha deste exportador: ele recalcula, não congela.
-`pre_close` fica reservado para previsões gravadas antes do jogo (ADR-0017) e exige `first_available_at_utc`; a
+`pre_close` fica reservado para previsões gravadas antes do jogo (ADR-0018) e exige `first_available_at_utc`; a
 validação recusa `pre_close` sem esse instante e reconstrução com ele preenchido.
 
 ## Validações (falham a exportação)

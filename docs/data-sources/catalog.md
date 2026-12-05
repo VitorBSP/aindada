@@ -8,7 +8,7 @@ fontes publicáveis, nome da licença, URL e data de leitura dos termos e texto 
 
 Candidatas para as próximas competições (Seleções, NBA, Estaduais, CBLOL, F1) e para cartões, xG, odds e
 sinais contextuais: `docs/data-sources/levantamento-fase-0.md` (fechado em 2026-12-04). Nenhuma foi adotada; a
-tabela abaixo só muda quando uma delas for ingerida com manifesto. Troca com o MitaAI: ADR-0019 e
+tabela abaixo só muda quando uma delas for ingerida com manifesto. Troca com o MitaAI: ADR-0020 e
 `docs/data-sources/ponte-mitaai.md`.
 
 ## Fontes

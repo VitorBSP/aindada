@@ -4713,8 +4713,8 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   restrições de licença e de marca não mudam a prioridade; nota por atleta e escalação primeiro em NBA, CBLOL e
   F1; buscar cartões e xG gratuitos; odds entram como sinal.
 - **O que mudou (só documentação, nenhum código)**:
-  - `docs/decisions/ADR-0017-registro-prospectivo-e-modelo-sombra.md` (aceito pelo dono);
-  - `docs/decisions/ADR-0018-plataforma-multiesporte.md` (proposto; ordem e dados decididos pelo dono);
+  - `docs/decisions/ADR-0018-registro-prospectivo-e-modelo-sombra.md` (aceito pelo dono);
+  - `docs/decisions/ADR-0019-plataforma-multiesporte.md` (proposto; ordem e dados decididos pelo dono);
   - `docs/data-sources/levantamento-fase-0.md` (Agente 01) e aviso no topo do `catalog.md`;
   - `docs/methodology/sinais-contextuais.md` (Agente 02) e `docs/methodology/eliminatorias-2030.md` (Agente 03);
   - `docs/roadmap.md`: fases 11 e 12.
@@ -4733,7 +4733,7 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
     conferir num runner do Actions se a ESPN traz expulsões e escalações; testar chaves grátis da
     API-Football e da balldontlie.
   - **03**: acompanhar o regulamento oficial das eliminatórias de 2030 e levantar os estaduais de 2027.
-  - **04 e 07**: implementar o ADR-0017 quando o dono pedir.
+  - **04 e 07**: implementar o ADR-0018 quando o dono pedir.
   - **08**: nomes e avisos de F1 e CBLOL (marcas de terceiros; aviso de fã da Riot).
 
 ## Fase 0 fechada: segunda passada do levantamento e ponte com o MitaAI (2026-12-04)
@@ -4744,7 +4744,7 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **O que mudou (só documentação, nenhum código)**:
   - `docs/data-sources/levantamento-fase-0.md`: marcado como fechado; termos lidos na fonte; ESPN testada;
     tabela das sugestões externas; pendências com responsável;
-  - `docs/decisions/ADR-0019-ponte-de-dados-mitaai.md` (proposto) e `docs/data-sources/ponte-mitaai.md`
+  - `docs/decisions/ADR-0020-ponte-de-dados-mitaai.md` (proposto) e `docs/data-sources/ponte-mitaai.md`
     (contrato v0);
   - `docs/methodology/sinais-contextuais.md`: árbitro, clima e agregados de elenco do MitaAI; fontes de odds;
   - `docs/data-sources/catalog.md` (aviso no topo) e `docs/roadmap.md` (fase 13).
@@ -4761,16 +4761,16 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Limitações**: hosts bloqueados pelo proxy nesta sessão: Cartola, CBF, ClubElo, Kaggle, Wayback Machine,
   Open-Meteo, football-data.org e os termos da ESPN/Disney. FBref, Sofascore, API-Football e Oracle's Elixir
   recusam datacenter (403 do próprio site). A auditoria da v1.2 do MitaAI está na máquina do dono e não foi lida;
-  os números dela entram no ADR-0019 como declaração do dono.
+  os números dela entram no ADR-0020 como declaração do dono.
 - **Decisões pendentes do dono**: onde ficam os pacotes da ponte; aceite do nível `presumed` separado do gate
   estrito; copiar a auditoria da v1.2 para `docs/project/`; ler (de outra máquina) os termos da ESPN.
 - **Próximos responsáveis**:
-  - **00**: aceite do ADR-0019; emenda ao ADR-0018 (empresa quebra a licença da Riot).
+  - **00**: aceite do ADR-0020; emenda ao ADR-0019 (empresa quebra a licença da Riot).
   - **01**: termos da ESPN e da API-Football; amostra de `officials` da ESPN; arquivar odds da ESPN desde já
     em pesquisa local.
   - **01 e 02**: estender o `export-match-priors` com instantes, evidência, `fit_id` e elegibilidade.
-  - **04**: layout e manifesto dos pacotes junto com o ADR-0017.
-  - **06**: revisar ADR-0019 e auditar o piloto da R38/2026.
+  - **04**: layout e manifesto dos pacotes junto com o ADR-0018.
+  - **06**: revisar ADR-0020 e auditar o piloto da R38/2026.
 
 ### Exceção à regra "PR sempre": branch `plan/fase-0-entressafra` (2026-12-04)
 
@@ -4787,7 +4787,7 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
     de paráfrases de fonte secundária (Open-Meteo, Oracle's Elixir, Sofascore, API-Football, balldontlie); o
     documento deixa de adotar ou descartar fontes. Só FBref (uso em modelos) e o item (vii) do NBA.com
     (base publicada) ficam eliminados por escrito. Sete perguntas numeradas ao dono e ao 00.
-  - `docs/decisions/ADR-0019-ponte-de-dados-mitaai.md`: números da auditoria v1.2 marcados `declarado` (dono);
+  - `docs/decisions/ADR-0020-ponte-de-dados-mitaai.md`: números da auditoria v1.2 marcados `declarado` (dono);
     auditoria ausente do repositório registrada como bloqueio; 3.799 marcado como inferido; licença como
     perguntas 4 e 5.
   - Desfeitas as edições fora do pedido em `docs/methodology/sinais-contextuais.md` (02) e `docs/roadmap.md`
@@ -4796,9 +4796,9 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   API e ESPN tinham recomendações de produto escritas como conclusão; os termos estavam parafraseados.
 - **Propostas (não executadas)**:
   - 02: acrescentar ao `sinais-contextuais.md` árbitro (sem fonte confirmada), clima no apito (Open-Meteo,
-    `[não lido]`) e agregados de elenco do MitaAI (ADR-0019, segunda entrega).
-  - 00: fase 13 no roadmap para a ponte com o MitaAI, depois do aceite do ADR-0019.
-- **Próximo responsável**: dono (perguntas 1–7 do levantamento e 1–5 do ADR-0019; termos de outra máquina).
+    `[não lido]`) e agregados de elenco do MitaAI (ADR-0020, segunda entrega).
+  - 00: fase 13 no roadmap para a ponte com o MitaAI, depois do aceite do ADR-0020.
+- **Próximo responsável**: dono (perguntas 1–7 do levantamento e 1–5 do ADR-0020; termos de outra máquina).
 
 ## Onda 1 da ponte: contrato dos priors (#71) e arquivo pré-fechamento da ESPN (#96) (2026-12-05)
 

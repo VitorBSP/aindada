@@ -1,4 +1,4 @@
-# ADR-0017 — Registro prospectivo das previsões, modelo congelado na temporada e modelo sombra
+# ADR-0018 — Registro prospectivo das previsões, modelo congelado na temporada e modelo sombra
 
 - Status: **aceito pelo dono do produto** (2026-12-04, chat). Itens 1 e 2: "Sim" (repositório privado no GitHub,
   sem custo). Item 3 (congelamento): "O que você achar melhor mas me justifique"; a proposta abaixo é a do Agente

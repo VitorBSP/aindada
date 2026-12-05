@@ -1,6 +1,6 @@
 # Contrato v0: arquivo pré-fechamento da ESPN por rodada (card #96)
 
-Agente 01, 2026-12-05. Relacionados: ADR-0017 (registro prospectivo), ADR-0019 (ponte com o MitaAI),
+Agente 01, 2026-12-05. Relacionados: ADR-0018 (registro prospectivo), ADR-0020 (ponte com o MitaAI),
 `docs/data-sources/levantamento-fase-0.md`, notebook `notebooks/hipoteses/H001_contrato_priors_e_piloto_espn_prefechamento.ipynb`.
 **Desenho, nada agendado.** O workflow fica com o 07, depois do aceite do 00 e do 06.
 
@@ -78,7 +78,7 @@ fechamento depois do início do jogo. Só `C4` grava `final_close`.
 
 **`espn_lineup_snapshots`**: `match_key`, `espn_event_id`, `capture_id`, `captured_at_utc`, `side` (`home`, `away`),
 `formation`, `espn_athlete_id`, `starter`, `subbed_in`, `subbed_out`, `position`, `formation_place`,
-`availability_status`, `raw_sha256`. Sem nome de atleta (o vínculo com o Cartola é do MitaAI, ADR-0019).
+`availability_status`, `raw_sha256`. Sem nome de atleta (o vínculo com o Cartola é do MitaAI, ADR-0020).
 
 O manifesto segue o da ponte (`docs/data-sources/ponte-mitaai.md`): SHA-256 de cada arquivo, `source_inventory` com
 termos `[não lido]` e `redistribution = none`.

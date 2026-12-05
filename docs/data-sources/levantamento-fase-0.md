@@ -6,7 +6,7 @@ próprio texto da licença, citado abaixo, elimina o uso. Adoção e descarte s�
 (perguntas numeradas no fim).
 
 Pedido do dono (2026-12-04): dados gratuitos para Seleções, NBA, Estaduais, CBLOL e F1, além de cartões, xG,
-odds e sinais contextuais para o futebol (ADR-0018). Na segunda passada entraram as fontes sugeridas por um
+odds e sinais contextuais para o futebol (ADR-0019). Na segunda passada entraram as fontes sugeridas por um
 auxiliar do dono (Cartola, FBref, Sofascore, StatsBomb, ClubElo, odds da ESPN, API-Football).
 
 ## Legenda
@@ -87,11 +87,11 @@ auxiliar do dono (Cartola, FBref, Sofascore, StatsBomb, ClubElo, odds da ESPN, A
 
 1. **Uso comercial.** Jolpica, OpenF1, StatsBomb e Riot proíbem uso comercial (trechos acima); a Riot proíbe
    também projeto ligado a empresa. Recomendação: tratar o projeto como pessoal e não comercial enquanto F1, CBLOL
-   ou xG da StatsBomb estiverem nele, e registrar no ADR-0018. Consequência: abrir empresa, cobrar ou buscar
+   ou xG da StatsBomb estiverem nele, e registrar no ADR-0019. Consequência: abrir empresa, cobrar ou buscar
    patrocínio exige trocar essas fontes ou pedir autorização antes.
 2. **NBA em uso privado.** O item (vii) impede publicar uma base de estatísticas da NBA. Recomendação: NBA só
    no nível de time e resultado, com fonte a definir, e o NBA.com só em pesquisa local. Consequência: a nota por
-   atleta da NBA (ADR-0018) fica sem fonte publicável.
+   atleta da NBA (ADR-0019) fica sem fonte publicável.
 3. **Odds.** Recomendação: arquivar já, em pesquisa local, as odds da ESPN (só existem no presente) e testar uma
    chave grátis da The Odds API, cujo termo permite treinar e exibir derivados. Consequência: sem arquivar,
    cada rodada passa sem odds registradas; a ESPN segue sem termo lido.
@@ -101,7 +101,7 @@ auxiliar do dono (Cartola, FBref, Sofascore, StatsBomb, ClubElo, odds da ESPN, A
 5. **xG.** Com FBref eliminado por escrito e Sofascore `[não lido]`, não há fonte gratuita de xG com termo que
    permita o uso. Recomendação: proxy por finalizações (SHOT, SOG) da ESPN no modelo sombra, se a pergunta 4
    for resolvida. Consequência: sem xG, o modelo de gols segue só com placares.
-6. **Cartola no Ainda Dá.** O dono definiu que o cruzamento com o Cartola vem do MitaAI (ADR-0019).
+6. **Cartola no Ainda Dá.** O dono definiu que o cruzamento com o Cartola vem do MitaAI (ADR-0020).
    Recomendação: o Ainda Dá não coleta o Cartola. Consequência: o alinhamento com o calendário do jogo depende
    da entrega do MitaAI.
 7. **ClubElo.** Recomendação: não priorizar, porque o Ainda Dá já calcula Elo desde 2003 e trata promovidos com

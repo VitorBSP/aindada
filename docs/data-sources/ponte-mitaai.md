@@ -1,6 +1,6 @@
 # Contrato da ponte AInda dá? ↔ MitaAI (rascunho v0, 2026-12-04)
 
-Decisão e contexto: ADR-0019 (proposto). Este documento fixa os nomes de pasta, tabela e coluna para o piloto
+Decisão e contexto: ADR-0020 (proposto). Este documento fixa os nomes de pasta, tabela e coluna para o piloto
 da R38/2026. Muda por versão (`schema_version`), nunca no lugar.
 
 ## Layout
@@ -37,7 +37,7 @@ da R38/2026. Muda por versão (`schema_version`), nunca no lugar.
 | `captured_at` | timestamp UTC | quando o produtor gravou |
 | `source_name` | texto | nome do catálogo do produtor |
 | `allowed_use` | texto | `AllowedUse` do AInda dá? ou equivalente do MitaAI |
-| `eligibility` | `training`, `evaluation_only`, `research_only` | ADR-0019, seção 4 |
+| `eligibility` | `training`, `evaluation_only`, `research_only` | ADR-0020, seção 4 |
 | `eligibility_reason` | texto | por que a linha está nesse nível |
 
 ## AInda dá? → MitaAI
