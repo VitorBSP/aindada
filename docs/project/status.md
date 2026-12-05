@@ -4799,3 +4799,25 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
     `[não lido]`) e agregados de elenco do MitaAI (ADR-0019, segunda entrega).
   - 00: fase 13 no roadmap para a ponte com o MitaAI, depois do aceite do ADR-0019.
 - **Próximo responsável**: dono (perguntas 1–7 do levantamento e 1–5 do ADR-0019; termos de outra máquina).
+
+## Onda 1 da ponte: contrato dos priors (#71) e arquivo pré-fechamento da ESPN (#96) (2026-12-05)
+
+- **Pedido do dono**: auditar o manifesto e o schema do lado produtor contra os requisitos do MitaAI (#61) e
+  corrigir lacunas; desenhar a captura pré-fechamento da ESPN. Notebook H001 obrigatório.
+- **O que mudou**:
+  - `src/brasileirao/exports/match_priors.py` (schema 1.3) e `tests/unit/test_match_priors.py` (commit `1673e5e`);
+  - `notebooks/hipoteses/H001_contrato_priors_e_piloto_espn_prefechamento.ipynb` e `INDEX.md` (`3029f34`);
+  - `docs/architecture/match-priors-export.md` e `docs/data-sources/espn-prefechamento.md` (`d5624d9`);
+  - `VitorBSP/duckai-match-priors`, branch `claude/integridade-v1-2-1` (`57c7ba1`): originais restaurados em
+    `archive/`, adendo de integridade v1.2.1 e README. Nenhum arquivo existente alterado; sem PR.
+- **Evidência**: `pytest tests/unit/test_match_priors.py` 36 passaram; suíte completa 1.180 passaram, 6 pulados,
+  1 desmarcado (`test_supabase_sync` falha sem a mudança, por falta de `httpx` no ambiente); ruff e mypy limpos.
+  Notebook executado de ponta a ponta: C1–C5 passaram, veredito `PRECISA_REFINO`.
+- **Achados**: o commit `5a9c60a` do `duckai-match-priors` regravou o parquet verificado da v1.1 (perdeu as quatro
+  colunas de relógio) e o parquet e o manifesto da v1.0 (só ruído < 1e-11); 3 de 10 hashes declarados não batem.
+  A R38/2026 publicada antes do jogo é igual à reconstrução até 3e-12 (1X2) e 1,4e-6 (SG).
+- **Limitações**: entrega não regerada com o schema 1.3 (gold e silver fora deste ambiente); nenhuma captura ESPN
+  `pre_close` real (temporada encerrada); termos da ESPN `[não lido]`.
+- **Próximos responsáveis**: dono (regerar a entrega 1.3 na própria máquina; decidir se a branch de integridade entra
+  na `main` do `duckai-match-priors`); 07 (agendar C1–C4 para a R1/2027 depois do aceite do 00 e do 06); 06
+  (revisar H001 e o schema 1.3).
