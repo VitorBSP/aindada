@@ -4703,3 +4703,27 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   football-data.org (reserva; plano pago com placar sem atraso a confirmar) → API-Football como terceira (plano grátis
   com 100 chamadas/dia não sustenta consulta a cada 30 s; plano pago necessário para uso contínuo). Preços e termos
   vieram de fontes secundárias e precisam ser conferidos nas páginas oficiais antes de contratar.
+
+## Onda de dezembro: trava Riot do LoL (card #8) e privacidade LGPD do Simulador (card #27, frontend) (2026-12-05)
+
+- **Branch**: `feat/dezembro-lol-lgpd` a partir da `main` em `98238f0`; sem merge. Não toca `/conhecer/`,
+  `live-round.*` nem `serie_a_2026.toml`.
+- **Card #8**: ADR-0017. `/mundial-lol/` ganhou CSP restritiva; o gate do LoL reprova script de outro domínio e
+  marcas de anúncio, rastreador ou afiliado em qualquer arquivo que a página carrega, inclusive os compartilhados;
+  `MONETIZATION_ENABLED=true` no `publish-site` tira `/mundial-lol` e todos os links (6 removidos no artefato de
+  teste, 0 referências restantes) e falha se sobrar algum. `.rivals` deixou de rolar 11 px em 320 px (já rolava no
+  site no ar).
+- **Card #27 (frontend)**: `#/privacidade` passou a listar o `sessionStorage` do Ao vivo
+  (`ainda-da:live-history:…`), a dizer que o site não grava cookies, a citar o histórico de placares pedido ao
+  Supabase e a ter a seção "Base legal (LGPD)" (legítimo interesse para os dados técnicos de acesso; consentimento
+  para Participar, com revogação por "Apagar minha participação"). Links no rodapé dos 6 sites e no Simulador
+  conferidos. Falta só o update dos externos da Copa do Brasil em `serie_a_2026.toml`, depois de 06/12 (chat de
+  dados).
+- **Evidência**: `node --test tests/js/*.test.js` 152/152; `pytest -q` 1178 passados; `ruff` e `mypy` limpos;
+  `tests/unit/test_lol_noncommercial.py` 8/8; navegador (Chromium) em 320, 390 e 1280 px, claro e escuro: LoL
+  (início e método) 12/12 e privacidade, início e Simulador 18/18, com 0 rolagem horizontal, 0 erro de console,
+  0 "chance" no texto visível e as atribuições do rodapé presentes; página do LoL sem nenhum bloqueio da CSP.
+- **Premissas e limitações**: a política da Riot não foi relida (host bloqueado neste ambiente); a base legal
+  "legítimo interesse" para os dados técnicos é leitura técnica, não parecer jurídico; WebKit não rodou aqui.
+- **Próximo responsável**: dono do produto (confirmar a leitura da política da Riot e a base legal); 00 e 06
+  (revisão); 07 (CI no PR).
