@@ -32,7 +32,7 @@ from brasileirao.publication_gate import check_g1_gold_sources
 from brasileirao.ratings.history import build_state_as_of
 from brasileirao.validation.backtest import training_window
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.3"
 COMPETITION_IDS = {"serie_a": "brasileirao_serie_a"}
 EXPORT_STATUSES = (MatchStatus.FINISHED.value, MatchStatus.SCHEDULED.value, MatchStatus.POSTPONED.value)
 
@@ -63,10 +63,24 @@ COLUMNS = [
     "under_2_5_probability",
     "model_version",
     "as_of_round",
+    "simulated_cutoff_date",
+    "availability_status",
+    "prediction_generated_at_utc",
+    "first_available_at_utc",
 ]
 MODEL_COLUMNS = COLUMNS[COLUMNS.index("home_win_probability") : COLUMNS.index("model_version")]
 PROBABILITY_COLUMNS = [column for column in MODEL_COLUMNS if column.endswith("_probability")]
 SUM_TOLERANCE = 1e-9
+PRE_CLOSE = "pre_close"
+HISTORICAL_RECONSTRUCTION = "historical_reconstruction"
+AVAILABILITY_STATUSES = {
+    PRE_CLOSE: "previsão congelada e gravada antes do primeiro jogo da rodada; first_available_at_utc obrigatório",
+    HISTORICAL_RECONSTRUCTION: (
+        "previsão recalculada depois, com a regra point-in-time; serve para pesquisa e avaliação, nunca como "
+        "prova do que era conhecido no corte; first_available_at_utc nulo"
+    ),
+}
+BRASILIA_END_OF_DAY_UTC_OFFSET = timedelta(hours=27)
 
 
 class ExportError(RuntimeError):
@@ -141,6 +155,7 @@ def _round_rows(
     cutoff: date,
     round_matches: pd.DataFrame,
     competition_id: str,
+    generated_at_utc: str,
 ) -> list[dict[str, Any]]:
     view = point_in_time_view(inputs.matches_data, cutoff)
     engine, _ = build_state_as_of(view, cutoff, season, inputs.model_config.rating_params)
@@ -183,6 +198,10 @@ def _round_rows(
                 "under_2_5_probability": float(markets["under_2_5"][position]),
                 "model_version": MODEL_VERSION,
                 "as_of_round": as_of_round,
+                "simulated_cutoff_date": cutoff.isoformat(),
+                "availability_status": HISTORICAL_RECONSTRUCTION,
+                "prediction_generated_at_utc": generated_at_utc,
+                "first_available_at_utc": None,
             }
         )
     return rows
@@ -211,8 +230,18 @@ def _kickoff_text(match: Any) -> str | None:
     return datetime.fromisoformat(kickoff).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def build_match_priors(inputs: PriorInputs, seasons: list[int], competition: str = "serie_a") -> pd.DataFrame:
-    """Uma linha por partida de `seasons`, com a previsão feita antes da rodada dela."""
+def build_match_priors(
+    inputs: PriorInputs,
+    seasons: list[int],
+    competition: str = "serie_a",
+    generated_at: datetime | None = None,
+) -> pd.DataFrame:
+    """Uma linha por partida de `seasons`, com a previsão feita antes da rodada dela.
+
+    Toda linha sai como `historical_reconstruction`: o exportador recalcula, não congela. `pre_close` só vale para
+    previsões gravadas antes do jogo (registro prospectivo, ADR-0017), que este módulo não produz.
+    """
+    generated_at_utc = _utc_text(generated_at or datetime.now(tz=UTC))
     if competition not in COMPETITION_IDS:
         raise ExportError(f"competição desconhecida {competition!r}; disponíveis: {sorted(COMPETITION_IDS)}")
     competition_id = COMPETITION_IDS[competition]
@@ -230,7 +259,11 @@ def build_match_priors(inputs: PriorInputs, seasons: list[int], competition: str
         model, _ = _fit_season_model(inputs, season, cutoffs[min(cutoffs)])
         for round_number, round_matches in season_matches.groupby("round", sort=True):
             number = int(str(round_number))
-            all_rows.extend(_round_rows(inputs, model, season, number, cutoffs[number], round_matches, competition_id))
+            all_rows.extend(
+                _round_rows(
+                    inputs, model, season, number, cutoffs[number], round_matches, competition_id, generated_at_utc
+                )
+            )
     frame = pd.DataFrame(all_rows, columns=COLUMNS)
     frame["season"] = frame["season"].astype("int64")
     frame["round"] = frame["round"].astype("int64")
@@ -238,6 +271,10 @@ def build_match_priors(inputs: PriorInputs, seasons: list[int], competition: str
     frame["home_score"] = frame["home_score"].astype("Int64")
     frame["away_score"] = frame["away_score"].astype("Int64")
     return frame.sort_values(["season", "round", "kickoff_utc", "match_id"], na_position="last").reset_index(drop=True)
+
+
+def _utc_text(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def validate_match_priors(frame: pd.DataFrame, expected_per_season: int | None = None) -> dict[str, Any]:
@@ -270,6 +307,13 @@ def validate_match_priors(frame: pd.DataFrame, expected_per_season: int | None =
         problems.append("partida encerrada sem placar")
     if not set(frame["status"]) <= set(EXPORT_STATUSES):
         problems.append("status fora de finished/scheduled/postponed")
+    if not set(frame["availability_status"]) <= set(AVAILABILITY_STATUSES):
+        problems.append("availability_status fora de pre_close/historical_reconstruction")
+    pre_close = frame["availability_status"] == PRE_CLOSE
+    if frame.loc[pre_close, "first_available_at_utc"].isna().any():
+        problems.append("linha pre_close sem first_available_at_utc")
+    if frame.loc[~pre_close, "first_available_at_utc"].notna().any():
+        problems.append("reconstrução histórica com first_available_at_utc preenchido")
     counts = {int(str(season)): int(count) for season, count in frame.groupby("season").size().items()}
     if expected_per_season is not None:
         wrong = {season: count for season, count in counts.items() if count != expected_per_season}
@@ -284,6 +328,82 @@ def validate_match_priors(frame: pd.DataFrame, expected_per_season: int | None =
         "nan_in_model_columns": nan_count,
         "max_abs_outcome_sum_error": float(np.abs(outcome_sum - 1.0).max()),
         "duplicated_match_id": 0,
+        "rows_by_availability_status": {
+            str(status): int(count) for status, count in frame.groupby("availability_status").size().items()
+        },
+    }
+
+
+def frozen_parameters_provenance(model_config_path: Path, backtest_report_path: Path) -> dict[str, Any]:
+    """De onde vêm os parâmetros usados: o backtest que os escolheu e o arquivo congelado, com hashes."""
+    if not backtest_report_path.exists():
+        raise ExportError(f"{backtest_report_path} ausente: sem ele não há como provar a origem dos parâmetros")
+    report = json.loads(backtest_report_path.read_text(encoding="utf-8"))
+    return {
+        "model_version": MODEL_VERSION,
+        "report_model_version": report.get("model_version"),
+        "model_version_matches_report": report.get("model_version") == MODEL_VERSION,
+        "recalibrated_in_this_run": False,
+        "selection_seasons": report.get("validation_seasons"),
+        "test_seasons_out_of_sample": report.get("test_seasons"),
+        "selection_rule": report.get("selection_rule"),
+        "chosen_feature_set": report.get("chosen_feature_set"),
+        "backtest_generated_at_utc": report.get("generated_at"),
+        "model_config": {"path": _display_path(model_config_path), "sha256": sha256_of(model_config_path)},
+        "backtest_report": {"path": _display_path(backtest_report_path), "sha256": sha256_of(backtest_report_path)},
+    }
+
+
+def _cutoff_end_utc(cutoff: date) -> datetime:
+    """Fim do dia do corte em Brasília (UTC−3), em UTC."""
+    return datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=UTC) + BRASILIA_END_OF_DAY_UTC_OFFSET
+
+
+def eligible_cut_assessment(frame: pd.DataFrame, sources: list[dict[str, Any]]) -> dict[str, Any]:
+    """Por corte (temporada e rodada), se a captura das fontes prova que os insumos já eram conhecidos.
+
+    Prova só existe quando toda fonte usada foi capturada até o fim do dia do corte. Fonte baixada depois
+    (dataset pós-temporada, API consultada hoje) deixa o corte `unverified_capture_after_cutoff`, sem estimativa.
+    Evidência externa (snapshots publicados) pode promover um corte, mas não é lida aqui.
+    """
+    captures = [
+        (str(entry.get("source_name")), datetime.fromisoformat(str(entry["retrieved_at"])))
+        for entry in sources
+        if entry.get("retrieved_at")
+    ]
+    cuts: list[dict[str, Any]] = []
+    for (season, round_number), cut in frame.groupby(["season", "round"], sort=True):
+        cutoff = date.fromisoformat(str(cut["simulated_cutoff_date"].iloc[0]))
+        limit = _cutoff_end_utc(cutoff)
+        late = sorted({name for name, moment in captures if moment.astimezone(UTC) > limit})
+        if not captures:
+            status = "unverified_no_capture_record"
+        elif late:
+            status = "unverified_capture_after_cutoff"
+        else:
+            status = "verified_capture_before_cutoff"
+        cuts.append(
+            {
+                "season": int(str(season)),
+                "round": int(str(round_number)),
+                "simulated_cutoff_date": cutoff.isoformat(),
+                "n_matches": len(cut),
+                "status": status,
+                "sources_captured_after_cutoff": late,
+            }
+        )
+    by_status: dict[str, int] = {}
+    for record in cuts:
+        by_status[record["status"]] = by_status.get(record["status"], 0) + 1
+    return {
+        "method": (
+            "um corte é verificado só se toda fonte da composição foi capturada (retrieved_at) até o fim do dia do "
+            "corte em Brasília; sem estimativa de disponibilidade para dataset pós-temporada"
+        ),
+        "n_cuts": len(cuts),
+        "cuts_by_status": by_status,
+        "strict_gate_eligible_cuts": by_status.get("verified_capture_before_cutoff", 0),
+        "cuts": cuts,
     }
 
 
@@ -329,6 +449,7 @@ def build_manifest(
     model_config_path: Path,
     clubs_path: Path,
     generated_at: datetime,
+    backtest_report_path: Path,
 ) -> dict[str, Any]:
     sources = _source_entries(composition, seasons)
     return {
@@ -337,9 +458,12 @@ def build_manifest(
         "competition": competition,
         "competition_id": COMPETITION_IDS[competition],
         "seasons": sorted(seasons),
-        "generated_at": generated_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": _utc_text(generated_at),
         "columns": COLUMNS,
         "validation": summary,
+        "availability_status_values": AVAILABILITY_STATUSES,
+        "frozen_parameters_provenance": frozen_parameters_provenance(model_config_path, backtest_report_path),
+        "eligible_cut_assessment": eligible_cut_assessment(frame, sources),
         "model": {
             "model_version": MODEL_VERSION,
             "feature_set": inputs.model_config.feature_set,
@@ -357,6 +481,7 @@ def build_manifest(
                 "da rodada R; o modelo de gols treina só com temporadas anteriores à da partida"
             ),
             "as_of_round": "maior rodada da temporada entre as partidas usadas (0 = nenhuma da temporada)",
+            "simulated_cutoff_date": "dia anterior ao primeiro jogo da rodada (data da base, em Brasília)",
             "kickoff_utc": "só com horário confirmado na fonte; senão nulo",
         },
         "sources": sources,
@@ -413,6 +538,10 @@ def write_match_priors(
     output: Path,
     write_csv: bool = False,
 ) -> dict[str, Path]:
+    targets = [output, manifest_path_for(output)] + ([output.with_suffix(".csv")] if write_csv else [])
+    existing = [str(path) for path in targets if path.exists()]
+    if existing:
+        raise ExportError(f"saída já existe e não é sobrescrita (entregas são imutáveis): {existing}")
     output.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(output, index=False, engine="pyarrow")
     outputs = {"parquet": output}
@@ -445,11 +574,15 @@ def export_match_priors(
     training: ModelTrainingConfig | None = None,
     write_csv: bool = False,
     expected_per_season: int | None = 380,
+    backtest_report_path: Path | None = None,
 ) -> tuple[dict[str, Path], dict[str, Any]]:
+    report_path = backtest_report_path or model_config_path.with_name("backtest_report.json")
     composition = read_composition(silver_dir)
     check_sources(matches_data, composition, seasons)
+    frozen_parameters_provenance(model_config_path, report_path)
     inputs = PriorInputs(matches_data, registry, model_config, training or ModelTrainingConfig())
-    frame = build_match_priors(inputs, seasons, competition)
+    generated_at = datetime.now(tz=UTC)
+    frame = build_match_priors(inputs, seasons, competition, generated_at)
     summary = validate_match_priors(frame, expected_per_season)
     outputs = write_match_priors(frame, output, write_csv)
     manifest = build_manifest(
@@ -463,7 +596,8 @@ def export_match_priors(
         gold_path,
         model_config_path,
         clubs_path,
-        datetime.now(tz=UTC),
+        generated_at,
+        report_path,
     )
     destination = manifest_path_for(output)
     destination.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
