@@ -239,7 +239,7 @@ def build_match_priors(
     """Uma linha por partida de `seasons`, com a previsão feita antes da rodada dela.
 
     Toda linha sai como `historical_reconstruction`: o exportador recalcula, não congela. `pre_close` só vale para
-    previsões gravadas antes do jogo (registro prospectivo, ADR-0017), que este módulo não produz.
+    previsões gravadas antes do jogo (registro prospectivo, ADR-0018), que este módulo não produz.
     """
     generated_at_utc = _utc_text(generated_at or datetime.now(tz=UTC))
     if competition not in COMPETITION_IDS:
