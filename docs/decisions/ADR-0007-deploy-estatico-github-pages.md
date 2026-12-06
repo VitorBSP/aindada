@@ -173,3 +173,25 @@ sigla e cores, e `crests_provenance.json` passou a registrá-los como `nao_livre
   permissão de escrita a mais, num repositório público, dentro do workflow que usa o segredo, só para
   evitar algo que tem aviso por e-mail (a verificar) e se resolve com um clique. O site anterior continua no ar
   enquanto isso. Na temporada, os commits do projeto renovam o prazo.
+
+## Adendo (2026-12-06, dono do produto, card #40): proteção de entressafra no lugar de "sem keepalive"
+
+- **O que muda:** o dono pediu no chat de 2026-12-06 a proteção de entressafra do R11. Ela substitui o
+  "risco aceito, sem keepalive" do adendo de 2026-10-28.
+- **Como respeita a objeção daquele adendo** (permissão de escrita dentro do workflow que usa o segredo): um
+  workflow separado, `entressafra-keepalive.yml`.
+  - Não tem nenhum segredo e não tem `contents: write`.
+  - Só o `GITHUB_TOKEN` com `actions: write` e a chave `anon` do Supabase, que é pública e já vai no site.
+  - Nunca faz commit.
+  - Nunca religa um workflow desligado à mão (`disabled_manually`).
+- **O que ele faz:**
+  1. Lê uma linha pública do Supabase.
+  2. Pede `enable` dos workflows agendados ativos e reativa os `disabled_inactivity`.
+  3. Falha a partir de 45 dias sem commit na `main`, para o aviso chegar antes do prazo de 60 dias.
+- Runbook em `docs/architecture/deploy.md` ("Proteção de entressafra").
+- **Não verificado:**
+  - Se o `enable` de um workflow já ativo renova o prazo de 60 dias. As páginas do GitHub foram recusadas pelo
+    proxy em 2026-12-06 (DNS de `docs.github.com`) e ficam `[não lido]`. Por isso o alarme dos 45 dias existe.
+  - Se uma leitura REST com a chave `anon` conta como uso para o Supabase. A página `supabase.com` também foi
+    recusada em 2026-12-06 e fica `[não lido]`.
+  - A regra da semana vem de `docs/architecture/simulator-supabase.md`, sem fonte citada: `declarado`.
