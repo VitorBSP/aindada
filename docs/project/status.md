@@ -4716,9 +4716,9 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Fonte ao vivo**: ESPN `bra.copa_do_brazil/scoreboard?dates=20261206`, evento 401913106 ("Palmeiras at Grêmio",
   19:00 UTC, Arena BRB Mané Garrincha), lido no navegador a cada 30 s (CORS `*` conferido no Actions); lados pelo nome
   do clube (a ESPN lista o Grêmio como mandante); antes do início não mostra 0 × 0; falha mantém o último válido.
-  Controle manual de placar/minuto só no aparelho.
 - **Evidência**: `node --test tests/js/*.test.js` 169 passaram (17 novos); Playwright 320, 390 e 1280 px, claro e
   escuro, estados a jogar / ao vivo / intervalo / encerrado nos pênaltis: sem rolagem horizontal, sem erro de console;
   `pytest -q` 1186 passaram, 1 falhou (`test_match_priors`, igual na `main` neste ambiente).
 - **Limitações**: campeão da Libertadores 2026 ainda em aberto no `serie_a_2026.toml`, então o bloco de vagas usa os
   cenários do snapshot; a página não grava nada no Supabase (sem histórico central do jogo).
+- **Ajuste (2026-12-06)**: removido o controle manual de placar e minuto, a pedido do dono.

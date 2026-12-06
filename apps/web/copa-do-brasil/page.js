@@ -1,4 +1,4 @@
-/* Página da final da Copa do Brasil 2026: liga o motor (final.js) ao placar da ESPN, ao controle manual, à curva da
+/* Página da final da Copa do Brasil 2026: liga o motor (final.js) ao placar da ESPN, à curva da
    sessão, ao "E se sair gol agora?" e ao bloco de vagas na Libertadores 2027. */
 (function () {
   "use strict";
@@ -29,8 +29,8 @@
     return `${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(1).replace(".", ",")} p.p.`;
   }
 
-  const state = { espn: null, manual: null, fetchedAt: null, error: "", hypothesis: null, history: [], kickoff: KICKOFF_FALLBACK };
-  const current = () => state.manual || state.espn || { phase: "pre" };
+  const state = { espn: null, fetchedAt: null, error: "", hypothesis: null, history: [], kickoff: KICKOFF_FALLBACK };
+  const current = () => state.espn || { phase: "pre" };
 
   /* ---------------------------------------------------------------- Placar e probabilidade */
 
@@ -159,15 +159,14 @@
     }
   }
 
-  /* ---------------------------------------------------------------- Fonte, manual e laço */
+  /* ---------------------------------------------------------------- Fonte e laço */
 
   function renderSource() {
     const parts = [];
-    if (state.manual) parts.push("Placar manual (só neste aparelho)");
-    else if (state.espn && state.espn.phase !== "pre") parts.push(`Fonte: ESPN · observação ${brasilia(state.espn.observedAt)}`);
+    if (state.espn && state.espn.phase !== "pre") parts.push(`Fonte: ESPN · observação ${brasilia(state.espn.observedAt)}`);
     else parts.push("Fonte: ESPN");
     if (state.fetchedAt) parts.push(`consulta ${brasilia(state.fetchedAt)}`);
-    const stale = !state.manual && state.fetchedAt && Date.now() - state.fetchedAt > STALE_MS;
+    const stale = state.fetchedAt && Date.now() - state.fetchedAt > STALE_MS;
     $("#cf-source").innerHTML = `${escapeHtml(parts.join(" · "))}${state.error ? ` <span class="cf-warning">${escapeHtml(state.error)}</span>` : ""}${stale ? ' <span class="cf-warning">Sem consulta recente.</span>' : ""}`;
   }
 
@@ -200,27 +199,6 @@
     paint();
   }
 
-  function bindManual() {
-    const form = $("#cf-manual-form");
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const phase = form.elements.phase.value;
-      const palmeiras = Math.max(0, Number.parseInt(form.elements.palmeiras.value, 10) || 0);
-      const gremio = Math.max(0, Number.parseInt(form.elements.gremio.value, 10) || 0);
-      const minute = Math.min(95, Math.max(1, Number.parseInt(form.elements.minute.value, 10) || 1));
-      state.manual = phase === "pre" ? { phase: "pre" } : phase === "final"
-        ? { phase: palmeiras === gremio ? "penalties" : "final", palmeiras, gremio, winner: palmeiras > gremio ? "palmeiras" : palmeiras < gremio ? "gremio" : null }
-        : { phase, palmeiras, gremio, minute: phase === "ht" ? 45 : minute };
-      state.manual.observedAt = Date.now();
-      $("#cf-manual-reset").hidden = false;
-      paint();
-    });
-    $("#cf-manual-reset").addEventListener("click", () => {
-      state.manual = null;
-      $("#cf-manual-reset").hidden = true;
-      paint();
-    });
-  }
 
   function bindWhatIf() {
     document.querySelectorAll("[data-goal]").forEach((button) => button.addEventListener("click", () => {
@@ -232,7 +210,6 @@
     $("#cf-whatif-reset").addEventListener("click", () => { state.hypothesis = null; paint(); });
   }
 
-  bindManual();
   bindWhatIf();
   paint();
   renderLibertadores();

@@ -2,7 +2,7 @@
    Modelo experimental: gols esperados em campo neutro (média das duas ordens de mando, ratings finais da Série A 2026,
    modelo de gols 2016–2025). Gols que faltam por Poisson independente, proporcional ao tempo que resta (95 min);
    empate aos 90' vai aos pênaltis, tratados como 50/50 (sem prorrogação). Placar ao vivo: scoreboard público da ESPN
-   (decisão do dono de 2026-12-02, docs/data-sources/catalog.md), lido direto no navegador; sem ele, controle manual. */
+   (decisão do dono de 2026-12-02, docs/data-sources/catalog.md), lido direto no navegador; sem ele, fica o último placar válido. */
 (function (root) {
   "use strict";
 
