@@ -709,3 +709,20 @@ teste nas séries já jogadas do Mundial 2026 (até 29/10). Log loss (menor é m
   do ruído. O ganho vem quase todo da força da liga.
 - Simulação com dados reais (20.000, semente 2026): somas 8, 4, 2 e 1 por fase; gate com 0 achados.
 - `pytest tests/unit/test_esports.py`: 19 testes sintéticos (parser, Elo, série, simulação, gate).
+
+## H003: incerteza de força por clube com variância tipo Kalman (card cerebro-operacao#87, 2026-12-06) — precisa de refino
+
+Notebook `notebooks/hipoteses/H003_incerteza_elo_kalman.ipynb`; resumo, premissas e o que não foi checado em
+`notebooks/hipoteses/INDEX.md`. Força latente por clube `N(0, P_i)`, com `P` crescendo na entressafra (q) e
+encolhendo a cada jogo (r). Checkpoints em todas as rodadas 1–37; escolha na validação 2013–2018; teste
+2019–2025 só relatado; grade e critério pré-registrados (commit `4e5da81`). Dados de pesquisa local.
+
+- Escolhido na validação: q = 0,06, r = 0,25, k = 1. Validação: cobertura 86,2% → 88,1% e log loss de posição
+  2,2173 → 2,2104.
+- Teste: cobertura 82,95% → 84,27% (semente 11: 83,0% → 84,3%), log loss de posição 2,1780 → 2,1617, Brier de
+  título, G4 e rebaixamento iguais ou melhores. 2026: 82,8% → 84,6%.
+- **Precisa de refino**: tudo melhora, mas a cobertura do teste não chega a 88–92%. A falta está nas rodadas 1–12
+  (≈80%). Na grade do teste (informativa), as variantes com r = 1 entram na faixa; a escolha delas exige um novo
+  critério pré-registrado (validação mais recente ou cobertura por fase), não o teste.
+- Primeira variante de incerteza que melhora o log loss de posição na validação. O desvio único global (etapa 2)
+  continua descartado.
