@@ -55,6 +55,6 @@ em 2026). O vínculo estável é o `match_key` do AInda dá?.
 ## Nomes da ESPN (H004b)
 
 - O scoreboard e o `summary` nem sempre escrevem o nome do mesmo jeito: "Athletico-PR" no scoreboard e "Athletico
-  Paranaense" no `summary` (2022–2024 e 2026). Este último não está no cadastro nem em `ESPN_ALIASES`.
-- O vínculo estável é o `match_key` do scoreboard. Proposta pendente: tirar o `club_id` de cada lado pelo `match_key`
-  em vez do nome do `summary`.
+  Paranaense" no `summary` (2022–2024 e 2026).
+- Resolvido em 2026-12-06 com o alias "Athletico Paranaense" → `athletico-pr` em `ESPN_ALIASES`. Os 31 nomes de
+  2022–2026, do scoreboard e do `summary`, resolvem pelo cadastro.
