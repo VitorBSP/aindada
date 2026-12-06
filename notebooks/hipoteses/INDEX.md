@@ -12,6 +12,7 @@ pesquisa não entram nos notebooks (decisão B1).
 | H001 | reservado pelo chat de dados | — | — | — |
 | H002 | Elo unificado Série A + Série B para promovidos e rebaixados | [cerebro-operacao#88](https://github.com/VitorBSP/cerebro-operacao/issues/88) | **REJEITADA** | [`H002_elo_unificado_serie_a_b.ipynb`](H002_elo_unificado_serie_a_b.ipynb) |
 | H003 | Incerteza de força por clube (variância tipo Kalman) para calibrar a faixa de 90% | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **PRECISA_REFINO** | [`H003_incerteza_elo_kalman.ipynb`](H003_incerteza_elo_kalman.ipynb) |
+| H003b | Refino do H003: entressafra separada do ruído na temporada e cobertura exigida também nas rodadas 1–12 | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **PRECISA_REFINO** | [`H003b_incerteza_kalman_refino.ipynb`](H003b_incerteza_kalman_refino.ipynb) |
 
 ## H002 — Elo unificado Série A + Série B (2026-12-05)
 
@@ -127,3 +128,54 @@ pesquisa não entram nos notebooks (decisão B1).
   - o efeito da incerteza sobre as vagas continentais e a Sul-Americana (só título, G4 e rebaixamento);
   - as outras competições (Série B, ligas europeias), onde a cobertura também fica abaixo de 90%;
   - o custo em produção (tempo de simulação com a incerteza por clube): não medido.
+
+## H003b — Refino do H003: entressafra × ruído na temporada (2026-12-06)
+
+- **Hipótese**: variância da força latente por clube com três parâmetros: `s_off` (somado na entressafra; recém-chegado
+  recebe `s_off² + média da liga`), `r` (ruído de cada jogo, que reduz `P`) e `q_round` (ruído somado depois de cada
+  jogo: a força real também muda na temporada). `q_round = 0` reproduz o H003; `s_off = q_round = 0`, a produção.
+- **Critério novo** (pré-registrado no commit `8236996`, antes da execução): seleção na validação 2013–2018 exigindo
+  cobertura em 88–92% **no geral e nas rodadas 1–12**; para `APROVADA` no teste, cobertura geral em 88–92% nas
+  sementes 7 e 11, rodadas 1–12 em 85–95%, log loss de posição e Brier sem piora > 0,001.
+- **Dados e protocolo**: os mesmos do H003 (base de pesquisa, 2.000 simulações por checkpoint, todas as rodadas 1–37,
+  sementes 7 e 11). Grade: `s_off` ∈ {0,06; 0,08; 0,10; 0,12} × `r` ∈ {0,25; 0,5; 1} × `q_round` ∈ {0; 0,01; 0,02}.
+  Sanidades: estados idênticos a `build_state_as_of`; variância zero idêntica à produção; `q_round = 0` igual ao H003
+  (diferença < 1e-12). Código: `notebooks/hipoteses/h003b_incerteza_kalman_refino.py`.
+- **Escolhido na validação** (8 configurações na faixa estrita; menor log loss): `s_off` = 0,08, `r` = 0,5,
+  `q_round` = 0,01 (desvio médio 0,089).
+
+| Período | Métrica | Produção | H003 | H003b |
+|---|---|---|---|---|
+| Validação 2013–18 | cobertura IC 90% (geral / rodadas 1–12) | 86,2% / 79,0% | 88,1% / 83,0% | 91,1% / 88,8% |
+| Validação 2013–18 | log loss de posição | 2,2173 | 2,2104 | 2,2099 |
+| Teste 2019–25 (s7) | cobertura IC 90% (geral / rodadas 1–12) | 82,95% / 77,98% | 84,27% / 80,24% | **87,34% / 84,52%** |
+| Teste 2019–25 (s7) | log loss de posição | 2,1780 | 2,1617 | **2,1464** (−0,0316) |
+| Teste 2019–25 (s7) | Brier título / G4 / rebaixamento | 0,0267 / 0,0695 / 0,0908 | 0,0267 / 0,0693 / 0,0900 | 0,0266 / 0,0690 / 0,0889 |
+| Teste 2019–25 (s11) | cobertura geral / log loss de posição | 83,03% / 2,1772 | 84,31% / 2,1664 | 87,32% / 2,1469 |
+| 2026 (s7) | cobertura (geral / rodadas 1–12) / log loss | 82,8% / 78,3% / 2,2515 | 84,6% / 83,3% / 2,2358 | 86,9% / 87,9% / 2,2191 |
+| Teste, rodadas 13–25 | cobertura | 80,6% | 81,8% | 86,2% |
+| Teste, rodadas 26–37 | cobertura | 90,5% | 91,0% | 91,4% |
+
+- **Veredito**: **PRECISA_REFINO** pela regra pré-registrada. No teste, a cobertura geral ficou em 87,3% (faixa:
+  88%–92%) e a das rodadas 1–12 em 84,5% (faixa: 85%–95%), as duas logo abaixo do limite. Todas as outras métricas
+  melhoram em relação à produção e ao H003, nas duas sementes. Em 2026, o Brier de G4 e de rebaixamento piora
+  +0,0005 e +0,0004, abaixo da tolerância. A produção segue intacta (nada em `src/`).
+- **Leitura**:
+  1. O ruído durante a temporada (`q_round`) resolve boa parte da falta de cobertura do meio da temporada (rodadas
+     13–25: 80,6% → 86,2%) e da fase inicial (78,0% → 84,5%), e o log loss de posição cai o dobro do H003.
+  2. O que falta parece ser mudança entre períodos, não forma do modelo: na validação o escolhido cobre 91%. Na grade
+     do teste (informativa), as variantes com `r` = 1 e `s_off` ≥ 0,10 ficam na faixa estrita, mas na validação
+     passam de 92% ou pioram o log loss.
+- **Caminhos** (decisão do dono, com critério pré-registrado):
+  - adotar o H003b como melhoria mesmo fora da faixa, porque ele é estritamente melhor que a produção em todas as
+    métricas do teste. Seria uma decisão registrada como tal, com confirmação prospectiva em 2027 pelo registro
+    do ADR-0017;
+  - ou um H003c com validação mais recente (por exemplo 2016–2021, teste 2022–2026), aceitando menos temporadas de
+    teste.
+- **O que assumi**: o mesmo do H003 (base de pesquisa equivalente à de publicação; força latente na escala log dos
+  gols, fixa na temporada simulada; 2.000 simulações por checkpoint com números aleatórios comuns; regras de 2026
+  como molde). E também que um `q_round` por jogo, igual para todos os clubes, representa bem a mudança de força
+  na temporada.
+- **O que não chequei**: ratings dinâmicos na simulação; IC entre temporadas; vagas continentais e Sul-Americana;
+  Série B e ligas europeias; custo de tempo em produção (só seria medido se aprovada); sensibilidade à grade
+  (`q_round` entre 0,01 e 0,02; `r` entre 0,5 e 1).
