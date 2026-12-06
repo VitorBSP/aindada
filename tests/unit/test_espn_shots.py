@@ -218,3 +218,8 @@ def test_athlete_goals_and_own_goals_are_summed() -> None:
     ]
     row = _row(_summary([], roster), "home")
     assert (row.athlete_goals, row.athlete_own_goals) == (2, 1)
+
+
+def test_athletico_name_from_the_summary_resolves(real_registry: ClubRegistry) -> None:
+    """O `summary` escreve "Athletico Paranaense"; o scoreboard, "Athletico-PR" (H004b, C2)."""
+    assert resolve_club(real_registry, "Athletico Paranaense") == "athletico-pr"

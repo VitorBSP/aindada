@@ -4766,3 +4766,42 @@ Branch `feat/h004b-shot-sog-atletas`, empilhada sobre `feat/virada-2027-e-shot-s
 - **Próximo responsável**
   - Dono: decidir entre alias novo e `club_id` pelo lado do `match_key`.
   - 06: revisar o PR.
+
+## Alias "Athletico Paranaense" e coletor pré-fechamento da ESPN (cards #93 e #96, 2026-12-06)
+
+Branch `feat/coletor-espn-prefechamento-e-alias`, empilhada sobre `feat/h004b-shot-sog-atletas` (PR #31), porque nem o
+PR #29 nem o #31 entraram na `main` e é deles que vem `espn_shots.py`.
+
+- **O que mudou**
+  - `src/brasileirao/data_pipeline/espn_shots.py`: alias "Athletico Paranaense" → `athletico-pr` (#93).
+  - `src/brasileirao/data_pipeline/espn_prefechamento.py` (#96): `CalendarMatch`, `CaptureSession`, `capture_round` e
+    `write_capture`. Gera `espn_capture_log`, `espn_odds_snapshots` e `espn_lineup_snapshots` conforme o contrato v0.
+    - O vínculo é pelo `match_key` e nunca pelo `event_id`.
+    - `availability_status` vale `pre_close` só quando `captured_at_utc < kickoff_utc` e `timeValid = true`.
+    - `final_close` só em `C4` com jogo encerrado.
+    - Odds ausentes ficam nulas.
+    - Casos `postponed`, `missing_from_source` e `unmapped_team` tratados.
+    - O pacote é imutável e vai para `data/raw/espn_prefechamento/` (fora do Git).
+  - Testes:
+    - `tests/unit/test_espn_shots.py`: 27 testes.
+    - `tests/unit/test_espn_prefechamento.py`: 42 testes sintéticos.
+  - Nenhum workflow criado ou agendado.
+- **Evidência**
+  - `ruff check` e `ruff format --check` limpos no escopo do CI; `mypy` sem erros em 101 arquivos.
+  - `pytest`: 1265 passaram e 6 foram pulados. Ficaram de fora `test_supabase_sync.py` e um teste de `test_cli.py`,
+    porque falta `httpx` neste ambiente (falha anterior a esta branch).
+  - Os 31 nomes de clube da ESPN de 2022–2026 (scoreboard e `summary`) resolvem pelo cadastro; antes havia 1 sem
+    mapeamento.
+  - Smoke local na R38/2026, captura `C4`: 12 requisições, todas com HTTP 200.
+    - 10/10 jogos `listed`, `post_kickoff` e `final_close`.
+    - Odds e escalação presentes; 220 titulares, ou seja, 22 × 10.
+    - O bruto ficou fora do repositório.
+- **Premissas e limitações**
+  - Os termos da ESPN continuam `[não lido]`; o uso é só pesquisa local.
+  - O calendário do smoke veio da própria ESPN (`events.csv` do #93), não do calendário oficial do AInda dá?.
+  - Nenhuma captura real antes do jogo foi feita com este módulo; o teste de Fulham × Everton usou o script do
+    scratchpad.
+- **Próximo responsável**
+  - Dono: ler os termos da ESPN.
+  - 07: workflow agendado, só depois do aceite do 00 e do 06.
+  - 06: revisar o PR.
