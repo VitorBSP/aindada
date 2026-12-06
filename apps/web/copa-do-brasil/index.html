@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Final da Copa do Brasil 2026 · Palmeiras × Grêmio · AInda dá?</title>
+  <meta name="description" content="Probabilidade de título ao vivo na final única da Copa do Brasil 2026, Palmeiras × Grêmio, em Brasília. Modelo experimental do AInda dá?.">
+  <meta name="theme-color" content="#17191c">
+  <script src="../assets/theme.js"></script>
+  <link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/inter-tight-latin.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/live-round.css">
+  <link rel="stylesheet" href="final.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="AInda dá?, página inicial">
+        <img class="logo-light" src="../assets/brand/ainda-da-assinatura-compacta.svg" alt="AInda dá?" width="188" height="36">
+        <img class="logo-dark" src="../assets/brand/ainda-da-assinatura-compacta-reversa.svg" alt="AInda dá?" width="188" height="36">
+      </a>
+    </div>
+  </header>
+  <main id="main" class="wrap cf" tabindex="-1">
+    <p class="cf-kicker">Copa do Brasil 2026 · Final única · Arena BRB Mané Garrincha, Brasília (campo neutro)</p>
+    <h1 class="cf-h1">Palmeiras × Grêmio</h1>
+
+    <section class="cf-card cf-hero" aria-labelledby="cf-title-label">
+      <div class="mc-teams cf-teams">
+        <span class="mc-team"><img class="crest" src="../assets/crests/palmeiras.svg" alt="" width="44" height="44"><span class="mc-team-name">Palmeiras</span></span>
+        <div class="mc-result"><span class="mc-center cf-score" id="cf-score" aria-live="polite"><span class="cf-vs">VS</span></span><span class="mc-badge" id="cf-status">A jogar · 06/12</span></div>
+        <span class="mc-team"><img class="crest" src="../assets/crests/gremio.svg" alt="" width="44" height="44"><span class="mc-team-name">Grêmio</span></span>
+      </div>
+
+      <h2 class="cf-label" id="cf-title-label">Probabilidade de título agora</h2>
+      <div class="cf-title-row">
+        <p class="cf-big"><strong id="cf-title-pal">71%</strong><span>Palmeiras</span><small id="cf-delta-pal">pré-jogo</small></p>
+        <p class="cf-big cf-big-right"><strong id="cf-title-gre">29%</strong><span>Grêmio</span><small id="cf-delta-gre">pré-jogo</small></p>
+      </div>
+      <div class="cf-bar" id="cf-bar" role="img" aria-label="Probabilidade de título agora"><span class="cf-bar-pal" id="cf-bar-pal" style="width:70.6%"></span></div>
+      <p class="note cf-pp">p.p. = pontos percentuais de diferença em relação ao pré-jogo do modelo (Palmeiras 70,6%).</p>
+
+      <div id="cf-ninety">
+        <p class="mc-caption" id="cf-ninety-caption">Tempo normal · pré-jogo do modelo</p>
+        <div class="mc-odds" id="cf-ninety-odds"></div>
+      </div>
+      <p class="cf-source" id="cf-source" aria-live="polite">Fonte: ESPN</p>
+    </section>
+
+    <div class="cf-grid-2">
+      <section class="cf-card" aria-labelledby="cf-curve-title">
+        <h2 class="cf-h2" id="cf-curve-title">Evolução nesta sessão</h2>
+        <p class="note">Probabilidade de título do Palmeiras desde que você abriu a página (eixo de 0 a 100%).</p>
+        <div id="cf-curve" class="cf-curve"></div>
+      </section>
+
+      <section class="cf-card" aria-labelledby="cf-whatif-title">
+        <h2 class="cf-h2" id="cf-whatif-title">E se sair gol agora?</h2>
+        <div class="cf-buttons" role="group" aria-label="Simular gol">
+          <button type="button" class="cf-btn" data-goal="palmeiras">+1 Palmeiras</button>
+          <button type="button" class="cf-btn" data-goal="gremio">+1 Grêmio</button>
+          <button type="button" class="cf-btn cf-btn-quiet" id="cf-whatif-reset">Resetar</button>
+        </div>
+        <div id="cf-whatif-result" class="cf-whatif" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <section class="cf-card" aria-labelledby="cf-lib-title">
+      <h2 class="cf-h2" id="cf-lib-title">E a Libertadores 2027?</h2>
+      <p class="note">O campeão da Copa do Brasil tem vaga na fase de grupos e o vice na pré-Libertadores (Art. 6º). Quando o clube já tem vaga pela tabela, a vaga desce para o próximo da classificação.</p>
+      <div id="cf-lib"><p class="note">Carregando as vagas…</p></div>
+    </section>
+
+    <details class="cf-card cf-manual">
+      <summary>Placar não atualiza? Ajuste à mão</summary>
+      <p class="note">Só neste aparelho e só para acompanhar a conta; não muda nada no site. A fonte automática volta quando você clicar em “Voltar ao automático”.</p>
+      <form id="cf-manual-form" class="cf-manual-form">
+        <label>Situação<select name="phase"><option value="live">Ao vivo</option><option value="ht">Intervalo</option><option value="final">Fim do jogo</option><option value="pre">A jogar</option></select></label>
+        <label>Palmeiras<input name="palmeiras" type="number" min="0" max="20" value="0" inputmode="numeric"></label>
+        <label>Grêmio<input name="gremio" type="number" min="0" max="20" value="0" inputmode="numeric"></label>
+        <label>Minuto<input name="minute" type="number" min="1" max="95" value="1" inputmode="numeric"></label>
+        <button type="submit" class="cf-btn">Aplicar</button>
+        <button type="button" class="cf-btn cf-btn-quiet" id="cf-manual-reset" hidden>Voltar ao automático</button>
+      </form>
+    </details>
+
+    <p class="note cf-method">Modelo experimental em campo neutro (ratings finais da Série A 2026; gols esperados Palmeiras 1,73 e Grêmio 0,83, média das duas ordens de mando), gols restantes por Poisson proporcional ao tempo restante (95 min) e pênaltis 50/50 em caso de empate aos 90'. Probabilidade não é certeza; 0% e 100% são estimativas. Antes do início valem os números oficiais do modelo; depois, a conta ao vivo, que no apito inicial difere deles em 0,02 p.p.</p>
+  </main>
+  <footer class="wrap site-footer">
+    <img src="../assets/brand/favicon.svg" alt="" width="28" height="28">
+    <div>
+      <p class="footer-name">AInda dá? <span class="footer-tagline">Probabilidade não é certeza.</span></p>
+      <dl class="footer-facts">
+        <div><dt>Dados</dt><dd><a href="https://www.football-data.org/" lang="en">Football data provided by the Football-Data.org API</a> · <a href="https://www.kaggle.com/datasets/adaoduque/campeonato-brasileiro-de-futebol">Dados históricos (2003–2025): "Campeonato Brasileiro de Futebol", de Adão Duque, Kaggle, versão 18, sob a licença GPL-2.0</a> (<a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" hreflang="en">licença</a>) · Dados ao vivo: ESPN</dd></div>
+        <div><dt>Escudos</dt><dd>Marcas dos clubes, usadas sem alteração só para identificá-los, num projeto gratuito de fãs. <a href="https://github.com/VitorBSP/aindada/issues">Pedir a retirada</a>.</dd></div>
+      </dl>
+      <p class="footer-small">Projeto independente, sem relação com a CBF nem com os clubes. <a href="../#/metodologia">Como calculamos</a> · <a href="../#/privacidade">Privacidade</a></p>
+    </div>
+  </footer>
+  <script src="../assets/live-round.js"></script>
+  <script src="final.js"></script>
+  <script src="page.js"></script>
+</body>
+</html>
