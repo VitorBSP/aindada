@@ -30,6 +30,9 @@ EXTRA = {
     "shots": (("log_shots_for_home", "log_shots_against_away"), ("log_shots_for_away", "log_shots_against_home")),
 }
 VARIANTS = {"sog": ("sog",), "shots": ("shots",), "shots_sog": ("shots", "sog")}
+# Nomes da ESPN de temporadas antigas fora do cadastro e dos aliases de `espn_shots.py` (H004b cobriu 2022–2026).
+# Só pesquisa: cada nome aponta para um `club_id` que existe em `data/reference/clubs.csv` (conferido no notebook).
+H005_ALIASES = {"Gremio Barueri": "gremio-barueri", "Guarani SP": "guarani"}
 
 
 def register_feature_sets() -> None:
@@ -52,6 +55,8 @@ def load_espn(root: Path, years: Iterable[int]) -> pd.DataFrame:
             continue
         events = pd.read_csv(events_path, dtype={"event_id": str})
         shots = pd.read_csv(shots_path, dtype={"event_id": str})
+        missing = shots["club_id"].isna()
+        shots.loc[missing, "club_id"] = shots.loc[missing, "espn_team_name"].map(H005_ALIASES)
         home = shots[shots["side"] == "home"].set_index("event_id")
         away = shots[shots["side"] == "away"].set_index("event_id")
         joined = home[["club_id", "athlete_shots", "athlete_shots_on_target"]].join(
@@ -83,7 +88,7 @@ class MatchLink:
     ambiguous: int
 
 
-def link_to_gold(espn: pd.DataFrame, gold: pd.DataFrame, max_days: int = 4) -> MatchLink:
+def link_to_gold(espn: pd.DataFrame, gold: pd.DataFrame, max_days: int = 30) -> MatchLink:
     """Casa cada evento da ESPN com o jogo do gold de mesmo mandante e visitante e data mais próxima (≤ max_days)."""
     finished = gold[gold["status"] == MatchStatus.FINISHED.value][["match_id", "home_id", "away_id", "match_date"]]
     candidates = espn.dropna(subset=["club_id_home", "club_id_away"]).merge(
