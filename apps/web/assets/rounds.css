@@ -252,3 +252,17 @@ main p.rr-chart-instruction { margin:4px 0 0; }
   .rr-card .rr-readout-items{min-width:0;}
   .rr-cmp-chips{gap:6px;}
 }
+
+/* Card #85: "Baixar resumo da rodada" (round-summary-card.js). Discreto, recolhido por padrão. */
+.round-card-slot { margin: 0 0 18px; }
+.round-card-share { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); padding: 0 14px; }
+.round-card-share > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 700; color: var(--ink); }
+.round-card-body { padding: 0 0 14px; display: grid; gap: 12px; }
+.round-card-help { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.round-card-club { display: grid; gap: 6px; font-size: 14px; color: var(--ink-soft); }
+.round-card-club select { min-height: 44px; border-radius: var(--radius-control); width: 100%; max-width: 360px; }
+.round-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.round-card-actions .btn-secondary { flex: 1 1 200px; flex-wrap: wrap; gap: 4px 8px; }
+.round-card-actions .btn-secondary span { font-weight: 500; color: var(--ink-soft); }
+.round-card-actions .btn-secondary[disabled] { opacity: .6; cursor: progress; }
+.round-card-status { margin: 0; min-height: 1.4em; font-size: 13px; color: var(--ink-faint); overflow-wrap: anywhere; }

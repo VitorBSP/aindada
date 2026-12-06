@@ -629,8 +629,10 @@
           <a class="block-link" href="#/rodadas/time">Ver por time ›</a>
         </div>
         ${seasonTimeline(metric)}
-      </section>`;
+      </section>
+      <div class="rr-block round-card-slot" data-round-card-slot></div>`;
 
+    mountRoundCard(latest.round_number);
     bindInfo();
     bindPicker("metric", (value) => { ui.metric = value; renderOverview(); });
     bindPicker("overview-mode", (value) => { ui.overviewMode = value; renderOverview(); });
@@ -770,7 +772,9 @@
       ${navigation}
       ${metricPicker(metric, DISPUTE_CHIPS, "metric")}
       ${helpers.highlights ? helpers.highlights(view) : ""}
+      <div class="round-card-slot" data-round-card-slot></div>
       ${body}`;
+    mountRoundCard(view.round_number);
     bindInfo();
     centerCurrentChip();
     bindPicker("metric", (value) => { ui.metric = value; renderRound(String(view.round_number)); });
@@ -1373,6 +1377,14 @@
     bindPicker("compare-metric", (value) => { ui.compareMetric = value; renderCompare(""); });
     bindInfo();
     bindCharts();
+  }
+
+  /* Card #85: botão "Baixar resumo da rodada"; o módulo round-summary-card.js gera o PNG no navegador. */
+  function mountRoundCard(roundNumber) {
+    const slot = main.querySelector("[data-round-card-slot]");
+    const card = window.AIndaDaRoundCard;
+    if (!slot) return;
+    if (!card || !card.mount(slot, { predictions: helpers.snapshot, rounds: review, round: roundNumber, favorite: helpers.favorite })) slot.remove();
   }
 
   function bindPicker(attribute, onChange) {
