@@ -4722,3 +4722,23 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
 - **Limitações**: campeão da Libertadores 2026 ainda em aberto no `serie_a_2026.toml`, então o bloco de vagas usa os
   cenários do snapshot; a página não grava nada no Supabase (sem histórico central do jogo).
 - **Ajuste (2026-12-06)**: removido o controle manual de placar e minuto, a pedido do dono.
+
+## Widget embarcável `/embed/` para parceiros B2B (card #13, 2026-12-06)
+
+- **O que mudou**: `apps/web/embed/` (novo: `index.html`, `embed.js`, `embed.css`) e `docs/architecture/embed.md`.
+  - O widget lê só os arquivos já publicados: `predictions.json` da Série A, `forecast.json` da Série B e os manifestos
+    de escudos.
+  - Parâmetros: `comp` (`serie-a`/`serie-b`), `clube`, `tema`, `compact`. Mostra o cartão do clube, a tabela com
+    posição, pontos e Título/G4 (ou Acesso)/Rebaixamento, ou as maiores probabilidades de título e queda.
+  - Assinatura com link de volta, nota "Probabilidade não é certeza", créditos das fontes e marcador neutro sem escudo.
+  - CSP `default-src 'self'` sem estilo inline. Sem cookie nem armazenamento; altura enviada ao site parceiro por
+    `postMessage`.
+  - Sem mudança em `/conhecer/`, `live-round.js`, contratos JSON, modelo ou simulação.
+- **Evidência**: `node --test tests/js/*.test.js` 200/200 (31 novos em `tests/js/embed.test.js`); `pytest` 1170 passed.
+  Chromium com os arquivos publicados: 56 combinações (300/320/390/720 px × claro/escuro × 7 variantes de parâmetros),
+  com 0 overflow, 0 erro de console, 0 requisição fora da própria origem, 0 número cortado, nenhuma "chance" e a nota
+  presente. Página de parceiro em outra origem com o `<iframe>` recebe a altura (1037 px).
+- **Premissas e limitações**: só Série A e Série B; faixas continentais e LoL fora. Dados mudam no ritmo do
+  `publish-site`. GitHub Pages não restringe quem embute (sem `frame-ancestors`). Licenças das fontes para uso comercial
+  ainda precisam de revisão antes de um acordo pago.
+- **Próximo responsável**: 06 (revisão), 08 (marca e textos), 00 (decisão de merge e conversa com a FUTEZ).

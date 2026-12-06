@@ -1,0 +1,85 @@
+/* Widget /embed/ (card #13). Usa só os tokens de ../assets/styles.css (DESIGN.md); sem neon nem gradiente.
+   Funciona de 300 a 720 px de largura sem rolagem horizontal. */
+html, body { background: var(--paper); }
+body { margin: 0; font-size: 15px; line-height: 1.45; }
+.em { max-width: 720px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+.em-loading { margin: 0; color: var(--ink-soft); font-size: 14px; }
+.em-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.em-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.em-brand { display: inline-flex; align-items: center; min-height: 32px; text-decoration: none; }
+.em-brand img { display: block; height: 24px; width: auto; }
+.em-brand .logo-light { display: none; }
+:root[data-theme="light"] .em-brand .logo-light { display: block; }
+:root[data-theme="light"] .em-brand .logo-dark { display: none; }
+.em-brand-text { font-weight: 800; font-size: 18px; color: var(--ink); }
+.em-edition { margin: 0; font-size: 12px; color: var(--ink-soft); }
+.em-notice { margin: 0; padding: 8px 12px; border-left: 3px solid var(--sudamericana); background: var(--surface); font-size: 13px; color: var(--ink); }
+
+.em-crest { flex: none; display: inline-block; object-fit: contain; vertical-align: middle; }
+.em-crest-none { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--rule); background: var(--surface-2); color: var(--ink-soft); font-weight: 700; letter-spacing: 0; }
+.em-size-18 { width: 18px; height: 18px; font-size: 7px; }
+.em-size-40 { width: 40px; height: 40px; font-size: 12px; }
+
+.em-club { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); padding: 14px; }
+.em-club-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.em-club-head h2 { margin: 0; font-size: 18px; line-height: 1.2; }
+.em-club-head h2 a { text-decoration: none; }
+.em-club-head h2 a:hover { text-decoration: underline; }
+.em-club-head p { margin: 2px 0 0; font-size: 13px; color: var(--ink-soft); }
+.em-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.em-stat { min-width: 0; padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface-2); }
+.em-stat-label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-soft); overflow-wrap: anywhere; }
+.em-stat-value { display: block; font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--ink); }
+
+.em-table-wrap { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; }
+.em-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.em-table th, .em-table td { padding: 6px 4px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.em-table thead th { font-size: 11px; font-weight: 700; color: var(--ink-soft); text-transform: none; background: transparent; }
+.em-table tbody tr:last-child th, .em-table tbody tr:last-child td { border-bottom: 0; }
+.em-table .em-pos { width: 26px; text-align: center; color: var(--ink-soft); }
+.em-table .em-pts { width: 34px; }
+.em-table .em-name { width: auto; text-align: left; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.em-table th.em-name { display: table-cell; }
+.em-table .em-name .em-crest { margin-right: 6px; }
+.em-table thead th:not(.em-pos):not(.em-name):not(.em-pts), .em-table tbody td:not(.em-pos):not(.em-pts) { width: 52px; }
+.em-table tr.is-highlight th, .em-table tr.is-highlight td { background: var(--surface-3); color: var(--ink); }
+.em-table tr.is-highlight .em-name { box-shadow: inset 3px 0 0 var(--signal); }
+.em-short { display: none; }
+@media (max-width: 459px) {
+  .em-full { display: none; }
+  .em-short { display: inline; }
+  .em-table .em-pts { width: 30px; }
+  .em-table thead th:not(.em-pos):not(.em-name):not(.em-pts), .em-table tbody td:not(.em-pos):not(.em-pts) { width: 46px; }
+}
+
+.em-races { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.em-race { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); padding: 10px 12px; min-width: 0; }
+.em-race h2 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.em-race ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.em-race li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.em-race-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em-race li strong { font-variant-numeric: tabular-nums; }
+.em-race-empty { color: var(--ink-soft); }
+
+.em-footer { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.em-note { margin: 0; font-size: 13px; color: var(--ink); }
+.em-credits { margin: 0; font-size: 11px; color: var(--ink-faint); overflow-wrap: anywhere; }
+.em-credits a { color: var(--ink-soft); }
+.em-compact .em { padding: 10px; gap: 10px; }
+@media (max-width: 359px) {
+  .em-stats { gap: 6px; }
+  .em-stat { padding: 8px; }
+  .em-stat-value { font-size: 18px; }
+}
+/* Neutraliza regras globais do site que não cabem no widget (títulos com filete e cabeçalhos de tabela fixos). */
+.em h2 { border: 0; padding: 0; letter-spacing: 0; }
+.em-race h2 { margin: 0 0 6px; }
+.em-table th { position: static; background: transparent; }
+.em-table tbody th { font-size: 13px; color: var(--ink); }
+.em-stat-label .em-full { display: inline; }
+.em-stat-label .em-short { display: none; }
+@media (max-width: 379px) {
+  .em-stat-label .em-full { display: none; }
+  .em-stat-label .em-short { display: inline; }
+}
