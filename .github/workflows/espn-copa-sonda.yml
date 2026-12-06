@@ -1,4 +1,3 @@
-# Sonda descartável (06/12): a ESPN tem Palmeiras x Grêmio (final da Copa do Brasil) e libera CORS? Só leitura.
 name: espn-copa-sonda
 on:
   push:
@@ -11,22 +10,20 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for path in "bra.copa_do_brasil/scoreboard" "bra.copa_do_brasil/scoreboard?dates=20261206" "all/scoreboard?dates=20261206" "bra.1/scoreboard?dates=20261206"; do
-            url="https://site.api.espn.com/apis/site/v2/sports/soccer/$path"
-            echo "=== $url"
-            curl -sS -D headers.txt -H "Origin: https://vitorbsp.github.io" -o body.json -w "HTTP %{http_code}\n" "$url" || true
-            grep -i "access-control" headers.txt || echo "(sem cabeçalho CORS)"
-            python3 - <<'PY'
+          curl -sS --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=20261206" -o all.json -w "all HTTP %{http_code} %{size_download} bytes\n"
+          python3 -c "
+          import json; d=json.load(open('all.json'))
+          for ev in d['events']:
+              if ev['id']=='401913106':
+                  print('uid', ev.get('uid')); print('season', ev.get('season')); c=ev['competitions'][0]
+                  print('status', json.dumps(c['status'])[:300]); print('competitors', [(x['homeAway'], x['team']['displayName'], x.get('score')) for x in c['competitors']])
+          "
+          for path in "all/summary?event=401913106" "bra.copa_do_brazil/scoreboard?dates=20261206" "bra.copa_do_brasil.1/scoreboard" ; do
+            curl -sS --compressed -o b.json -w "$path HTTP %{http_code} %{size_download} bytes\n" "https://site.api.espn.com/apis/site/v2/sports/soccer/$path"
+            python3 -c "
           import json
           try:
-              d = json.load(open("body.json"))
-          except Exception as e:
-              print("json inválido", e); raise SystemExit
-          print("liga:", [l.get("slug") or l.get("name") for l in d.get("leagues", [])][:3], "eventos:", len(d.get("events", [])))
-          for ev in d.get("events", []):
-              name = ev.get("name", "")
-              if any(k in name for k in ("Palmeiras", "Grêmio", "Gremio")):
-                  comp = ev["competitions"][0]
-                  print("ACHEI:", ev.get("id"), name, ev.get("date"), comp["status"]["type"].get("name"), [c["team"].get("displayName") for c in comp["competitors"]], comp.get("venue", {}).get("fullName"))
-          PY
+              d=json.load(open('b.json')); print(' chaves', list(d)[:8]); print(' header', json.dumps(d.get('header',{}).get('competitions',[{}])[0].get('status',{}))[:200] if 'header' in d else '', [ (e['id'], e['name']) for e in d.get('events',[])][:3])
+          except Exception as e: print(' erro', e)
+          "
           done
