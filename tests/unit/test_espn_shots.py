@@ -6,12 +6,16 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from brasileirao.data_pipeline.clubs import ClubRegistry
 from brasileirao.data_pipeline.espn_shots import (
+    ESPN_ALIASES,
     Collector,
     collect_season,
     parse_season_events,
     parse_team_shots,
+    resolve_club,
 )
 
 
@@ -177,3 +181,40 @@ def test_raw_payload_is_cached_with_its_hash(tmp_path: Path) -> None:
     collect_season(collector, 2099, None)
     collect_season(collector, 2099, None)
     assert len(fetch.urls) == 1 and collector.captures[0].raw_sha256 == collector.captures[1].raw_sha256
+
+
+@pytest.mark.parametrize(("espn_name", "club_id"), sorted(ESPN_ALIASES.items()))
+def test_espn_alias_resolves_with_the_real_registry(real_registry: ClubRegistry, espn_name: str, club_id: str) -> None:
+    assert resolve_club(real_registry, espn_name) == club_id
+
+
+@pytest.mark.parametrize("club_id", sorted(set(ESPN_ALIASES.values())))
+def test_espn_alias_targets_exist_in_the_registry(real_registry: ClubRegistry, club_id: str) -> None:
+    assert club_id in real_registry.clubs
+
+
+def test_espn_alias_without_club_in_registry_stays_unmapped(synthetic_registry: ClubRegistry) -> None:
+    assert resolve_club(synthetic_registry, "América Mineiro") is None
+
+
+def _with_goals(summary: dict[str, Any], home_score: str | None) -> dict[str, Any]:
+    competitor = {"homeAway": "home"} if home_score is None else {"homeAway": "home", "score": home_score}
+    summary["header"] = {"competitions": [{"competitors": [competitor, {"homeAway": "away", "score": "0"}]}]}
+    return summary
+
+
+def test_score_comes_from_the_header() -> None:
+    assert _row(_with_goals(_summary([], None), "2"), "home").score == 2
+
+
+def test_missing_score_is_null_never_zero() -> None:
+    assert _row(_with_goals(_summary([], None), None), "home").score is None
+
+
+def test_athlete_goals_and_own_goals_are_summed() -> None:
+    roster = [
+        {"stats": [{"abbreviation": "G", "value": 1}, {"abbreviation": "OG", "value": 0}]},
+        {"stats": [{"abbreviation": "G", "value": 1}, {"abbreviation": "OG", "value": 1}]},
+    ]
+    row = _row(_summary([], roster), "home")
+    assert (row.athlete_goals, row.athlete_own_goals) == (2, 1)

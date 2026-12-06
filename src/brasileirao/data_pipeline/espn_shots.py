@@ -36,6 +36,7 @@ REQUEST_SPACING_SECONDS = 1.2
 FINISHED_STATUSES = frozenset({"STATUS_FULL_TIME", "STATUS_FINAL", "STATUS_FINAL_AET", "STATUS_FINAL_PEN"})
 TEAM_SHOTS, TEAM_SHOTS_ON_TARGET = "totalShots", "shotsOnTarget"
 ATHLETE_SHOTS, ATHLETE_SHOTS_ON_TARGET = "SHOT", "SOG"
+ATHLETE_GOALS, ATHLETE_OWN_GOALS = "G", "OG"
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,9 @@ class TeamShots:
     athlete_shots: int | None
     athlete_shots_on_target: int | None
     team_zero_contradicted: bool = False
+    score: int | None = None
+    athlete_goals: int | None = None
+    athlete_own_goals: int | None = None
 
 
 @dataclass(frozen=True)
@@ -132,13 +136,19 @@ def _athlete_sum(roster: Mapping[str, Any] | None, abbreviation: str) -> int | N
     return sum(present) if present else None
 
 
+# Nomes da ESPN fora dos aliases de `data/reference/clubs.csv` (H004, conferidos à mão contra o cadastro).
+ESPN_ALIASES = {"América Mineiro": "america-mg", "Atlético Goianiense": "atletico-go"}
+
+
 def resolve_club(registry: ClubRegistry | None, espn_name: str) -> str | None:
+    """`club_id` pelo cadastro e, se faltar, pelo alias da ESPN; alias sem clube no cadastro não vale."""
     if registry is None or not espn_name:
         return None
     try:
         return registry.resolve(espn_name)
     except (UnknownClubError, KeyError):
-        return None
+        alias = ESPN_ALIASES.get(espn_name)
+        return alias if alias in registry.clubs else None
 
 
 def _zero_contradicted(team_value: int | None, athlete_sum: int | None) -> bool:
@@ -148,6 +158,8 @@ def _zero_contradicted(team_value: int | None, athlete_sum: int | None) -> bool:
 def parse_team_shots(summary: Mapping[str, Any], event_id: str, registry: ClubRegistry | None) -> list[TeamShots]:
     teams = (summary.get("boxscore") or {}).get("teams") or []
     rosters = {roster.get("homeAway"): roster for roster in summary.get("rosters") or []}
+    header = ((summary.get("header") or {}).get("competitions") or [{}])[0]
+    scores = {item.get("homeAway"): _count(item.get("score")) for item in header.get("competitors") or []}
     rows = []
     for team in teams:
         side = str(team.get("homeAway", ""))
@@ -170,6 +182,9 @@ def parse_team_shots(summary: Mapping[str, Any], event_id: str, registry: ClubRe
                 athlete_shots=athlete_shots,
                 athlete_shots_on_target=athlete_on_target,
                 team_zero_contradicted=shots_contradicted or on_target_contradicted,
+                score=scores.get(side),
+                athlete_goals=_athlete_sum(roster, ATHLETE_GOALS),
+                athlete_own_goals=_athlete_sum(roster, ATHLETE_OWN_GOALS),
             )
         )
     return rows

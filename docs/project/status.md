@@ -4745,3 +4745,24 @@ Branch `feat/virada-2027-e-shot-sog`, a partir de `origin/main`. `match_priors.p
   - 01: aliases "América Mineiro" → `america-mg` e "Atlético Goianiense" → `atletico-go`.
   - 02 e 06: decidir sobre a hipótese H005 (soma por atleta, com auditoria contra súmulas) antes do backtest do #93.
   - 06: revisar o PR.
+
+## H004b: SHOT/SOG pela soma de atletas (card #93, 2026-12-06)
+
+Branch `feat/h004b-shot-sog-atletas`, empilhada sobre `feat/virada-2027-e-shot-sog`, porque o PR #29 ainda não entrou na `main` e é ele que traz o coletor.
+
+- **O que mudou**
+  - `src/brasileirao/data_pipeline/espn_shots.py`:
+    - `ESPN_ALIASES` com "América Mineiro" → `america-mg` e "Atlético Goianiense" → `atletico-go`. O alias só vale se o clube estiver no cadastro.
+    - Novos campos `score`, `athlete_goals` e `athlete_own_goals`, todos nulos quando ausentes.
+  - `tests/unit/test_espn_shots.py`: 24 testes.
+  - `notebooks/hipoteses/H004b_shot_sog_soma_atletas.ipynb` e `INDEX.md`.
+- **Evidência**
+  - H004b executado sobre o mesmo bruto do H004, sem requisição nova.
+  - Veredito `PRECISA_REFINO`: C1, C3, C4 e C5 passam; C2 falha.
+  - O `summary` escreve "Athletico Paranaense" em 2022–2024 e 2026, e o scoreboard escreve "Athletico-PR".
+- **Limitações**
+  - Os termos da ESPN continuam `[não lido]`; o insumo é só de pesquisa local.
+  - Não houve comparação com a súmula (card #141).
+- **Próximo responsável**
+  - Dono: decidir entre alias novo e `club_id` pelo lado do `match_key`.
+  - 06: revisar o PR.
