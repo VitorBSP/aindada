@@ -1,0 +1,32 @@
+# Sonda descartável (06/12): a ESPN tem Palmeiras x Grêmio (final da Copa do Brasil) e libera CORS? Só leitura.
+name: espn-copa-sonda
+on:
+  push:
+    branches: [claude/espn-copa-sonda]
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for path in "bra.copa_do_brasil/scoreboard" "bra.copa_do_brasil/scoreboard?dates=20261206" "all/scoreboard?dates=20261206" "bra.1/scoreboard?dates=20261206"; do
+            url="https://site.api.espn.com/apis/site/v2/sports/soccer/$path"
+            echo "=== $url"
+            curl -sS -D headers.txt -H "Origin: https://vitorbsp.github.io" -o body.json -w "HTTP %{http_code}\n" "$url" || true
+            grep -i "access-control" headers.txt || echo "(sem cabeçalho CORS)"
+            python3 - <<'PY'
+          import json
+          try:
+              d = json.load(open("body.json"))
+          except Exception as e:
+              print("json inválido", e); raise SystemExit
+          print("liga:", [l.get("slug") or l.get("name") for l in d.get("leagues", [])][:3], "eventos:", len(d.get("events", [])))
+          for ev in d.get("events", []):
+              name = ev.get("name", "")
+              if any(k in name for k in ("Palmeiras", "Grêmio", "Gremio")):
+                  comp = ev["competitions"][0]
+                  print("ACHEI:", ev.get("id"), name, ev.get("date"), comp["status"]["type"].get("name"), [c["team"].get("displayName") for c in comp["competitors"]], comp.get("venue", {}).get("fullName"))
+          PY
+          done
