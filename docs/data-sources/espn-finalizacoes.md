@@ -25,11 +25,22 @@ Agente 01, 2026-12-06. Código: `src/brasileirao/data_pipeline/espn_shots.py`. T
 |---|---|---|
 | `event_id`, `side` (`home`/`away`), `espn_team_name` | `summary` | — |
 | `club_id` | `ClubRegistry.resolve(espn_team_name)` pelo `data/reference/clubs.csv` | nulo (nunca palpite) |
-| `team_shots`, `team_shots_on_target` | `boxscore.teams[].statistics` | nulo |
+| `team_shots`, `team_shots_on_target` | `boxscore.teams[].statistics` | nulo, inclusive o 0 contradito pelos atletas |
+| `team_zero_contradicted` | regra acima | `false` |
 | `athlete_shots`, `athlete_shots_on_target` | soma de `SHOT`/`SOG` dos atletas | nulo se nenhum atleta traz a estatística |
 
 Duas leituras independentes permitem auditar uma pela outra. Na primeira partida conferida (evento 699353, 2024),
 a soma por atleta deu 11 finalizações e o total do time deu 10. O H004 mede a concordância em todos os jogos.
+
+**Zero gravado pela fonte.** Quando falta o boxscore, a ESPN grava `0` no total do time. Em 2022–2025, todo
+`totalShots = 0` veio com finalizações na soma dos atletas: 84 times-jogo em 2025, de 42 jogos. O coletor
+anula o total 0 quando a soma dos atletas é maior que 0 e marca `team_zero_contradicted = true`. Zero confirmado pelos
+atletas continua 0.
+
+**Identificador.** Jogo adiado ganha `event_id` novo na ESPN, e o evento antigo fica `STATUS_POSTPONED` (3 casos
+em 2026). O vínculo estável é o `match_key` do AInda dá?.
+
+**Ano.** `dates=<ano>` traz o ano civil: `dates=2021` inclui o fim da temporada 2020.
 
 ## Coleta
 
