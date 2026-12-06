@@ -82,6 +82,18 @@ def test_roster_without_shot_stats_has_null_athlete_sum() -> None:
     assert row.athlete_shots is None
 
 
+def test_team_zero_contradicted_by_athletes_becomes_null() -> None:
+    summary = _summary([_statistic("totalShots", "0"), _statistic("shotsOnTarget", "0")], [_athlete(6, 2)])
+    row = _row(summary, "home")
+    assert (row.team_shots, row.team_shots_on_target, row.team_zero_contradicted) == (None, None, True)
+
+
+def test_team_zero_confirmed_by_athletes_stays_zero() -> None:
+    summary = _summary([_statistic("totalShots", "0"), _statistic("shotsOnTarget", "0")], [_athlete(0, 0)])
+    row = _row(summary, "home")
+    assert (row.team_shots, row.team_shots_on_target, row.team_zero_contradicted) == (0, 0, False)
+
+
 def test_summary_without_boxscore_gives_no_rows() -> None:
     assert parse_team_shots({"rosters": []}, "1", None) == []
 

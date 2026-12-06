@@ -4703,3 +4703,45 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   football-data.org (reserva; plano pago com placar sem atraso a confirmar) → API-Football como terceira (plano grátis
   com 100 chamadas/dia não sustenta consulta a cada 30 s; plano pago necessário para uso contínuo). Preços e termos
   vieram de fontes secundárias e precisam ser conferidos nas páginas oficiais antes de contratar.
+
+## Virada 2027 e insumo SHOT/SOG da ESPN (cards #40 e #93, 2026-12-06)
+
+Branch `feat/virada-2027-e-shot-sog`, a partir de `origin/main`. `match_priors.py` e o frontend não foram tocados.
+
+- **O que mudou**
+  - **R11, proteção de entressafra.** Novo `.github/workflows/entressafra-keepalive.yml`, espelhado em
+    `infrastructure/github-workflows/`, e o script `infrastructure/scripts/offseason_keepalive.py`.
+    - O workflow não usa segredo, não tem `contents: write` e nunca religa workflow desligado à mão. Vem em `dry-run`
+      por padrão.
+    - Testes em `tests/unit/test_workflows.py` e `tests/unit/test_offseason_keepalive.py`.
+    - Adendo de 2026-12-06 no ADR-0007, linha R11 em `risks.md` e runbook em `deploy.md`.
+  - **Virada 2027.** Esqueleto `serie_a_2027.toml`: todo valor que depende da CBF está como `PENDENTE_CBF`.
+    - `load_season_rules` passa a recusar temporada pendente (`SeasonRulesPendingError`).
+    - O validador `season_transition.py` calcula rebaixados e promovidos pelas regras de 2026 e confere a lista
+      seguinte.
+    - Testes em `tests/unit/test_season_transition.py`. Checklist em `docs/project/virada-2027.md`.
+  - **#93, insumo de dados.** Coletor de pesquisa `src/brasileirao/data_pipeline/espn_shots.py`, testes em
+    `tests/unit/test_espn_shots.py`, contrato em `docs/data-sources/espn-finalizacoes.md`.
+    - Notebook `notebooks/hipoteses/H004_cobertura_shot_sog_espn.ipynb` e `INDEX.md`.
+    - O bruto (1.993 respostas, todas HTTP 200) fica em `data/raw/espn_shots/`, fora do Git.
+- **Evidência**
+  - Suíte completa: 1.225 passaram, 6 pulados, 1 falha que já existia (`test_supabase_sync`, falta `httpx`).
+  - `ruff check .` limpo; `mypy src` limpo (99 arquivos).
+  - H004 executado de ponta a ponta.
+- **Resultado do H004: `REJEITADA`**, pela regra fixada antes. A leitura por time cobre 88,95% dos jogos de 2025.
+  - A ESPN grava 0 quando falta o boxscore: 84 times-jogo em 2025. O coletor anula esse zero.
+  - A soma por atleta cobre 100%, mas é achado não pré-registrado.
+- **Hosts recusados nesta sessão** (DNS, 2026-12-06, sem nova tentativa): `docs.github.com` e `supabase.com`.
+  - Os prazos de 60 dias (GitHub) e de uma semana (Supabase) continuam "a verificar".
+  - Também não foi verificado se o `enable` renova o prazo do GitHub nem se a leitura com a chave `anon` conta como
+    uso do Supabase.
+- **Limitações**
+  - Os termos da ESPN continuam `[não lido]`.
+  - A lista de clubes de 2027 e as classificações finais de 2026 não estão neste ambiente; V1 a V3 do checklist
+    seguem pendentes.
+- **Próximos responsáveis**
+  - Dono: criar `SUPABASE_ANON_KEY`, conferir uma execução do keepalive em `dry-run` e ligar `on`; ler o regulamento
+    da CBF de 2027 quando sair.
+  - 01: aliases "América Mineiro" → `america-mg` e "Atlético Goianiense" → `atletico-go`.
+  - 02 e 06: decidir sobre a hipótese H005 (soma por atleta, com auditoria contra súmulas) antes do backtest do #93.
+  - 06: revisar o PR.

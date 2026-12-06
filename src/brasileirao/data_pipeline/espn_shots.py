@@ -9,6 +9,9 @@ Duas leituras independentes por time, para auditoria:
 - `athlete_*`: soma de `rosters[].roster[].stats` com abreviação `SHOT` e `SOG`.
 
 Ausente é nulo, nunca 0: estatística que não veio, valor não numérico ou time sem elenco ficam `None`.
+A ESPN também grava 0 no total do time quando falta o boxscore do jogo (H004: em 2022–2025, todo
+`totalShots = 0` veio com finalizações na soma dos atletas). Total 0 contradito por soma de atletas > 0
+vira `None`, com `team_zero_contradicted = True`.
 """
 
 from __future__ import annotations
@@ -58,6 +61,7 @@ class TeamShots:
     team_shots_on_target: int | None
     athlete_shots: int | None
     athlete_shots_on_target: int | None
+    team_zero_contradicted: bool = False
 
 
 @dataclass(frozen=True)
@@ -137,6 +141,10 @@ def resolve_club(registry: ClubRegistry | None, espn_name: str) -> str | None:
         return None
 
 
+def _zero_contradicted(team_value: int | None, athlete_sum: int | None) -> bool:
+    return team_value == 0 and athlete_sum is not None and athlete_sum > 0
+
+
 def parse_team_shots(summary: Mapping[str, Any], event_id: str, registry: ClubRegistry | None) -> list[TeamShots]:
     teams = (summary.get("boxscore") or {}).get("teams") or []
     rosters = {roster.get("homeAway"): roster for roster in summary.get("rosters") or []}
@@ -145,16 +153,23 @@ def parse_team_shots(summary: Mapping[str, Any], event_id: str, registry: ClubRe
         side = str(team.get("homeAway", ""))
         name = str((team.get("team") or {}).get("displayName", ""))
         roster = rosters.get(side)
+        team_shots = _team_statistic(team, TEAM_SHOTS)
+        team_on_target = _team_statistic(team, TEAM_SHOTS_ON_TARGET)
+        athlete_shots = _athlete_sum(roster, ATHLETE_SHOTS)
+        athlete_on_target = _athlete_sum(roster, ATHLETE_SHOTS_ON_TARGET)
+        shots_contradicted = _zero_contradicted(team_shots, athlete_shots)
+        on_target_contradicted = _zero_contradicted(team_on_target, athlete_on_target)
         rows.append(
             TeamShots(
                 event_id=event_id,
                 side=side,
                 espn_team_name=name,
                 club_id=resolve_club(registry, name),
-                team_shots=_team_statistic(team, TEAM_SHOTS),
-                team_shots_on_target=_team_statistic(team, TEAM_SHOTS_ON_TARGET),
-                athlete_shots=_athlete_sum(roster, ATHLETE_SHOTS),
-                athlete_shots_on_target=_athlete_sum(roster, ATHLETE_SHOTS_ON_TARGET),
+                team_shots=None if shots_contradicted else team_shots,
+                team_shots_on_target=None if on_target_contradicted else team_on_target,
+                athlete_shots=athlete_shots,
+                athlete_shots_on_target=athlete_on_target,
+                team_zero_contradicted=shots_contradicted or on_target_contradicted,
             )
         )
     return rows
