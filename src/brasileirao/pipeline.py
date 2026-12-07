@@ -22,6 +22,7 @@ from brasileirao.config import (
     PATHS,
     ROUND_REVIEW_SCHEMA_VERSION,
     SNAPSHOT_SCHEMA_VERSION,
+    ClubStrengthVariance,
     ModelTrainingConfig,
     RatingParams,
     SimulationUncertainty,
@@ -49,6 +50,7 @@ from brasileirao.prediction.schedule import build_schedules
 from brasileirao.provenance import ProvenanceError, load_data_info, read_composition
 from brasileirao.publication_gate import check_g1_gold_sources
 from brasileirao.ratings.history import RatingEngine, RatingState, build_state_as_of
+from brasileirao.simulation.club_variance import KALMAN_MODEL_SUFFIX, club_strength_sd
 from brasileirao.simulation.engine import SeasonSimulator, SimulationResult
 from brasileirao.simulation.round_review import METRICS, RoundView, build_round_view, round_cutoffs
 from brasileirao.simulation.summary import build_team_summaries
@@ -87,6 +89,47 @@ class ModelConfig:
     draw_inflation: bool = False
     uncertainty: SimulationUncertainty = field(default_factory=SimulationUncertainty)
     goal_dispersion: bool = False
+    club_variance: ClubStrengthVariance = field(default_factory=ClubStrengthVariance)
+
+
+def snapshot_model_version(model_config: ModelConfig, season: int) -> str:
+    """`MODEL_VERSION`, com o sufixo da variância por clube (ADR-0021) nas temporadas em que ela vale."""
+    if model_config.club_variance.applies_to(season):
+        return f"{MODEL_VERSION}+{KALMAN_MODEL_SUFFIX}"
+    return MODEL_VERSION
+
+
+def simulation_uncertainty_info(model_config: ModelConfig, season: int) -> dict[str, float]:
+    info = {key: float(value) for key, value in asdict(model_config.uncertainty).items()}
+    club_variance = model_config.club_variance
+    if club_variance.applies_to(season):
+        info.update(
+            {
+                "club_variance_s_off": club_variance.s_off,
+                "club_variance_r": club_variance.r,
+                "club_variance_q_round": club_variance.q_round,
+            }
+        )
+    return info
+
+
+def metrics_for_snapshot(report: dict[str, Any], snapshot_model_version: str) -> dict[str, Any]:
+    """Métricas do backtest com o rótulo do snapshot quando ele só acrescenta a variância por clube (ADR-0021).
+
+    O backtest mede o modelo base; o rótulo original fica em `backtest_model_version` e a nota aponta o H003b.
+    """
+    backtest_version = str(report.get("model_version", ""))
+    if snapshot_model_version == backtest_version or not snapshot_model_version.startswith(f"{backtest_version}+"):
+        return report
+    return {
+        **report,
+        "model_version": snapshot_model_version,
+        "backtest_model_version": backtest_version,
+        "model_version_note": (
+            "métricas do backtest do modelo base; a variância por clube (ADR-0021) foi validada no H003b "
+            "(notebooks/hipoteses/H003b_incerteza_kalman_refino.ipynb)"
+        ),
+    }
 
 
 def load_model_config(gold_dir: Path = PATHS.gold, file_name: str = "model_config.json") -> ModelConfig:
@@ -102,6 +145,7 @@ def load_model_config(gold_dir: Path = PATHS.gold, file_name: str = "model_confi
         draw_inflation=bool(payload.get("draw_inflation", False)),
         uncertainty=SimulationUncertainty(**payload.get("simulation_uncertainty", {})),
         goal_dispersion=bool(payload.get("goal_dispersion", False)),
+        club_variance=ClubStrengthVariance(**payload.get("club_strength_variance", {})),
     )
 
 
@@ -123,6 +167,7 @@ class PreparedSimulation:
     model: GoalsModel
     simulator: SeasonSimulator
     card_warning: str | None
+    club_sd: dict[str, float] = field(default_factory=dict)
 
 
 def prepare_simulation(
@@ -162,7 +207,8 @@ def prepare_simulation(
         rules,
         card_totals,
     )
-    return PreparedSimulation(engine, model, simulator, card_warning)
+    club_sd = club_strength_sd(matches_data, reference_date, season, model_config.club_variance)
+    return PreparedSimulation(engine, model, simulator, card_warning, club_sd)
 
 
 def build_snapshot(
@@ -182,7 +228,9 @@ def build_snapshot(
     engine, model = prepared.engine, prepared.model
     if prepared.card_warning:
         data_info = data_info.model_copy(update={"warnings": [*data_info.warnings, prepared.card_warning]})
-    result = prepared.simulator.run(n_simulations, seed, model_config.dynamic_ratings, model_config.uncertainty)
+    result = prepared.simulator.run(
+        n_simulations, seed, model_config.dynamic_ratings, model_config.uncertainty, prepared.club_sd
+    )
     scenarios = enumerate_external_scenarios(rules, registry.display_name)
     summaries, _ = build_team_summaries(result, rules, scenarios)
     schedules, scale = build_schedules(
@@ -263,12 +311,12 @@ def build_snapshot(
         observed_matches=len(result.observed_matches),
         remaining_matches=len(result.remaining_matches),
         model=ModelInfo(
-            model_version=MODEL_VERSION,
+            model_version=snapshot_model_version(model_config, season),
             feature_set=model.feature_set,
             rho=model.rho,
             draw_inflation=model.draw_inflation,
             goal_dispersion=model.goal_dispersion,
-            simulation_uncertainty={key: float(value) for key, value in asdict(model_config.uncertainty).items()},
+            simulation_uncertainty=simulation_uncertainty_info(model_config, season),
             home_coefficients=model.home_coefficients,
             away_coefficients=model.away_coefficients,
             training_seasons=model.training_seasons,
@@ -613,7 +661,7 @@ def export_static_api(
         report = json.loads(metrics_path.read_text(encoding="utf-8"))
         report.pop("tuning_records", None)
         report.get("season_simulation", {}).pop("records", None)
-        documents["api/models/metrics.json"] = report
+        documents["api/models/metrics.json"] = metrics_for_snapshot(report, snapshot.model.model_version)
     review = store.latest_round_review(season)
     if review is not None:
         documents[f"api/seasons/{season}/rounds.json"] = review.model_dump(mode="json")
@@ -645,10 +693,11 @@ def build_round_review(
     views: list[RoundView] = []
     previous: tuple[RoundView, SimulationResult] | None = None
     previous_state: RatingState | None = None
+    previous_club_sd: dict[str, float] = {}
     settings = (n_simulations, seed, model_config.dynamic_ratings, model_config.uncertainty)
     for cutoff in round_cutoffs(season_matches, data_until):
         prepared = prepare_simulation(matches_data, season, cutoff.reference_date, rules, model_config, cards_by_match)
-        result = prepared.simulator.run(*settings)
+        result = prepared.simulator.run(*settings, prepared.club_sd)
         results_only = None
         if previous_state is not None:
             intermediate = prepare_simulation(
@@ -660,10 +709,10 @@ def build_round_review(
                 cards_by_match,
                 rating_state=previous_state,
             )
-            results_only = intermediate.simulator.run(*settings)
+            results_only = intermediate.simulator.run(*settings, previous_club_sd)
         view = build_round_view(cutoff, result, rules, previous, season_matches, results_only)
         views.append(view)
-        previous, previous_state = (view, result), prepared.engine.state
+        previous, previous_state, previous_club_sd = (view, result), prepared.engine.state, prepared.club_sd
         LOGGER.info(
             "round_view_built",
             extra={"season": season, "round": cutoff.round_number, "reference_date": cutoff.reference_date.isoformat()},
@@ -673,7 +722,7 @@ def build_round_review(
         schema_version=ROUND_REVIEW_SCHEMA_VERSION,
         season=season,
         generated_at=datetime.now(tz=UTC).isoformat(),
-        model_version=MODEL_VERSION,
+        model_version=snapshot_model_version(model_config, season),
         data_version=data_info.version,
         data_until=data_until.isoformat(),
         n_simulations=n_simulations,

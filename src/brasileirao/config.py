@@ -180,6 +180,29 @@ class SimulationUncertainty:
 
 
 @dataclass(frozen=True)
+class ClubStrengthVariance:
+    """Variância própria por clube da força latente (H003b, ADR-0021), em recursão de Kalman de nível local.
+
+    Na virada de temporada `P ← P + s_off²` (recém-chegado: `s_off²` + média de fim de temporada da liga); a cada
+    jogo encerrado até a data de referência `P ← P·r²/(P + r²) + q_round²`. O desvio `√P` de cada clube soma
+    uma força latente N(0, P) na escala log dos gols, fixa na temporada simulada (como `strength_sd`).
+    `s_off = q_round = 0` desliga; `from_season` limita às temporadas a partir dela.
+    """
+
+    s_off: float = 0.0
+    r: float = 0.5
+    q_round: float = 0.0
+    from_season: int | None = None
+
+    @property
+    def enabled(self) -> bool:
+        return self.s_off > 0.0 or self.q_round > 0.0
+
+    def applies_to(self, season: int) -> bool:
+        return self.enabled and (self.from_season is None or season >= self.from_season)
+
+
+@dataclass(frozen=True)
 class ModelTrainingConfig:
     training_seasons_window: int = 10
     first_training_season: int = 2006

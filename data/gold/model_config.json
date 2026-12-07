@@ -27,5 +27,11 @@
     "coefficient_draws": false,
     "strength_sd": 0.0
   },
+  "club_strength_variance": {
+    "s_off": 0.08,
+    "r": 0.5,
+    "q_round": 0.01,
+    "from_season": 2027
+  },
   "source_report": "backtest_report.json"
 }
