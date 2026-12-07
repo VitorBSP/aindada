@@ -283,3 +283,32 @@ def test_keepalive_runs_script_isolated() -> None:
 
 def test_keepalive_never_pushes() -> None:
     assert re.search(r"git (push|commit)", _text(KEEPALIVE)) is None
+
+
+# --- #96: arquivo pré-fechamento da ESPN (desligado por padrão na entressafra) ------------------------
+
+ESPN_PRECLOSE = ACTIVE / "espn-prefechamento.yml"
+
+
+def test_espn_preclose_uses_no_secret() -> None:
+    assert "secrets." not in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_has_no_workflow_level_permissions() -> None:
+    assert "\npermissions: {}\n" in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_job_permissions_are_read_only() -> None:
+    assert "    permissions:\n      contents: read\n    steps:" in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_is_off_by_default_and_main_only() -> None:
+    job = _text(ESPN_PRECLOSE).split("\n  capture:\n", 1)[1]
+    assert all(clause in job for clause in ("vars.ESPN_PRECLOSE_ENABLED == 'true'", "github.ref == 'refs/heads/main'"))
+
+
+def test_espn_preclose_never_pushes_or_uploads() -> None:
+    text = _text(ESPN_PRECLOSE)
+    assert re.search(r"git (push|commit)", text) is None
+    assert "actions/upload-" not in text
+

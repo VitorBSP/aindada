@@ -5155,3 +5155,23 @@ A branch foi atualizada com `origin/main` por merge. Os conflitos ficaram só em
   - `ruff` e `mypy` sem erros.
   - `pytest tests/unit/test_match_priors.py tests/unit/test_evidence_package.py`: 66 passaram.
 - **Próximo responsável:** o 06 revisa o PR, e o CI oficial roda no PR.
+
+## Decisões ESPN/Riot e workflow pré-fechamento `#96` (2026-12-06)
+
+- **O que mudou:**
+  - `docs/data-sources/catalog.md`: registrada a decisão explícita do dono do produto autorizando os endpoints públicos
+    da ESPN (`summary`: `SHOT`/`SOG`, `pickcenter` e `rosters`) exclusivamente para pesquisa, monitoramento interno
+    (`#96`) e cálculo interno de features/modelo (`#93`), mantendo proibida qualquer redistribuição de dados brutos da
+    ESPN (ADR-0008).
+  - `docs/decisions/ADR-0017-trava-riot-lol.md`: adendo de 2026-12-06 incorporando a revisão das políticas atuais da
+    Riot (confirma remoção via `MONETIZATION_ENABLED=true` como rota de menor risco, B2B de futebol fora do escopo da
+    Riot e exigência de projeto separado + registro no Developer Portal caso o LoL seja preservado no futuro).
+  - `.github/workflows/espn-prefechamento.yml` (espelhado em `infrastructure/github-workflows/`),
+    `infrastructure/scripts/espn_preclose_capture.py` e 5 novos testes em `tests/unit/test_workflows.py`: workflow do
+    coletor `#96` pronto para a R1/2027, desligado por padrão (`vars.ESPN_PRECLOSE_ENABLED == 'true'`), sem segredos,
+    `permissions: { contents: read }`, sem upload de dados/CSV e gravando fora do checkout (`$RUNNER_TEMP`).
+- **Evidência:** `pytest --noconftest tests/unit/test_workflows.py` e CI oficial no PR contra `main`.
+- **Limitações:** termos da ESPN seguem `[não lido]` na sandbox (risco aceito pelo dono apenas para uso interno);
+  workflow só será ligado na R1/2027 (`ESPN_PRECLOSE_ENABLED=true`).
+- **Próximo responsável:** Agente 06 (revisão) e dono (aprovação de merge após CI verde).
+

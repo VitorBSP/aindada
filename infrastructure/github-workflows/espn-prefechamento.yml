@@ -1,0 +1,78 @@
+# Arquivo pré-fechamento da ESPN por rodada (card #96, contrato docs/data-sources/espn-prefechamento.md).
+#
+# Desligado por padrão na entressafra: só executa na branch `main` quando a variável do repositório
+# `ESPN_PRECLOSE_ENABLED` for explicitamente `true` (ligar na R1/2027).
+# Sem segredos, sem `contents: write`, sem upload de dados/CSV como artefato (ADR-0008).
+name: espn-prefechamento
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "Tipo de captura (C1, C2, C3 ou C4)"
+        required: true
+        default: "C1"
+        type: choice
+        options:
+          - C1
+          - C2
+          - C3
+          - C4
+      season:
+        description: "Temporada (ex.: 2027)"
+        required: true
+        default: "2027"
+        type: string
+      round:
+        description: "Rodada (vazio = próxima rodada com jogo em aberto)"
+        required: false
+        default: ""
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: espn-prefechamento
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.ESPN_PRECLOSE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Executar captura pré-fechamento da ESPN
+        env:
+          PYTHONPATH: src
+          ESPN_PRECLOSE_KIND: ${{ inputs.kind }}
+          ESPN_PRECLOSE_SEASON: ${{ inputs.season }}
+          ESPN_PRECLOSE_ROUND: ${{ inputs.round }}
+        run: |
+          if ! [[ "$ESPN_PRECLOSE_SEASON" =~ ^[0-9]{4}$ ]]; then
+            echo "Temporada inválida: $ESPN_PRECLOSE_SEASON" >&2
+            exit 1
+          fi
+          if [[ -n "$ESPN_PRECLOSE_ROUND" ]] && ! [[ "$ESPN_PRECLOSE_ROUND" =~ ^[0-9]{1,2}$ ]]; then
+            echo "Rodada inválida: $ESPN_PRECLOSE_ROUND" >&2
+            exit 1
+          fi
+          repo_lower="${GITHUB_REPOSITORY,,}"
+          owner="${repo_lower%%/*}"
+          repo="${repo_lower#*/}"
+          calendar_url="https://${owner}.github.io/${repo}/data/api/seasons/${ESPN_PRECLOSE_SEASON}/predictions.json"
+          python infrastructure/scripts/espn_preclose_capture.py \
+            --calendar-url "$calendar_url" \
+            --output-dir "$RUNNER_TEMP/espn_prefechamento" \
+            --summary "$GITHUB_STEP_SUMMARY"
