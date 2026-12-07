@@ -61,3 +61,47 @@ R38/2026 com captura `C4`. O calendário foi tirado do próprio scoreboard da ES
 - 10/10 jogos `listed`, `post_kickoff` e `final_close`, com odds e escalação.
 - 220 titulares, ou seja, 22 × 10.
 - O bruto ficou fora do repositório. Nenhum valor de odds é publicado aqui.
+
+## Agenda e workflow (2026-12-07)
+
+O workflow `.github/workflows/espn-prefechamento.yml` (com espelho em `infrastructure/github-workflows/`) roda a cada
+15 min e chama `python -m brasileirao.data_pipeline.espn_prefechamento`.
+
+**Agenda.** `plan_captures` lê o `predictions.json` publicado da temporada, de onde vêm a rodada e o `kickoff_utc`
+confirmado.
+
+| Captura | Quando vale | Até quando |
+|---|---|---|
+| C1 | 24 h antes do primeiro jogo | 60 min depois, sem passar do início do primeiro jogo |
+| C2 | 90 min antes do primeiro jogo | 60 min depois, sem passar do início do primeiro jogo |
+| C3 | 45 min antes de cada jogo | o início do jogo |
+| C4 | 3 h depois do último jogo | 24 h depois |
+
+- Captura já gravada no destino não se repete.
+- Jogo sem horário confirmado fica de fora.
+
+**Interruptor `ESPN_PRECLOSE_ENABLED`.**
+
+| Valor | Efeito |
+|---|---|
+| ausente ou `off` (padrão) | o job não começa |
+| `dry-run` | só planeja; nenhuma requisição à ESPN |
+| `on` | captura e grava |
+
+**Configuração com `on`.**
+- `ESPN_PRECLOSE_SEASON` (variável): a temporada do calendário.
+- `ESPN_PRECLOSE_STORE_REPO` (variável): repositório privado de destino.
+- `ESPN_PRECLOSE_STORE_TOKEN` (segredo): escrita só nesse repositório.
+
+**Travas.** O workflow falha antes de qualquer requisição nestes casos:
+- o destino não é privado, conferido pela API;
+- o destino é este repositório público;
+- falta o segredo.
+
+O workflow nunca envia artefato. O resumo do job só traz contagens, nunca odds.
+
+**Para ligar na R1/2027**, em ordem:
+1. Criar o repositório privado e o token restrito a ele.
+2. Definir `ESPN_PRECLOSE_SEASON=2027`.
+3. Rodar uma vez com `dry-run` e conferir as capturas planejadas.
+4. Trocar para `on`.
