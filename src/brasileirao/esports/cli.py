@@ -22,6 +22,7 @@ from brasileirao.esports.forecast import (
     tune,
 )
 from brasileirao.esports.gate import check_artifact, summary_line
+from brasileirao.esports.noncommercial import LOL_SLUG, check_noncommercial, league_references, strip_league_links
 from brasileirao.esports.sources import Series, load_teams
 from brasileirao.logging_utils import configure_logging
 
@@ -95,11 +96,24 @@ def command_gate(arguments: argparse.Namespace) -> None:
     live = date.fromisoformat(arguments.live_reference_date) if arguments.live_reference_date else None
     site_dir = Path(arguments.site_dir)
     findings = check_artifact(site_dir, datetime.now(tz=UTC).astimezone(BRASILIA_TIMEZONE).date(), live)
+    findings += check_noncommercial(site_dir, Path(arguments.shared_root))
     if findings:
         for finding in findings:
             print(f"REPROVADO: {finding}")
         raise SystemExit(1)
     print(f"{summary_line(site_dir)} | gate aprovado, 0 achados")
+
+
+def command_remove_from_site(arguments: argparse.Namespace) -> None:
+    site_root = Path(arguments.site_root)
+    shutil.rmtree(site_root / LOL_SLUG, ignore_errors=True)
+    removed = strip_league_links(site_root)
+    remaining = league_references(site_root)
+    if remaining:
+        for path in remaining:
+            print(f"REPROVADO: {path} ainda aponta para /{LOL_SLUG}/")
+        raise SystemExit(1)
+    print(f"/{LOL_SLUG} fora do artefato; {removed} links removidos, 0 referências restantes")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -120,7 +134,13 @@ def build_parser() -> argparse.ArgumentParser:
     gate = commands.add_parser("gate", help="checa o artefato antes do deploy")
     gate.add_argument("--site-dir", required=True)
     gate.add_argument("--live-reference-date", default=None)
+    gate.add_argument("--shared-root", default="apps/web", help="raiz dos arquivos compartilhados (../assets)")
     gate.set_defaults(handler=command_gate)
+    remove = commands.add_parser(
+        "remove-from-site", help="tira o Mundial de LoL do artefato e os links para ele (monetização ligada)"
+    )
+    remove.add_argument("--site-root", required=True)
+    remove.set_defaults(handler=command_remove_from_site)
     return parser
 
 

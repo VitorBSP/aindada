@@ -726,3 +726,15 @@ encolhendo a cada jogo (r). Checkpoints em todas as rodadas 1–37; escolha na v
   critério pré-registrado (validação mais recente ou cobertura por fase), não o teste.
 - Primeira variante de incerteza que melhora o log loss de posição na validação. O desvio único global (etapa 2)
   continua descartado.
+## H002: Elo unificado Série A + Série B (card cerebro-operacao#88, 2026-12-05) — rejeitada
+
+Notebook `notebooks/hipoteses/H002_elo_unificado_serie_a_b.ipynb`; resumo, premissas e o que não foi checado em
+`notebooks/hipoteses/INDEX.md`. Recém-chegados à A herdando a força relativa da Série B
+(`média de quem saiu + δ + β · desvio na B`) contra a produção (`média de quem saiu`). Dados de pesquisa local
+(`brasileirao_dataset@c12621a` + `openfootball@f51b2dc`). Desvio registrado antes de rodar: β e δ escolhidos na
+validação 2019–2021, porque a Série B começa em 2018; teste 2022–2025 só relatado.
+
+- Todo β > 0 piorou o log loss dos recém-chegados (rodadas 1–10) na validação.
+- O escolhido pela parcimônia (β = 0, δ = −25) piorou no teste: +0,00055 nos recém-chegados (IC 95% pareado
+  −0,0022 a +0,0033) e +0,00034 no global. O Brier de rebaixamento na rodada 10 também piorou (+0,001 no teste).
+- **Não adotar.** Não repetir: herdar o Elo da B por deslocamento relativo, ou só baixar o nível de quem sobe.
