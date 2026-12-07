@@ -4796,6 +4796,34 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   cenários do snapshot; a página não grava nada no Supabase (sem histórico central do jogo).
 - **Ajuste (2026-12-06)**: removido o controle manual de placar e minuto, a pedido do dono.
 
+## Externos de 2026 e pacote editorial/B2B (cards #27 e #86, 2026-12-06)
+
+Branch `feat/externos-2026-e-pacote-b2b`, a partir da `main`.
+
+- **#27, externos de 2026: pendente, `serie_a_2026.toml` não foi alterado.**
+  - Os hosts oficiais foram recusados nesta sessão, com uma tentativa cada, às 20:41Z de 2026-12-06:
+    - `agenciabrasil.ebc.com.br` e `www.cbf.com.br`: proxy com HTTP 403;
+    - `www.conmebol.com`: proxy com HTTP 403;
+    - pelo leitor web, os três falharam por DNS (`ENOTFOUND`).
+  - Falta confirmar:
+    - o campeão da Libertadores (final de 28/11/2026, Palmeiras × Estudiantes). Na `main`, `libertadores_champion`
+      ainda está vazio;
+    - campeão e vice da Copa do Brasil (final de 06/12/2026, Palmeiras × Grêmio).
+  - Nenhum resultado foi inferido de fonte não oficial.
+- **#86, pacote editorial/B2B**
+  - O que mudou:
+    - `src/brasileirao/exports/editorial_package.py`: gerador, validador por lista branca e gravador imutável;
+    - `tests/unit/test_editorial_package.py`: 20 testes com snapshot sintético;
+    - `docs/architecture/editorial-data-package.md`: especificação técnica e de licença.
+  - Evidência: `ruff check` e `ruff format --check` passaram no escopo do CI, `mypy` passou, e o `pytest` completo
+    está no PR.
+  - Limitações: nenhum snapshot real neste ambiente, então não houve pacote real gerado. A licença das duas camadas
+    está como `pending_owner_decision`. Nada foi publicado e nenhum workflow foi criado.
+- **Próximos responsáveis**
+  - Dono: liberar um host oficial ou informar o resultado com URL oficial (#27); decidir as licenças (#86).
+  - 03: atualizar o `[external]` e rodar `test_qualification.py` e `test_scenarios.py` quando houver fonte.
+  - 00 e 06: revisar o desenho do #86.
+  - 07: estender o G5 só depois do aceite.
 ## Widget embarcável `/embed/` para parceiros B2B (card #13, 2026-12-06)
 
 - **O que mudou**: `apps/web/embed/` (novo: `index.html`, `embed.js`, `embed.css`) e `docs/architecture/embed.md`.
