@@ -2,8 +2,8 @@
 
 Agente 00 com 02, 01, 04 e 06, 2026-12-07. Origem: H005b `APROVADA` (`notebooks/hipoteses/INDEX.md`,
 `docs/methodology/validation.md`), card [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93).
-**Nada disto está implementado.** `src/` não mudou; a implementação começa só depois da revisão do dono e das decisões
-abaixo.
+**Atualização (2026-12-07):** o dono aprovou a integração em motor único (site e priors), a partir de 2027. A decisão
+e a implementação estão em `docs/decisions/ADR-0022-sog-producao-2027.md`. O texto abaixo é a proposta original.
 
 ## O que entraria
 
