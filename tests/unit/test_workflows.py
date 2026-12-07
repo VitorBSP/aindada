@@ -283,3 +283,55 @@ def test_keepalive_runs_script_isolated() -> None:
 
 def test_keepalive_never_pushes() -> None:
     assert re.search(r"git (push|commit)", _text(KEEPALIVE)) is None
+
+
+# --- #96: arquivo pré-fechamento da ESPN, desligado por padrão ------------------------------------------------
+
+ESPN_PRECLOSE = ACTIVE / "espn-prefechamento.yml"
+
+
+def test_espn_preclose_job_only_starts_when_switched_on_or_dry_run() -> None:
+    job = _text(ESPN_PRECLOSE).split("\n  capture:\n", 1)[1]
+    assert (
+        "(vars.ESPN_PRECLOSE_ENABLED == 'on' || vars.ESPN_PRECLOSE_ENABLED == 'dry-run')" in job
+        and "github.ref == 'refs/heads/main'" in job
+    )
+
+
+def test_espn_preclose_has_no_workflow_level_permissions() -> None:
+    assert "\npermissions: {}\n" in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_job_never_writes_this_repository() -> None:
+    assert "    permissions:\n      contents: read\n    env:" in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_never_uploads_artifacts() -> None:
+    assert "actions/upload-" not in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_refuses_this_public_repository_as_store() -> None:
+    assert '[[ "$STORE_REPO" != "$GITHUB_REPOSITORY" ]]' in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_checks_the_store_is_private_before_cloning() -> None:
+    text = _text(ESPN_PRECLOSE)
+    assert text.index("--jq '.private'") < text.index("repository: ${{ vars.ESPN_PRECLOSE_STORE_REPO }}")
+
+
+def test_espn_preclose_store_steps_only_run_when_on() -> None:
+    steps = _text(ESPN_PRECLOSE).split("\n    steps:\n", 1)[1].split("\n      - ")
+    with_store = [step for step in steps if "ESPN_PRECLOSE_STORE_TOKEN" in step or "working-directory: store" in step]
+    assert with_store and all("if: env.MODE == 'on'" in step for step in with_store)
+
+
+def test_espn_preclose_dry_run_makes_no_espn_request() -> None:
+    assert '[[ "$MODE" == "dry-run" ]] && flags+=(--dry-run)' in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_runs_the_collector_module_isolated() -> None:
+    assert "python -I -m brasileirao.data_pipeline.espn_prefechamento" in _text(ESPN_PRECLOSE)
+
+
+def test_espn_preclose_cron_avoids_minute_zero_every_15_minutes() -> None:
+    assert re.findall(r'cron:\s*"([^"]+)"', _text(ESPN_PRECLOSE)) == ["7,22,37,52 * * * *"]

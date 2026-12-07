@@ -21,7 +21,7 @@ tabela abaixo só muda quando uma delas for ingerida com manifesto. Troca com o 
 | [CBF](https://www.cbf.com.br) | Tabela, súmulas, regulamentos (fonte oficial) | temporada corrente | site; sem API pública documentada | Termos do site **a verificar** (falha de TLS em 2026-10-27) | Regulamento 2026 usado para as regras. Nenhum programa lê o site (pendência 5 do ADR-0008, decidida pelo 00 em 2026-10-28): quem confere 2026 é o 01, com evidência pontual nas divergências (seção "Conferência local") |
 | [ge.globo](https://ge.globo.com/futebol/brasileirao-serie-a/) | Placar final e tabela (conferência) | temporada corrente | consulta manual no navegador, sem coleta automatizada | Conteúdo jornalístico protegido; usado só como evidência pontual, citando a URL | Evidência de correções manuais (`data/reference/manual_corrections.csv`, ignorado pelo git) |
 | [Wikipédia (pt)](https://pt.wikipedia.org) | Classificação e matriz de confrontos | por temporada | consulta manual | CC BY-SA 4.0 | Só conferência pontual; sem automação no pipeline. Na conferência de 2026 o wikitexto da página da Série A 2026 foi baixado uma vez (2026-10-28, `action=raw`) para ler a matriz de confrontos fora do repositório |
-| [ESPN](https://africa.espn.com/football/fixtures/_/league/bra.1) | Placar final, status e calendário por data; JSON público `site.api.espn.com/apis/site/v2/sports/soccer/{bra.1,eng.1,esp.1}/scoreboard` | temporada corrente | **fonte principal do placar ao vivo desde 2026-12-02 (decisão do dono)**: `scripts/update_live_scores.py --watch` lê o scoreboard e grava em `live_round_scores`; a football-data.org fica de reserva quando a ESPN falha. Antes: consulta pontual de páginas e modo sombra (`--shadow-espn`). `robots.txt` verificado em 2026-12-01 (`www.espn.com/robots.txt` bloqueia bots de IA; `site.api.espn.com/robots.txt` retornou 403) | `proprietaria-uso-nao-comercial`: conteúdo protegido; uso apenas para conferência pontual e modo sombra local (`Dados: ESPN`). Decisão do dono em 2026-12-02: usar no placar ao vivo provisório (não nos snapshots, ratings ou histórico), com crédito "Dados ao vivo: ESPN" e risco de termos de uso e bloqueio assumido; medição da rodada 38 mostrou a football-data gratuita 11–20 min atrás nos gols. Decisão do dono em 2026-12-07 (chat, card #93): `SHOT`/`SOG` por atleta do `summary` autorizados **só para pesquisa e cálculo interno do modelo**, sem redistribuição de dados brutos (que ficam em `data/raw/espn_shots/`, fora do Git), mesmo precedente da decisão de 2026-12-02; termos da ESPN continuam não lidos | Evidência das divergências da conferência de 2026 e telemetria comparativa em modo sombra (`--shadow-espn`) |
+| [ESPN](https://africa.espn.com/football/fixtures/_/league/bra.1) | Placar final, status e calendário por data; JSON público `site.api.espn.com/apis/site/v2/sports/soccer/{bra.1,eng.1,esp.1}/scoreboard` | temporada corrente | **fonte principal do placar ao vivo desde 2026-12-02 (decisão do dono)**: `scripts/update_live_scores.py --watch` lê o scoreboard e grava em `live_round_scores`; a football-data.org fica de reserva quando a ESPN falha. Antes: consulta pontual de páginas e modo sombra (`--shadow-espn`). `robots.txt` verificado em 2026-12-01 (`www.espn.com/robots.txt` bloqueia bots de IA; `site.api.espn.com/robots.txt` retornou 403) | `proprietaria-uso-nao-comercial`: conteúdo protegido; uso apenas para conferência pontual e modo sombra local (`Dados: ESPN`). Decisão do dono em 2026-12-02: usar no placar ao vivo provisório (não nos snapshots, ratings ou histórico), com crédito "Dados ao vivo: ESPN" e risco de termos de uso e bloqueio assumido; medição da rodada 38 mostrou a football-data gratuita 11–20 min atrás nos gols. **Decisão do dono em 2026-12-07** (cards #93 e #96): usar também o `summary` (`SHOT`/`SOG` em `rosters[].stats`, `pickcenter` e `rosters`) **exclusivamente para pesquisa, monitoramento interno e cálculo de features/modelo interno**, com o risco dos termos `[não lido]` assumido pelo dono; continua proibida qualquer redistribuição de dados brutos ou por jogo da ESPN em pacote externo (o `editorial_package.py` do #86 só aceita colunas da lista branca, sem campo da ESPN). Ver "Decisões do dono" abaixo | Evidência das divergências da conferência de 2026 e telemetria comparativa em modo sombra (`--shadow-espn`) |
 | [Football-Data.co.uk](https://www.football-data.co.uk) | Resultados e odds de fechamento (arquivo BRA) | 2012+ | download CSV | "My data is free", sem licença declarada | Benchmark de odds local (etapa 3). Não é fonte publicada |
 | [openfootball](https://github.com/openfootball/south-america) | Resultados | 2018–2026 | GitHub | CC0 declarado, mas o Brasil recente vem do football-data.org | Descartado para publicação (ADR-0008) |
 | API-Football | — | a verificar | — | proíbe revenda; termos não lidos (403) | Descartada |
@@ -380,4 +380,30 @@ Até haver decisão, 2026 segue com a ordem imputada (ADR-0010, Decisão 1).
   só dentro dela).
 - Série A: Bragantino, Corinthians e Vasco entram por `crests_provenance_serie_a.json`; os outros 17 seguem
   `crests_provenance.json` (domínio público).
+
+## Decisões do dono
+
+### ESPN `summary` para pesquisa e modelo interno (2026-12-07)
+
+- **Decisão** (dono do produto, 2026-12-07): a ESPN pode ser usada, pelo `summary` de cada jogo (`SHOT`/`SOG` em
+  `rosters[].stats`, `pickcenter` e `rosters`), **exclusivamente** para:
+  1. pesquisa (notebooks H004, H004b e seguintes);
+  2. monitoramento interno (arquivo pré-fechamento do #96);
+  3. cálculo de features e do modelo interno.
+- **Risco assumido pelo dono**: os termos de uso da ESPN/Disney continuam `[não lido]`. Os hosts dos termos foram
+  recusados pelo proxy em 2026-12-04, e a leitura está delegada ao dono, de outra máquina (AGENTS.md).
+- **Continua proibido**:
+  - redistribuir dados brutos, ou por jogo, da ESPN em qualquer pacote externo. O pacote editorial/B2B (#86,
+    `src/brasileirao/exports/editorial_package.py`) fica bloqueado para campos da ESPN pela lista branca e por
+    `FORBIDDEN_FIELDS`;
+  - incluir campo da ESPN no pacote de priors da ponte (`VitorBSP/duckai-match-priors`), que mantém o mesmo bloqueio
+    de campos de terceiros;
+  - publicar odds da ESPN no site, no repositório público ou em artefato do Actions;
+  - versionar o JSON bruto. Ele fica em `data/raw/` (ignorado) ou no repositório privado de capturas do #96.
+- **O que a decisão não muda**:
+  - o placar ao vivo provisório segue a decisão de 2026-12-02;
+  - snapshots, ratings e histórico **publicados** continuam sem ESPN (ADR-0008);
+  - feature de modelo **publicado** derivada da ESPN exige ADR próprio antes de entrar.
+- **Mesmo padrão** da decisão de 2026-12-02: uso declarado, crédito "Dados: ESPN" quando houver exibição interna,
+  risco de bloqueio assumido.
 

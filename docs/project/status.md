@@ -5155,3 +5155,37 @@ A branch foi atualizada com `origin/main` por merge. Os conflitos ficaram só em
   - `ruff` e `mypy` sem erros.
   - `pytest tests/unit/test_match_priors.py tests/unit/test_evidence_package.py`: 66 passaram.
 - **Próximo responsável:** o 06 revisa o PR, e o CI oficial roda no PR.
+
+## Workflow do arquivo pré-fechamento da ESPN, desligado (card #96, 2026-12-07)
+
+Branch `feat/decisoes-espn-riot-e-workflow-96`, criada a partir da `main` em `731b9de`.
+
+**O que mudou**
+- `.github/workflows/espn-prefechamento.yml`, com espelho em `infrastructure/github-workflows/`:
+  - roda a cada 15 min e chama `python -I -m brasileirao.data_pipeline.espn_prefechamento`;
+  - o interruptor `ESPN_PRECLOSE_ENABLED` vem ausente, o que equivale a `off`; os outros valores são `dry-run` e `on`;
+  - com `on`, só grava num repositório privado, conferido pela API, e recusa este repositório público;
+  - nunca envia artefato.
+- `espn_prefechamento.py`:
+  - `CalendarMatch.round`;
+  - `plan_captures`, que agenda C1 (24 h antes), C2 (90 min antes), C3 (45 min antes de cada jogo) e C4 (3 h depois do último), com janela de atraso e sem repetir captura;
+  - `calendar_from_predictions`, `captured_ids` e a CLI `main` com `--dry-run` e `--summary`. O resumo traz só contagens.
+- Testes novos: 15 em `test_espn_prefechamento.py` e 10 em `test_workflows.py`.
+
+**Evidência**
+- `ruff` e `mypy` sem erros.
+- `pytest`: 1404 passaram e 6 foram pulados. `test_supabase_sync.py` ficou de fora porque falta o `httpx`.
+
+**Limitações**
+- O `dry-run` real não rodou neste ambiente: o proxy recusou o `github.io` (403, uma tentativa).
+- O repositório privado de destino e o token ainda não existem; a escolha é do dono.
+- Os termos da ESPN continuam `[não lido]`. O uso interno está autorizado pela decisão do dono de 2026-12-07, registrada no catálogo.
+
+**Próximos responsáveis**
+- Dono: criar o destino privado e o token, e ligar o interruptor na R1/2027 seguindo o roteiro em `docs/data-sources/espn-prefechamento-coletor.md`.
+- 06: revisar o PR.
+- 07: acompanhar a primeira execução com `dry-run`.
+- **Fusão com o PR #42 (2026-12-07):** outra sessão abriu o PR #42 na mesma branch, com o mesmo escopo. Por decisão do dono, as duas versões foram fundidas por merge, sem force-push.
+  - Ficaram deste registro: o workflow com agenda automática e destino privado, a CLI do módulo e os testes.
+  - Saíram `infrastructure/scripts/espn_preclose_capture.py` e os 5 testes do #42. A versão do #42 só rodava por disparo manual e gravava em `$RUNNER_TEMP`, que é apagado no fim do job, então a captura se perdia.
+  - O catálogo e o ADR-0017 ficaram com um texto só. O parecer da Riot entra como **declarado** pelo dono, com as políticas em `[não lido]`, e não como revisão verificada.
