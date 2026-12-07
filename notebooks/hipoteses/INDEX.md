@@ -17,6 +17,7 @@ pesquisa não entram nos notebooks (decisão B1).
 | H004b | Finalizações `SHOT`/`SOG` pela soma por atleta (`rosters`), coerência com placar e aliases | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **PRECISA_REFINO** (100% cobertura 1.900/1.900; alias "Athletico Paranaense" corrigido no PR #35; termos ESPN `[não lido]`) | [`H004b_shot_sog_soma_atletas.ipynb`](H004b_shot_sog_soma_atletas.ipynb) |
 | H005 | Médias com decaimento de `SHOT`/`SOG` feitas e sofridas (soma por atleta da ESPN, até a véspera) no modelo de gols | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **REJEITADA** pela regra pré-registrada (desempate levou à variante sem ganho); sinal informativo forte em SOG com meia-vida 5 (teste 1X2 −0,0024, IC inteiro abaixo de 0) → propõe H005b | [`H005_xg_proxy_shot_sog.ipynb`](H005_xg_proxy_shot_sog.ipynb) |
 | H005b | `SOG` feito e sofrido (soma por atleta da ESPN, meias-vidas próprias) no modelo de gols, medido em 1X2, placar, clean sheet e xG para os priors do Cartola | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **APROVADA** (`h_for` = 3, `h_against` = 8; teste 1X2 −0,0024 com IC abaixo de 0; SG casa e fora melhores). Diagnóstico: SG em casa ainda 1,9 p.p. acima do observado no teste (precisa de ajuste). `src/` intacto até a revisão do dono | [`H005b_sog_para_cartola.ipynb`](H005b_sog_para_cartola.ipynb) |
+| H007 | Mando variável por período (médias da liga com decaimento), por clube (com encolhimento) e no Elo (20/35), sobre o modelo com SOG (3, 8), para corrigir o SG do mandante | [cerebro-operacao#92](https://github.com/VitorBSP/cerebro-operacao/issues/92) | **REJEITADA**: nenhuma das 21 variantes ganhou mais de 0,001 na soma do log loss do SG na validação (melhor −0,0002); no teste, o viés do SG do mandante cai no máximo 0,5 p.p. | [`H007_mando_variavel_sg.ipynb`](H007_mando_variavel_sg.ipynb) |
 
 ## H002 — Elo unificado Série A + Série B (2026-12-05)
 
@@ -298,3 +299,60 @@ pesquisa não entram nos notebooks (decisão B1).
   - o teste cego: 2019–2025 e 2026 já tinham sido vistos no H005;
   - o efeito no MitaAI (#62): o ganho no SG por jogo é pequeno (−0,0005 a −0,0012 de log loss), e o impacto na pontuação
     do Cartola não foi medido.
+
+## H007 — Mando variável por período e por clube, sobre SOG (3, 8) (2026-12-07)
+
+- **Hipótese**: o SG do mandante superestimado no H005b (37,9% × 36,0% no teste) vem de um mando de campo que não
+  acompanha o período (queda recente do fator casa, jogos sem público em 2020–2021) ou o clube. Variáveis de mando
+  calculadas só com jogos de datas anteriores corrigem o SG sem piorar 1X2 e placar.
+- **Pré-registro**: commit `026d9c9`, antes de rodar. **Ressalva de origem**: a pergunta nasceu do teste do H005b; a
+  escolha continua só na validação, mas o teste não é cego para ela.
+- **Grade (21 variantes) sobre a linha de base SOG (3, 8)**: A — log das médias com decaimento da liga dos gols do
+  mandante e do visitante, meia-vida `H` ∈ {190, 380, 760} jogos; B — vantagem de mando do mandante (saldo em casa −
+  saldo fora, com decaimento `h` ∈ {19, 38} jogos e encolhimento `k` ∈ {10, 30}); C — mando do Elo em {20, 35} pontos
+  (produção 50, a ponta de baixo da grade original); A + B — 12 combinações.
+- **Seleção** (validação 2013–2018): elegíveis com 1X2 e placar até 0,001 piores que a base; objetivo, a menor soma do
+  log loss do SG em casa e fora; parcimônia de 0,001 contra a base.
+- **Sanidades**: a linha de base reproduz o H005b (teste 1X2 1,01855; placar 2,73205); as variáveis de mando são
+  idênticas recalculadas com o gold truncado na data do jogo (25 jogos × 2 famílias, diferença 0,0). Notebook sem
+  identificadores de clube (decisão B1).
+- **Resultado**: 10 de 21 variantes elegíveis; a melhor no SG (A, `H` = 190) ganhou só 0,0002 na validação. **Veredito
+  REJEITADA**: a seleção ficou com a linha de base SOG (3, 8). O mando do Elo em 20 ou 35 pontos não muda nada
+  (±0,0001).
+
+| Período | Métrica | Produção | SOG (3, 8) | A, `H` = 190 (melhor SG, informativo) |
+|---|---|---|---|---|
+| Validação 2013–18 | log loss 1X2 / placar | 1,01303 / 2,72375 | 1,01320 / 2,71953 | 1,01325 / 2,72002 |
+| Validação 2013–18 | SG casa: Brier / log loss / previsto × observado | 0,23793 / 0,66850 / 37,8% × 40,7% | 0,23764 / 0,66799 / 38,7% × 40,7% | 0,23767 / 0,66807 / 38,8% × 40,7% |
+| Validação 2013–18 | SG fora: Brier / log loss / previsto × observado | 0,17150 / 0,52469 / 21,7% × 22,5% | 0,17117 / 0,52375 / 23,0% × 22,5% | 0,17106 / 0,52344 / 22,6% × 22,5% |
+| Teste 2019–25 | log loss 1X2 / placar | 1,02093 / 2,73443 | 1,01855 / 2,73205 | 1,01890 / 2,73200 |
+| Teste 2019–25 | SG casa: Brier / log loss / previsto × observado / ECE | 0,22803 / 0,64797 / 37,3% × 36,0% / 2,07 p.p. | 0,22780 / 0,64750 / 37,9% × 36,0% / 1,99 p.p. | 0,22780 / 0,64752 / 37,6% × 36,0% / 2,10 p.p. |
+| Teste 2019–25 | SG fora: Brier / log loss / previsto × observado / ECE | 0,17368 / 0,52711 / 23,9% × 23,3% / 1,56 p.p. | 0,17310 / 0,52591 / 24,2% × 23,3% / 0,84 p.p. | 0,17301 / 0,52566 / 24,0% × 23,3% / 0,85 p.p. |
+| Teste 2019–25 | xG casa / fora: previsto × observado | 1,414 / 0,967 × 1,403 / 1,003 | 1,402 / 0,953 × 1,403 / 1,003 | 1,409 / 0,960 × 1,403 / 1,003 |
+| Teste 2019–25 | IC 95% pareado vs SOG (3, 8): soma do SG / 1X2 | — | — | −0,0002 (−0,0008 a +0,0003) / +0,0004 (−0,0001 a +0,0008) |
+| 2026 | 1X2 / placar / SG casa / SG fora (log loss) | 1,00851 / 2,80110 / 0,60508 / 0,46167 | 1,00581 / 2,79815 / 0,60434 / 0,46021 | 1,00741 / 2,79814 / 0,60415 / 0,46105 |
+| 2020–21 (sem público) | log loss 1X2 / placar | 1,04113 / 2,72575 | 1,03736 / 2,71973 | 1,03750 / 2,72003 |
+| 2020–21 (sem público) | SG casa: previsto × observado / xG fora previsto × observado | 38,1% × 36,4% / 0,948 × 1,009 | 39,3% × 36,4% / 0,919 × 1,009 | 39,2% × 36,4% / 0,921 × 1,009 |
+
+- **Leitura**:
+  1. O viés do SG do mandante não é de mando de campo que um termo de período ou de clube corrija. No teste, a melhor
+     variante (A + B, `H` = 760, `h` = 19, `k` = 10, informativa) só traz o SG em casa de 37,9% para 37,6%.
+  2. O viés existe em todo o teste, mas é maior em 2019 (+3,0 p.p.) e em 2020–2021 (+2,8 p.p., sem público) e menor em
+     2022–2025 (+1,1 p.p.; o gol do visitante 0,987 previsto × 1,020 observado). Na validação 2013–2018 ele tem o sinal
+     oposto (SG em casa abaixo do observado). Parece um desvio de nível do gol do visitante entre períodos, que o
+     intercepto treinado em 10 temporadas segue com atraso.
+  3. O mando do Elo abaixo de 50 não muda nada: o mando que importa para os gols está no intercepto das regressões e
+     no efeito de mando do ataque/defesa, não no Elo.
+- **Próximo passo sugerido** (hipótese nova, a pré-registrar): recalibrar só o nível (interceptos) do modelo de gols
+  com as temporadas mais recentes, ou com peso que decai por temporada, mantendo os coeficientes das 10 temporadas.
+  O "peso decrescente por temporada" já foi descartado antes para o 1X2; aqui a métrica seria o SG e o viés de nível.
+- **O que assumi**:
+  - que a soma de log loss do SG em casa e fora é o objetivo certo para o Cartola (não foi medido na pontuação);
+  - que as médias da liga e o saldo por clube capturam o mando sem informação de público (o card pedia indicador "sem
+    público" só se a informação era pública antes do jogo; não foi montado);
+  - que a base de pesquisa equivale à de publicação e que a ESPN segue a autorização de 2026-12-07.
+- **O que não chequei**:
+  - indicador explícito de jogos sem público em 2020–2021 (precisa de fonte datada);
+  - mando por altitude e distância de viagem (`sinais-contextuais.md`);
+  - recalibração do nível do modelo de gols (proposta acima);
+  - mais sementes ou reamostragem por temporada: os ICs são pareados por jogo.

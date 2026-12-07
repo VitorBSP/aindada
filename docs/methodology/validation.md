@@ -794,3 +794,16 @@ H005: todas as meias-vidas têm a mesma complexidade e a parcimônia vale só co
   que muda com o tempo).
 - `src/` não mudou. Desenho de integração em `docs/methodology/h005b-integracao-proposta.md`, à espera da revisão do
   dono e de decisão sobre o uso das finalizações da ESPN em probabilidades publicadas.
+
+## H007: mando variável por período e por clube, sobre SOG (3, 8) (card cerebro-operacao#92, 2026-12-07) — rejeitada
+
+Notebook `notebooks/hipoteses/H007_mando_variavel_sg.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`. Pré-registro
+`026d9c9`. 21 variantes sobre a linha de base do H005b: médias da liga com decaimento (A), mando por clube com
+encolhimento (B), mando do Elo em 20 e 35 pontos (C) e A + B. Escolha pela soma do log loss do SG na validação.
+
+- Nenhuma variante ganhou mais de 0,001 na validação (melhor −0,0002): **rejeitada**; a linha de base continua SOG (3, 8).
+- Teste 2019–2025: o SG do mandante continua acima do observado (37,9% × 36,0%); a melhor variante informativa só o
+  traz a 37,6%. O mando do Elo abaixo de 50 não muda o resultado (±0,0001).
+- O viés é maior em 2019 (+3,0 p.p.) e em 2020–2021 sem público (+2,8 p.p.), menor em 2022–2025 (+1,1 p.p.), e tem sinal
+  oposto em 2013–2018: desvio de nível do gol do visitante entre períodos. Não repetir: termo de mando por período ou
+  por clube como correção do SG. Próximo passo sugerido: recalibrar o nível (interceptos) com temporadas recentes.
