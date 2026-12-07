@@ -1,12 +1,183 @@
-# Índice de hipóteses e testes
+# Índice de hipóteses
 
-Um notebook por hipótese ou teste, em `notebooks/hipoteses/H<NNN>_<slug>.ipynb`, com card do Kanban
-(`VitorBSP/cerebro-operacao`), versão dos dados, commit e semente, protocolo walk-forward, tabela antes × depois,
-veredito (`APROVADA`, `REJEITADA` ou `PRECISA_REFINO`), "O que assumi" e "O que não chequei".
+Protocolo (dono do produto, 2026-12-05): um notebook reproduzível por hipótese em
+`notebooks/hipoteses/H<NNN>_<slug>.ipynb`, com card, versão dos dados, commit e semente, walk-forward sem
+vazamento, tabela antes × depois e veredito `APROVADA`, `REJEITADA` ou `PRECISA_REFINO`. Os dados ficam fora do
+git (`data/raw/`, `data/silver/`, `data/gold/`). Para reproduzir, refaça a ingestão indicada no notebook com o
+mesmo commit e confira os SHA-256 da célula de proveniência. Identificadores de clube ou de jogo da base de
+pesquisa não entram nos notebooks (decisão B1).
 
-| Id | Hipótese | Cards | Veredito | Notebook | Data |
+| ID | Hipótese | Card | Veredito | Notebook |
+|---|---|---|---|---|
+| H001 | Contrato de priors e piloto pré-fechamento ESPN (na branch `plan/fase-0-entressafra`) | [cerebro-operacao#71](https://github.com/VitorBSP/cerebro-operacao/issues/71), [#96](https://github.com/VitorBSP/cerebro-operacao/issues/96) | **PRECISA_REFINO** | `H001_contrato_priors_e_piloto_espn_prefechamento.ipynb` |
+| H002 | Elo unificado Série A + Série B para promovidos e rebaixados | [cerebro-operacao#88](https://github.com/VitorBSP/cerebro-operacao/issues/88) | **REJEITADA** | [`H002_elo_unificado_serie_a_b.ipynb`](H002_elo_unificado_serie_a_b.ipynb) |
+| H003 | Incerteza de força por clube (variância tipo Kalman) para calibrar a faixa de 90% | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **PRECISA_REFINO** | [`H003_incerteza_elo_kalman.ipynb`](H003_incerteza_elo_kalman.ipynb) |
+| H003b | Refino do H003: entressafra separada do ruído na temporada e cobertura exigida também nas rodadas 1–12 | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **PRECISA_REFINO** | [`H003b_incerteza_kalman_refino.ipynb`](H003b_incerteza_kalman_refino.ipynb) |
+| H004 | Cobertura de `totalShots`/`shotsOnTarget` por time no `summary` da ESPN (2022–2026) | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **REJEITADA** (88,95% em 2025 por zeros falsos; soma por atleta cobre 100%) | [`H004_cobertura_shot_sog_espn.ipynb`](H004_cobertura_shot_sog_espn.ipynb) |
+| H004b | Finalizações `SHOT`/`SOG` pela soma por atleta (`rosters`), coerência com placar e aliases | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **PRECISA_REFINO** (100% cobertura 1.900/1.900; alias "Athletico Paranaense" corrigido no PR #35; termos ESPN `[não lido]`) | [`H004b_shot_sog_soma_atletas.ipynb`](H004b_shot_sog_soma_atletas.ipynb) |
+
+## H002 — Elo unificado Série A + Série B (2026-12-05)
+
+- **Hipótese**: na virada de temporada, quem sobe para a A entra com
+  `média de quem saiu + δ + β · (rating na B − média dos que subiram, na B)` (Elo, ataque e defesa; δ só no Elo),
+  em vez de só `média de quem saiu` (produção). A B recebe a mesma regra para quem cai da A.
+- **Dados**: Série A `brasileirao_dataset@c12621ae86c9` (pesquisa local, 9.545 jogos 2003–2026, gold SHA-256
+  `2bdcddfd…b431f`). Série B `openfootball@f51b2dcf5e0f` (CC0, hashes fixados em
+  `data/reference/serie_b_source_pins.json`), 2018–2024 completas e 2025 com 57 de 380 jogos (silver SHA-256
+  `2e82a74b…24998`). Modelo `cmp-elo-ad-0.3.0` (A) e `serie-b-0.2.0` (B). Sementes: bootstrap 2027; simulações 7 e
+  11 (10.000 cada). Código: `notebooks/hipoteses/h002_elo_unificado.py`.
+- **Protocolo**: hiperparâmetros existentes congelados (escolhidos em 2013–2018). **Desvio registrado antes de
+  rodar**: como a Série B só existe a partir de 2018, β e δ foram escolhidos na validação **2019–2021** e o teste
+  **2022–2025** foi só relatado; 2026 vai à parte (B 2025 incompleta). Treino do modelo de gols com as 10
+  temporadas anteriores, features online com o estado da véspera, sanidade: β = 0 e δ = 0 reproduzem as features
+  de produção com diferença 0,0 nos 9.545 jogos.
+- **Resultado** (log loss 1X2; Brier com ratings fixos, rodada 10):
+
+| Período | Métrica | n | Produção | Melhor da validação (β=0, δ=−50) | Δ |
 |---|---|---|---|---|---|
-| H004 | O `summary` da ESPN traz `totalShots` e `shotsOnTarget` por time em ≥ 95% dos jogos encerrados de cada temporada 2022–2026, com nomes mapeáveis para `club_id`, ausente nulo e alcance até 2013–2018 | #93 | `REJEITADA` pela regra fixada antes: a leitura por time cobre 95,00% (2022), 95,00% (2023), 97,63% (2024), **88,95% (2025)** e 100% (2026). A falha vem da fonte, que grava 0 quando falta o boxscore; o coletor anula esse zero. Achado não pré-registrado: a soma por atleta (`SHOT`/`SOG`) cobre 100%, mas diverge do total do time em 2022–2024 (proposta H005). Faltam 2 aliases no cadastro (`america-mg`, `atletico-go`); amostra de 2013 e 2016 com 100% | [`H004_cobertura_shot_sog_espn.ipynb`](H004_cobertura_shot_sog_espn.ipynb) | 2026-12-06 |
-| H004b | A soma por atleta (`SHOT`/`SOG` em `rosters`) entrega finalizações dos dois times em ≥ 95% dos jogos de 2022–2026, com 100% dos nomes mapeados, ausente nulo, um jogo por `match_key` (adiados incluídos) e coerência com o placar | #93 | `PRECISA_REFINO`: C1 1.900/1.900 jogos (não cego, visto no H004); C3 sem nulo nem zero falso; C4 380 `match_key` por temporada, com os 3 adiados de 2026 resolvidos; C5 placar fecha em 99,95%, SOG ≥ gols e SHOT ≥ SOG em 100%. **C2 falha**: o `summary` escreve "Athletico Paranaense" (2022–2024, 2026), fora do cadastro e dos 2 aliases novos. Só pesquisa: termos da ESPN `[não lido]` | [`H004b_shot_sog_soma_atletas.ipynb`](H004b_shot_sog_soma_atletas.ipynb) | 2026-12-06 |
+| Validação 2019–21 | log loss recém-chegados R1–10 | 111 | 0,98336 | 0,98215 | −0,00121 |
+| Validação 2019–21 | log loss global | 1.140 | 1,02061 | 1,02136 | +0,00075 |
+| Teste 2022–25 | log loss recém-chegados R1–10 | 145 | 1,04491 | 1,04614 | +0,00122 |
+| Teste 2022–25 | log loss global | 1.520 | 1,02117 | 1,02181 | +0,00064 |
+| 2026 (B 2025 incompleta) | log loss recém-chegados R1–10 | 37 | 1,07371 | 1,07507 | +0,00136 |
+| Validação 2019–21 | Brier rebaixamento R10 | 3 temp. × 2 sementes | 0,11280 | 0,11764 | +0,00485 |
+| Teste 2022–25 | Brier rebaixamento R10 | 4 temp. × 2 sementes | 0,13357 | 0,13458 | +0,00101 |
 
-O H001 (cards #71 e #96) está na branch `plan/fase-0-entressafra`; a linha entra quando as duas branches se juntarem.
+  Escolhido pela regra de parcimônia: β = 0, δ = −25. No teste, piorou os recém-chegados em +0,00055 (IC 95%
+  pareado −0,0022 a +0,0033) e o global em +0,00034.
+- **Leitura**:
+  1. **A informação da Série B não ajudou.** Na validação, todo β > 0 piorou os recém-chegados, de forma monótona
+     (β = 1 com δ = 0: +0,0064). Saber quem foi campeão ou 4º da B não melhorou a previsão dos jogos deles na A.
+  2. O único sinal foi de **nível** (δ < 0, recém-chegados um pouco mais fracos que a média de quem caiu). Ele
+     apareceu na validação, inverteu no teste e piorou o Brier de rebaixamento nos dois períodos. É ruído de
+     amostra pequena (cerca de 35 jogos por temporada).
+- **Veredito**: **REJEITADA** pela regra fixada antes do teste. A produção segue intacta: nenhum arquivo de
+  `src/` mudou.
+- **Impacto no MitaAI (#81, cold-start R1–R5)**: nenhum. O contrato de `duckai-match-priors` não muda e não há
+  prior novo a publicar. A informação útil para o #81 é negativa: o Elo da B, levado para a A dessa forma, não
+  melhora as rodadas iniciais. O cold-start do MitaAI deve partir das probabilidades do Ainda Dá como estão.
+- **O que assumi**:
+  - que `brasileirao_dataset@c12621a` equivale à fonte de publicação para 2003–2025. A conferência registrada no
+    catálogo mostra 2003–2023 idênticos; 2024–2026 não foram conferidos nesta execução. O log loss global de teste
+    2019–2025 da linha de base aqui (1,0209) difere um pouco do publicado (1,0213, Kaggle v18 + football-data);
+  - que a forma da regra (deslocamento relativo à média dos que subiram, mesmo β para Elo e ataque/defesa, Série B
+    com os parâmetros `serie-b-0.2.0`) representa bem a ideia de "Elo unificado". Sem jogos entre divisões, a
+    diferença de nível entre A e B não é identificável pelos dados, por isso ficou como δ;
+  - que rodadas 1–10 e "recém-chegado = não estava na A no ano anterior" capturam o efeito procurado;
+  - que 2 sementes × 10.000 simulações bastam para comparar o Brier, com números aleatórios comuns entre as
+    configurações.
+- **O que não chequei**:
+  - variantes de forma: β separado para Elo e para ataque/defesa, um K maior para recém-chegados nas primeiras
+    rodadas, uso de mais de uma temporada da B, regressão diferente para quem sobe;
+  - o lado da Série B (previsão dos rebaixados da A dentro da B). A regra foi aplicada, mas não foi avaliada;
+  - 2026 com a Série B 2025 completa (Wikipédia bloqueada nesta sessão);
+  - os jogos dos recém-chegados depois da rodada 10 e o Brier de rebaixamento em outras rodadas;
+  - mais sementes no Brier e a sensibilidade à grade (δ além de ±50, β entre 0 e 0,25).
+
+## H003 — Incerteza de força por clube, variância tipo Kalman (2026-12-06)
+
+- **Hipótese**: cada clube recebe uma força latente `s_i ~ N(0, P_i)`, fixa na temporada simulada (escala log dos
+  gols), com `P ← P + q²` na entressafra (recém-chegado `P ← k · (q² + média da liga)`) e `P ← 1/(1/P + 1/r²)` a
+  cada jogo encerrado. Objetivo: levar a cobertura do intervalo de 90% dos pontos a 88%–92% sem piorar o log loss
+  de posição em mais de 0,001.
+- **Dados e versões**: `brasileirao_dataset@c12621ae86c9` (pesquisa local, gold SHA-256 `2bdcddfd…b431f`),
+  modelo `cmp-elo-ad-0.3.0` (ratings fixos, dispersão de gols), regras de 2026 como molde, 2.000 simulações por
+  checkpoint, sementes 7 (todas as configurações, números aleatórios comuns) e 11 (conferência no teste). Grade e
+  critério pré-registrados no commit `4e5da81`, antes da execução. Código: `notebooks/hipoteses/h003_incerteza_kalman.py`.
+- **Protocolo**: checkpoints em **todas** as rodadas 1–37; escolha na validação 2013–2018 (222 checkpoints),
+  teste 2019–2025 só relatado (259), 2026 à parte (37). Sanidades: estados idênticos aos de `build_state_as_of`
+  (diferença 0,0); variância zero e desvio constante idênticos à produção (posições e pontos iguais).
+- **Escolhido na validação** (faixa 88–92% e menor log loss): q = 0,06, r = 0,25, k = 1 (desvio médio 0,046 na
+  escala log dos gols, cerca de 0,08 no começo da temporada e 0,06 no fim).
+
+| Período | Métrica | Produção | Escolhido | Δ |
+|---|---|---|---|---|
+| Validação 2013–18 | cobertura IC 90% | 86,24% | 88,11% | +1,87 p.p. |
+| Validação 2013–18 | log loss de posição | 2,2173 | 2,2104 | −0,0069 |
+| Teste 2019–25 (s7) | cobertura IC 90% | 82,95% | 84,27% | +1,32 p.p. |
+| Teste 2019–25 (s7) | log loss de posição | 2,1780 | 2,1617 | −0,0163 |
+| Teste 2019–25 (s7) | Brier título / G4 / rebaixamento | 0,0267 / 0,0695 / 0,0908 | 0,0267 / 0,0693 / 0,0900 | −0,0001 / −0,0003 / −0,0007 |
+| Teste 2019–25 (s11) | cobertura / log loss de posição | 83,03% / 2,1772 | 84,31% / 2,1664 | +1,28 p.p. / −0,0109 |
+| 2026 (s7) | cobertura / log loss de posição | 82,84% / 2,2515 | 84,59% / 2,2358 | +1,75 p.p. / −0,0156 |
+| Teste, rodadas 1–12 | cobertura | 77,98% | 80,24% | +2,26 p.p. |
+| Teste, rodadas 26–37 | cobertura | 90,54% | 90,95% | +0,41 p.p. |
+
+- **Veredito**: **PRECISA_REFINO** pela regra pré-registrada. Tudo melhora no teste (cobertura, log loss de
+  posição, os três Brier, nas duas sementes e em 2026), mas a cobertura do teste (84,3%) não entra na faixa de
+  88–92%. A produção segue intacta: nenhum arquivo de `src/` mudou.
+- **Leitura**:
+  1. Pela primeira vez, uma incerteza extra **melhora** o log loss de posição na validação (−0,007; com o desvio
+     único, todas as variantes pioravam). O desvio que diminui com os jogos é o que faz a diferença.
+  2. A validação preferiu variância que encolhe rápido (r = 0,25). Na grade inteira do teste (informativa, não
+     decide nada), as configurações com r = 1 (incerteza que encolhe devagar) entram na faixa (88%–90%) com log
+     loss ainda melhor (2,142–2,145). É o mesmo padrão já visto: 2019–2025 é menos previsível que 2013–2018.
+  3. A falta de cobertura está no começo da temporada (78%–80% nas rodadas 1–12); no fim, ela já fica em ~91%.
+- **Refino sugerido** (critério a pré-registrar antes de rodar de novo): escolher r e q numa validação mais
+  recente (por exemplo, origem móvel com todas as rodadas, que agora tem amostra para isso), ou uma restrição
+  de cobertura por fase da temporada, ou um r próprio para a entressafra. Escolher r = 1 olhando o teste
+  violaria o protocolo.
+- **O que assumi**:
+  - que a base de pesquisa equivale à de publicação (as métricas de produção aqui, 82,95% e 2,1780 no teste com
+    todas as rodadas, ficam perto das publicadas com 3 checkpoints: 83,1% e 2,2411; os checkpoints diferem);
+  - que a força latente na escala log dos gols, fixa na temporada simulada, representa o erro do rating (a mesma
+    hipótese do `strength_sd` já existente) e que a recursão usa a contagem de jogos, não os resultados;
+  - que 2.000 simulações por checkpoint bastam, porque a média sobre 222 e 259 checkpoints com números aleatórios
+    comuns reduz o ruído (a semente 11 confirma o sinal no teste);
+  - que as regras de 2026 servem de molde para todas as temporadas (como no backtest de produção).
+- **O que não chequei**:
+  - a combinação com ratings dinâmicos na simulação (a produção usa fixos);
+  - um intervalo de confiança formal entre temporadas (reamostragem por temporada) para o ganho de log loss;
+  - o efeito da incerteza sobre as vagas continentais e a Sul-Americana (só título, G4 e rebaixamento);
+  - as outras competições (Série B, ligas europeias), onde a cobertura também fica abaixo de 90%;
+  - o custo em produção (tempo de simulação com a incerteza por clube): não medido.
+
+## H003b — Refino do H003: entressafra × ruído na temporada (2026-12-06)
+
+- **Hipótese**: variância da força latente por clube com três parâmetros: `s_off` (somado na entressafra; recém-chegado
+  recebe `s_off² + média da liga`), `r` (ruído de cada jogo, que reduz `P`) e `q_round` (ruído somado depois de cada
+  jogo: a força real também muda na temporada). `q_round = 0` reproduz o H003; `s_off = q_round = 0`, a produção.
+- **Critério novo** (pré-registrado no commit `8236996`, antes da execução): seleção na validação 2013–2018 exigindo
+  cobertura em 88–92% **no geral e nas rodadas 1–12**; para `APROVADA` no teste, cobertura geral em 88–92% nas
+  sementes 7 e 11, rodadas 1–12 em 85–95%, log loss de posição e Brier sem piora > 0,001.
+- **Dados e protocolo**: os mesmos do H003 (base de pesquisa, 2.000 simulações por checkpoint, todas as rodadas 1–37,
+  sementes 7 e 11). Grade: `s_off` ∈ {0,06; 0,08; 0,10; 0,12} × `r` ∈ {0,25; 0,5; 1} × `q_round` ∈ {0; 0,01; 0,02}.
+  Sanidades: estados idênticos a `build_state_as_of`; variância zero idêntica à produção; `q_round = 0` igual ao H003
+  (diferença < 1e-12). Código: `notebooks/hipoteses/h003b_incerteza_kalman_refino.py`.
+- **Escolhido na validação** (8 configurações na faixa estrita; menor log loss): `s_off` = 0,08, `r` = 0,5,
+  `q_round` = 0,01 (desvio médio 0,089).
+
+| Período | Métrica | Produção | H003 | H003b |
+|---|---|---|---|---|
+| Validação 2013–18 | cobertura IC 90% (geral / rodadas 1–12) | 86,2% / 79,0% | 88,1% / 83,0% | 91,1% / 88,8% |
+| Validação 2013–18 | log loss de posição | 2,2173 | 2,2104 | 2,2099 |
+| Teste 2019–25 (s7) | cobertura IC 90% (geral / rodadas 1–12) | 82,95% / 77,98% | 84,27% / 80,24% | **87,34% / 84,52%** |
+| Teste 2019–25 (s7) | log loss de posição | 2,1780 | 2,1617 | **2,1464** (−0,0316) |
+| Teste 2019–25 (s7) | Brier título / G4 / rebaixamento | 0,0267 / 0,0695 / 0,0908 | 0,0267 / 0,0693 / 0,0900 | 0,0266 / 0,0690 / 0,0889 |
+| Teste 2019–25 (s11) | cobertura geral / log loss de posição | 83,03% / 2,1772 | 84,31% / 2,1664 | 87,32% / 2,1469 |
+| 2026 (s7) | cobertura (geral / rodadas 1–12) / log loss | 82,8% / 78,3% / 2,2515 | 84,6% / 83,3% / 2,2358 | 86,9% / 87,9% / 2,2191 |
+| Teste, rodadas 13–25 | cobertura | 80,6% | 81,8% | 86,2% |
+| Teste, rodadas 26–37 | cobertura | 90,5% | 91,0% | 91,4% |
+
+- **Veredito**: **PRECISA_REFINO** pela regra pré-registrada. No teste, a cobertura geral ficou em 87,3% (faixa:
+  88%–92%) e a das rodadas 1–12 em 84,5% (faixa: 85%–95%), as duas logo abaixo do limite. Todas as outras métricas
+  melhoram em relação à produção e ao H003, nas duas sementes. Em 2026, o Brier de G4 e de rebaixamento piora
+  +0,0005 e +0,0004, abaixo da tolerância. A produção segue intacta (nada em `src/`).
+- **Leitura**:
+  1. O ruído durante a temporada (`q_round`) resolve boa parte da falta de cobertura do meio da temporada (rodadas
+     13–25: 80,6% → 86,2%) e da fase inicial (78,0% → 84,5%), e o log loss de posição cai o dobro do H003.
+  2. O que falta parece ser mudança entre períodos, não forma do modelo: na validação o escolhido cobre 91%. Na grade
+     do teste (informativa), as variantes com `r` = 1 e `s_off` ≥ 0,10 ficam na faixa estrita, mas na validação
+     passam de 92% ou pioram o log loss.
+- **Caminhos** (decisão do dono, com critério pré-registrado):
+  - adotar o H003b como melhoria mesmo fora da faixa, porque ele é estritamente melhor que a produção em todas as
+    métricas do teste. Seria uma decisão registrada como tal, com confirmação prospectiva em 2027 pelo registro
+    do ADR-0017;
+  - ou um H003c com validação mais recente (por exemplo 2016–2021, teste 2022–2026), aceitando menos temporadas de
+    teste.
+- **O que assumi**: o mesmo do H003 (base de pesquisa equivalente à de publicação; força latente na escala log dos
+  gols, fixa na temporada simulada; 2.000 simulações por checkpoint com números aleatórios comuns; regras de 2026
+  como molde). E também que um `q_round` por jogo, igual para todos os clubes, representa bem a mudança de força
+  na temporada.
+- **O que não chequei**: ratings dinâmicos na simulação; IC entre temporadas; vagas continentais e Sul-Americana;
+  Série B e ligas europeias; custo de tempo em produção (só seria medido se aprovada); sensibilidade à grade
+  (`q_round` entre 0,01 e 0,02; `r` entre 0,5 e 1).

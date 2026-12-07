@@ -1078,3 +1078,25 @@ main .privacy-section p, main .privacy-summary p { font-family: var(--sans); fon
   .site-footer-v2 .footer-grid > nav:last-of-type h2 { flex-basis:100%; }
   .site-footer-v2 nav a { min-height:44px; }
 }
+
+/* Card #82: Calibração e desempenho do modelo (#/desempenho, track-record.js). */
+.tr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; margin: 12px 0; }
+.tr-card { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); padding: 16px; min-width: 0; }
+.tr-card h3 { margin: 0 0 4px; font-size: 15px; color: var(--ink-soft); }
+.tr-value { margin: 0; font-size: 34px; font-weight: 800; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tr-compare { margin: 6px 0 10px; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tr-explain { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.tr-highlight { border-left: 3px solid var(--signal); padding: 4px 0 4px 12px; font-weight: 600; }
+.tr-figure { margin: 12px 0; max-width: 420px; }
+.tr-chart { display: block; width: 100%; height: auto; }
+.tr-chart .tr-grid { stroke: var(--rule); stroke-width: 1; }
+.tr-chart .tr-diagonal { stroke: var(--ink-faint); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.tr-chart .tr-axis { fill: var(--ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tr-chart .tr-axis-title { fill: var(--ink-soft); font-size: 12px; font-weight: 600; }
+.tr-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-soft); }
+.tr-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.tr-details { border-top: 1px solid var(--rule); padding: 4px 0; }
+.tr-details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 650; color: var(--ink); }
+.tr-empty { border: 1px dashed var(--rule); border-radius: var(--radius-card); padding: 14px 16px; background: var(--surface); }
+.tr-empty p { margin: 0 0 6px; }
+.tr-empty p:last-child { margin: 0; }
