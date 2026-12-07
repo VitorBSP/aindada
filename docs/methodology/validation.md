@@ -710,6 +710,19 @@ teste nas séries já jogadas do Mundial 2026 (até 29/10). Log loss (menor é m
 - Simulação com dados reais (20.000, semente 2026): somas 8, 4, 2 e 1 por fase; gate com 0 achados.
 - `pytest tests/unit/test_esports.py`: 19 testes sintéticos (parser, Elo, série, simulação, gate).
 
+## H003b: refino do H003, entressafra separada do ruído na temporada (card cerebro-operacao#87, 2026-12-06) — precisa de refino
+
+Notebook `notebooks/hipoteses/H003b_incerteza_kalman_refino.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`.
+Variância por clube com `s_off` (entressafra), `r` (informação de cada jogo) e `q_round` (ruído durante a temporada).
+Critério pré-registrado (commit `8236996`): cobertura em 88–92% no geral e nas rodadas 1–12 já na seleção.
+
+- Escolhido na validação 2013–2018: `s_off` = 0,08, `r` = 0,5, `q_round` = 0,01. Validação: cobertura 91,1% (rodadas
+  1–12: 88,8%), log loss de posição 2,2173 → 2,2099.
+- Teste 2019–2025: cobertura 82,95% → 87,34% (semente 11: 87,32%), rodadas 1–12 77,98% → 84,52%, log loss de
+  posição 2,1780 → 2,1464 (−0,032), Brier de título, G4 e rebaixamento melhores. 2026: cobertura 82,8% → 86,9%.
+- **Precisa de refino**: a cobertura do teste fica logo abaixo das faixas pré-registradas (geral 88%; fase inicial
+  85%). Melhor que a produção e que o H003 em todas as métricas do teste. Adotar fora da faixa é decisão do dono, a
+  registrar como tal, com confirmação prospectiva (ADR-0017).
 ## H003: incerteza de força por clube com variância tipo Kalman (card cerebro-operacao#87, 2026-12-06) — precisa de refino
 
 Notebook `notebooks/hipoteses/H003_incerteza_elo_kalman.ipynb`; resumo, premissas e o que não foi checado em
