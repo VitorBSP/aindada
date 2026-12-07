@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -15,10 +15,13 @@ from brasileirao.config import ModelTrainingConfig, RatingParams
 from brasileirao.data_pipeline.clubs import ClubRegistry
 from brasileirao.exports.match_priors import (
     COLUMNS,
+    HISTORICAL_RECONSTRUCTION,
     MODEL_COLUMNS,
+    PRE_CLOSE,
     ExportError,
     PriorInputs,
     build_match_priors,
+    eligible_cut_assessment,
     export_match_priors,
     manifest_path_for,
     market_probabilities,
@@ -34,6 +37,7 @@ from brasileirao.validation.backtest import training_window
 from tests.fixtures.synthetic import SYNTHETIC_SOURCE
 
 SEASONS = [2031, 2032]
+GENERATED_AT = datetime(2033, 1, 1, tzinfo=UTC)
 TRAINING = ModelTrainingConfig(first_training_season=2030)
 CONFIG = ModelConfig("elo_attack_defense", RatingParams(), dynamic_ratings=False, goal_dispersion=True)
 
@@ -45,7 +49,7 @@ def priors_inputs(synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegis
 
 @pytest.fixture(scope="module")
 def priors(priors_inputs: PriorInputs) -> pd.DataFrame:
-    return build_match_priors(priors_inputs, SEASONS)
+    return build_match_priors(priors_inputs, SEASONS, generated_at=GENERATED_AT)
 
 
 def _round_frame(frame: pd.DataFrame, season: int, round_number: int) -> pd.DataFrame:
@@ -138,6 +142,44 @@ def test_as_of_round_is_zero_in_round_one_and_below_the_round_after(priors: pd.D
     assert (season_priors["as_of_round"] < season_priors["round"]).all()
 
 
+def _advance_future_match(matches_data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """Antecipa um jogo encerrado da rodada 20/2032 para antes do primeiro jogo da rodada 10 (caso R34–R36/2025)."""
+    advanced = matches_data.copy()
+    candidates = advanced.index[
+        (advanced["season"] == 2032) & (advanced["round"] == 20) & (advanced["status"] == "finished")
+    ]
+    first_round_10 = advanced.loc[(advanced["season"] == 2032) & (advanced["round"] == 10), "match_date"].min()
+    advanced.loc[candidates[0], "match_date"] = first_round_10 - pd.Timedelta(days=2)
+    return advanced, advanced.index == candidates[0]
+
+
+def test_match_advanced_from_a_future_round_keeps_as_of_round_below_round(priors_inputs: PriorInputs) -> None:
+    advanced, _ = _advance_future_match(priors_inputs.matches_data)
+    advanced_priors = build_match_priors(
+        PriorInputs(advanced, priors_inputs.registry, priors_inputs.model_config, priors_inputs.training),
+        [2032],
+        generated_at=GENERATED_AT,
+    )
+    assert (advanced_priors["as_of_round"] < advanced_priors["round"]).all()
+
+
+def test_match_advanced_from_a_future_round_does_not_reach_earlier_round(priors_inputs: PriorInputs) -> None:
+    advanced, moved = _advance_future_match(priors_inputs.matches_data)
+    altered = advanced.copy()
+    altered.loc[moved, "home_goals"] = altered.loc[moved, "home_goals"] + 5
+    built = [
+        build_match_priors(
+            PriorInputs(matches, priors_inputs.registry, priors_inputs.model_config, priors_inputs.training),
+            [2032],
+            generated_at=GENERATED_AT,
+        )
+        for matches in (advanced, altered)
+    ]
+    pd.testing.assert_frame_equal(
+        _round_frame(built[0], 2032, 10)[MODEL_COLUMNS], _round_frame(built[1], 2032, 10)[MODEL_COLUMNS]
+    )
+
+
 def test_club_names_come_from_the_reference(priors: pd.DataFrame, synthetic_registry: ClubRegistry) -> None:
     row = priors.iloc[0]
     club = synthetic_registry.clubs[row["home_club_id"]]
@@ -145,7 +187,8 @@ def test_club_names_come_from_the_reference(priors: pd.DataFrame, synthetic_regi
 
 
 def test_build_is_deterministic(priors_inputs: PriorInputs, priors: pd.DataFrame) -> None:
-    pd.testing.assert_frame_equal(build_match_priors(priors_inputs, SEASONS), priors, check_exact=True)
+    rebuilt = build_match_priors(priors_inputs, SEASONS, generated_at=GENERATED_AT)
+    pd.testing.assert_frame_equal(rebuilt, priors, check_exact=True)
 
 
 def test_prediction_equals_the_production_engine_path(priors_inputs: PriorInputs, priors: pd.DataFrame) -> None:
@@ -204,12 +247,21 @@ def test_validation_rejects_score_on_scheduled_match(priors: pd.DataFrame) -> No
         validate_match_priors(broken)
 
 
+def test_validation_rejects_as_of_round_not_below_round(priors: pd.DataFrame) -> None:
+    broken = priors.copy()
+    broken["as_of_round"] = broken["round"]
+    with pytest.raises(ExportError, match="as_of_round >= round"):
+        validate_match_priors(broken)
+
+
 def test_validation_rejects_wrong_season_count(priors: pd.DataFrame) -> None:
     with pytest.raises(ExportError, match="contagem por temporada"):
         validate_match_priors(priors, expected_per_season=380 + 1)
 
 
-def _composition(seasons: list[int], source_name: str = SYNTHETIC_SOURCE) -> dict[str, object]:
+def _composition(
+    seasons: list[int], source_name: str = SYNTHETIC_SOURCE, retrieved_at: str | None = None
+) -> dict[str, object]:
     return {
         "mode": "publication",
         "seasons": {
@@ -226,6 +278,7 @@ def _composition(seasons: list[int], source_name: str = SYNTHETIC_SOURCE) -> dic
                 "seasons": sorted(seasons),
                 "manifest": "x/y/manifest.json",
                 "manifest_sha256": "0" * 64,
+                **({"retrieved_at": retrieved_at} if retrieved_at else {}),
             }
         ],
     }
@@ -239,6 +292,15 @@ def _write_workspace(
     silver.mkdir()
     matches.assign(source=source_name).to_csv(gold / "matches_model.csv", index=False)
     (gold / "model_config.json").write_text(json.dumps({"feature_set": "elo_attack_defense"}), encoding="utf-8")
+    report = {
+        "model_version": "sintetico",
+        "validation_seasons": [2031],
+        "test_seasons": [2032],
+        "selection_rule": "fixture sintética",
+        "chosen_feature_set": "elo_attack_defense",
+        "generated_at": "2032-01-01T00:00:00+00:00",
+    }
+    (gold / "backtest_report.json").write_text(json.dumps(report), encoding="utf-8")
     (silver / "sources.json").write_text(json.dumps(_composition([2030, 2031, 2032], source_name)), encoding="utf-8")
     return {
         "gold": gold / "matches_model.csv",
@@ -318,3 +380,104 @@ def test_cli_fails_cleanly_without_gold(tmp_path: Path, monkeypatch: pytest.Monk
     with pytest.raises(SystemExit) as error:
         cli.main(["export-match-priors", "--seasons", "2031", "--output", str(tmp_path / "o.parquet")])
     assert error.value.code == 1
+
+
+def test_exporter_rows_are_marked_as_historical_reconstruction(priors: pd.DataFrame) -> None:
+    assert set(priors["availability_status"]) == {HISTORICAL_RECONSTRUCTION}
+
+
+def test_reconstructed_rows_have_no_first_available_time(priors: pd.DataFrame) -> None:
+    assert priors["first_available_at_utc"].isna().all()
+
+
+def test_simulated_cutoff_is_before_the_first_match_of_the_round(
+    priors: pd.DataFrame, synthetic_matches: pd.DataFrame
+) -> None:
+    first_day = synthetic_matches.groupby(["season", "round"])["match_date"].min().dt.date
+    cutoffs = priors.groupby(["season", "round"])["simulated_cutoff_date"].first().map(date.fromisoformat)
+    assert (cutoffs.to_numpy() < first_day.reindex(cutoffs.index).to_numpy()).all()
+
+
+def test_validation_rejects_pre_close_row_without_first_available_time(priors: pd.DataFrame) -> None:
+    broken = priors.copy()
+    broken.loc[0, "availability_status"] = PRE_CLOSE
+    with pytest.raises(ExportError, match="pre_close sem first_available_at_utc"):
+        validate_match_priors(broken)
+
+
+def test_validation_rejects_unknown_availability_status(priors: pd.DataFrame) -> None:
+    broken = priors.copy()
+    broken.loc[0, "availability_status"] = "estimated"
+    with pytest.raises(ExportError, match="availability_status"):
+        validate_match_priors(broken)
+
+
+def test_cut_is_unverified_when_source_was_captured_after_it(priors: pd.DataFrame) -> None:
+    sources = [{"source_name": SYNTHETIC_SOURCE, "retrieved_at": "2040-01-01T00:00:00+00:00"}]
+    assert eligible_cut_assessment(priors, sources)["strict_gate_eligible_cuts"] == 0
+
+
+def test_cut_is_verified_when_every_source_was_captured_before_it(priors: pd.DataFrame) -> None:
+    sources = [{"source_name": SYNTHETIC_SOURCE, "retrieved_at": "2000-01-01T00:00:00+00:00"}]
+    assessment = eligible_cut_assessment(priors, sources)
+    assert assessment["strict_gate_eligible_cuts"] == assessment["n_cuts"]
+
+
+def test_cut_without_capture_record_is_never_verified(priors: pd.DataFrame) -> None:
+    assessment = eligible_cut_assessment(priors, [{"source_name": SYNTHETIC_SOURCE}])
+    assert assessment["cuts_by_status"] == {"unverified_no_capture_record": assessment["n_cuts"]}
+
+
+def _export(paths: dict[str, Path], output: Path, synthetic_registry: ClubRegistry) -> dict[str, object]:
+    from brasileirao.data_pipeline.ingest import read_matches  # noqa: PLC0415
+
+    _, manifest = export_match_priors(
+        "serie_a",
+        SEASONS,
+        output,
+        read_matches(paths["gold"]),
+        synthetic_registry,
+        CONFIG,
+        paths["gold"],
+        paths["config"],
+        paths["silver"],
+        paths["clubs"],
+        TRAINING,
+        expected_per_season=None,
+    )
+    return manifest
+
+
+def test_manifest_records_frozen_parameters_with_hashes(
+    tmp_path: Path, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
+) -> None:
+    import hashlib  # noqa: PLC0415
+
+    from tests.fixtures.synthetic import SYNTHETIC_CLUBS_CSV  # noqa: PLC0415
+
+    paths = _write_workspace(tmp_path, synthetic_matches, SYNTHETIC_CLUBS_CSV)
+    provenance = _export(paths, tmp_path / "out.parquet", synthetic_registry)["frozen_parameters_provenance"]
+    report_hash = hashlib.sha256((paths["config"].parent / "backtest_report.json").read_bytes()).hexdigest()
+    assert (provenance["backtest_report"]["sha256"], provenance["selection_seasons"]) == (report_hash, [2031])
+
+
+def test_export_refuses_to_overwrite_a_delivery(
+    tmp_path: Path, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
+) -> None:
+    from tests.fixtures.synthetic import SYNTHETIC_CLUBS_CSV  # noqa: PLC0415
+
+    paths = _write_workspace(tmp_path, synthetic_matches, SYNTHETIC_CLUBS_CSV)
+    _export(paths, tmp_path / "out.parquet", synthetic_registry)
+    with pytest.raises(ExportError, match="imutáveis"):
+        _export(paths, tmp_path / "out.parquet", synthetic_registry)
+
+
+def test_export_refuses_without_backtest_report(
+    tmp_path: Path, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
+) -> None:
+    from tests.fixtures.synthetic import SYNTHETIC_CLUBS_CSV  # noqa: PLC0415
+
+    paths = _write_workspace(tmp_path, synthetic_matches, SYNTHETIC_CLUBS_CSV)
+    (paths["config"].parent / "backtest_report.json").unlink()
+    with pytest.raises(ExportError, match="backtest_report"):
+        _export(paths, tmp_path / "out.parquet", synthetic_registry)

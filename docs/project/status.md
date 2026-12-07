@@ -4704,6 +4704,139 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   com 100 chamadas/dia não sustenta consulta a cada 30 s; plano pago necessário para uso contínuo). Preços e termos
   vieram de fontes secundárias e precisam ser conferidos nas páginas oficiais antes de contratar.
 
+## Fase 0 da entressafra: registro prospectivo, plataforma multiesporte e levantamento de fontes (2026-12-04)
+
+- **Decisões do dono (chat, 2026-12-04)**: registro das previsões publicadas em repositório privado no GitHub;
+  custo zero até gerar renda; Supabase segue no plano gratuito; congelamento do modelo delegado ao 00 com
+  justificativa (adotado: congelado na temporada + modelo sombra); ordem Seleções (com cartão vermelho e minutos
+  no ao vivo, odds e sinais contextuais) → NBA → Estaduais (estados com clubes na A ou na B) → CBLOL → F1;
+  restrições de licença e de marca não mudam a prioridade; nota por atleta e escalação primeiro em NBA, CBLOL e
+  F1; buscar cartões e xG gratuitos; odds entram como sinal.
+- **O que mudou (só documentação, nenhum código)**:
+  - `docs/decisions/ADR-0018-registro-prospectivo-e-modelo-sombra.md` (aceito pelo dono);
+  - `docs/decisions/ADR-0019-plataforma-multiesporte.md` (proposto; ordem e dados decididos pelo dono);
+  - `docs/data-sources/levantamento-fase-0.md` (Agente 01) e aviso no topo do `catalog.md`;
+  - `docs/methodology/sinais-contextuais.md` (Agente 02) e `docs/methodology/eliminatorias-2030.md` (Agente 03);
+  - `docs/roadmap.md`: fases 11 e 12.
+- **Evidência**: licenças lidas na fonte nesta sessão: Jolpica-F1 `TERMS.md` (CC BY-NC-SA 4.0, não comercial),
+  OpenF1 `LICENSE` (CC BY-NC-SA 4.0), `martj42/international_results` `LICENSE` (CC0 1.0) e README do
+  `nba_api` (dados sujeitos aos termos do NBA.com; `stats.nba.com` não responde a muitos IPs de nuvem). O resto
+  é secundário (busca na web) e está marcado assim.
+- **Limitações**: o proxy desta sessão recusou 15 hosts (lista no levantamento), entre eles os termos da Riot,
+  do Oracle's Elixir, do NBA.com, da API-Football, do Football-Data.co.uk, da The Odds API, da FIFA e a ESPN.
+  Nenhuma fonte foi adotada. As vagas da CONMEBOL e o formato das eliminatórias de 2030 não estão definidos em
+  fonte oficial lida.
+- **Próximos responsáveis**:
+  - **00 e 06**: registrar em `validation.md`, antes de 2027, o critério da avaliação prospectiva e o da faixa
+    de 90%; o 06 revisa os ADRs 0017 e 0018.
+  - **01**: ler na fonte os termos bloqueados (liberar os hosts no ambiente ou conferir de outra máquina);
+    conferir num runner do Actions se a ESPN traz expulsões e escalações; testar chaves grátis da
+    API-Football e da balldontlie.
+  - **03**: acompanhar o regulamento oficial das eliminatórias de 2030 e levantar os estaduais de 2027.
+  - **04 e 07**: implementar o ADR-0018 quando o dono pedir.
+  - **08**: nomes e avisos de F1 e CBLOL (marcas de terceiros; aviso de fã da Riot).
+
+## Fase 0 fechada: segunda passada do levantamento e ponte com o MitaAI (2026-12-04)
+
+- **Pedido do dono (chat, 2026-12-04)**: fechar o levantamento de fontes da fase 0 e trabalhar a proposta de base
+  comum com o MitaAI (Parquet + manifesto, DuckDB, piloto da R38/2026). Avaliar a lista de fontes trazida por um
+  auxiliar (Cartola, FBref, Sofascore, StatsBomb, ClubElo, odds da ESPN, API-Football).
+- **O que mudou (só documentação, nenhum código)**:
+  - `docs/data-sources/levantamento-fase-0.md`: marcado como fechado; termos lidos na fonte; ESPN testada;
+    tabela das sugestões externas; pendências com responsável;
+  - `docs/decisions/ADR-0020-ponte-de-dados-mitaai.md` (proposto) e `docs/data-sources/ponte-mitaai.md`
+    (contrato v0);
+  - `docs/methodology/sinais-contextuais.md`: árbitro, clima e agregados de elenco do MitaAI; fontes de odds;
+  - `docs/data-sources/catalog.md` (aviso no topo) e `docs/roadmap.md` (fase 13).
+- **Evidência**:
+  - Termos lidos na fonte: Sports Reference (proíbe uso dos dados para apoiar modelos que prevejam ou pontuem;
+    10 requisições/min no FBref), StatsBomb Open Data (proíbe explorar comercialmente os dados e análises
+    derivadas; exige logo), The Odds API (permite guardar, exibir derivados e treinar modelos; proíbe revender
+    dado bruto), Riot "Legal Jibber Jabber" (não comercial; proíbe projeto ligado a empresa), NBA.com seção
+    "NBA Statistics" (só notícia ou uso privado não comercial), `caRtola` (MIT cobre o código, não os dados).
+  - ESPN `summary` testada (jogo 401841341, R38/2026): escalação com posição, substituições com minuto, cartões,
+    finalizações, desarmes e posse; odds DraftKings de abertura e fechamento só na temporada corrente;
+    escalações e números por time também em jogos de 2022 a 2025.
+  - 3.799 jogos do treino de 2026 = temporadas 2016–2025 (janela de 10; 2016 com 379), coerente com o código.
+- **Limitações**: hosts bloqueados pelo proxy nesta sessão: Cartola, CBF, ClubElo, Kaggle, Wayback Machine,
+  Open-Meteo, football-data.org e os termos da ESPN/Disney. FBref, Sofascore, API-Football e Oracle's Elixir
+  recusam datacenter (403 do próprio site). A auditoria da v1.2 do MitaAI está na máquina do dono e não foi lida;
+  os números dela entram no ADR-0020 como declaração do dono.
+- **Decisões pendentes do dono**: onde ficam os pacotes da ponte; aceite do nível `presumed` separado do gate
+  estrito; copiar a auditoria da v1.2 para `docs/project/`; ler (de outra máquina) os termos da ESPN.
+- **Próximos responsáveis**:
+  - **00**: aceite do ADR-0020; emenda ao ADR-0019 (empresa quebra a licença da Riot).
+  - **01**: termos da ESPN e da API-Football; amostra de `officials` da ESPN; arquivar odds da ESPN desde já
+    em pesquisa local.
+  - **01 e 02**: estender o `export-match-priors` com instantes, evidência, `fit_id` e elegibilidade.
+  - **04**: layout e manifesto dos pacotes junto com o ADR-0018.
+  - **06**: revisar ADR-0020 e auditar o piloto da R38/2026.
+
+### Exceção à regra "PR sempre": branch `plan/fase-0-entressafra` (2026-12-04)
+
+- **Decisão do dono (chat, 2026-12-04)**: sem PR por enquanto. A branch abriga um trabalho extenso que não deve
+  afetar a `main`; os commits seguem por push direto nela até o dono pedir o PR.
+- **Commits cobertos até agora**: `31fca65`, `6796e46`, `1e85877`, `aa088ab`, `9af7b81` e o commit deste registro.
+
+## Revisão da fase 0 pelas regras novas do AGENTS.md (2026-12-04)
+
+- **Pedido do dono**: refazer o pedido inicial (levantamento da fase 0 e proposta de ponte com o MitaAI) e
+  reavaliar a entrega pelas regras novas de escopo e evidência.
+- **O que mudou**:
+  - `docs/data-sources/levantamento-fase-0.md`: termos com URL, data e trecho no original; `[não lido]` no lugar
+    de paráfrases de fonte secundária (Open-Meteo, Oracle's Elixir, Sofascore, API-Football, balldontlie); o
+    documento deixa de adotar ou descartar fontes. Só FBref (uso em modelos) e o item (vii) do NBA.com
+    (base publicada) ficam eliminados por escrito. Sete perguntas numeradas ao dono e ao 00.
+  - `docs/decisions/ADR-0020-ponte-de-dados-mitaai.md`: números da auditoria v1.2 marcados `declarado` (dono);
+    auditoria ausente do repositório registrada como bloqueio; 3.799 marcado como inferido; licença como
+    perguntas 4 e 5.
+  - Desfeitas as edições fora do pedido em `docs/methodology/sinais-contextuais.md` (02) e `docs/roadmap.md`
+    (fase 13, 00).
+- **Correções em relação à entrega anterior**: Sofascore tinha sido "descartado" sem termo lido; ClubElo, The Odds
+  API e ESPN tinham recomendações de produto escritas como conclusão; os termos estavam parafraseados.
+- **Propostas (não executadas)**:
+  - 02: acrescentar ao `sinais-contextuais.md` árbitro (sem fonte confirmada), clima no apito (Open-Meteo,
+    `[não lido]`) e agregados de elenco do MitaAI (ADR-0020, segunda entrega).
+  - 00: fase 13 no roadmap para a ponte com o MitaAI, depois do aceite do ADR-0020.
+- **Próximo responsável**: dono (perguntas 1–7 do levantamento e 1–5 do ADR-0020; termos de outra máquina).
+
+## Onda 1 da ponte: contrato dos priors (#71) e arquivo pré-fechamento da ESPN (#96) (2026-12-05)
+
+- **Pedido do dono**: auditar o manifesto e o schema do lado produtor contra os requisitos do MitaAI (#61) e
+  corrigir lacunas; desenhar a captura pré-fechamento da ESPN. Notebook H001 obrigatório.
+- **O que mudou**:
+  - `src/brasileirao/exports/match_priors.py` (schema 1.3) e `tests/unit/test_match_priors.py` (commit `1673e5e`);
+  - `notebooks/hipoteses/H001_contrato_priors_e_piloto_espn_prefechamento.ipynb` e `INDEX.md` (`3029f34`);
+  - `docs/architecture/match-priors-export.md` e `docs/data-sources/espn-prefechamento.md` (`d5624d9`);
+  - `VitorBSP/duckai-match-priors`, branch `claude/integridade-v1-2-1` (`57c7ba1`): originais restaurados em
+    `archive/`, adendo de integridade v1.2.1 e README. Nenhum arquivo existente alterado; sem PR.
+- **Evidência**: `pytest tests/unit/test_match_priors.py` 36 passaram; suíte completa 1.180 passaram, 6 pulados,
+  1 desmarcado (`test_supabase_sync` falha sem a mudança, por falta de `httpx` no ambiente); ruff e mypy limpos.
+  Notebook executado de ponta a ponta: C1–C5 passaram, veredito `PRECISA_REFINO`.
+- **Achados**: o commit `5a9c60a` do `duckai-match-priors` regravou o parquet verificado da v1.1 (perdeu as quatro
+  colunas de relógio) e o parquet e o manifesto da v1.0 (só ruído < 1e-11); 3 de 10 hashes declarados não batem.
+  A R38/2026 publicada antes do jogo é igual à reconstrução até 3e-12 (1X2) e 1,4e-6 (SG).
+- **Limitações**: entrega não regerada com o schema 1.3 (gold e silver fora deste ambiente); nenhuma captura ESPN
+  `pre_close` real (temporada encerrada); termos da ESPN `[não lido]`.
+- **Próximos responsáveis**: dono (regerar a entrega 1.3 na própria máquina; decidir se a branch de integridade entra
+  na `main` do `duckai-match-priors`); 07 (agendar C1–C4 para a R1/2027 depois do aceite do 00 e do 06); 06
+  (revisar H001 e o schema 1.3).
+
+### Correção: `as_of_round < round` em toda linha (2026-12-05, exigência do MitaAI no #61)
+
+- **O que mudou**: `src/brasileirao/exports/match_priors.py`. O corte da rodada R (`round_view`) passa a ignorar
+  partidas da mesma temporada com rodada ≥ R, mesmo antecipadas para antes do corte. `_as_of_round` também filtra
+  `round < R`. `validate_match_priors` recusa qualquer linha com `as_of_round >= round`. Três testes novos em
+  `tests/unit/test_match_priors.py`; `docs/architecture/match-priors-export.md` atualizado.
+- **Evidência**:
+  - O parquet v1.0 do `duckai-match-priors` (arquivo da raiz e `archive/a6c0a03/`) tem 30 linhas com
+    `as_of_round >= round`, 10 em cada uma das R34, R35 e R36/2025. O 2026 verificado e o de quarentena têm 0.
+  - Os três testes novos falham no código anterior e passam no novo.
+  - `pytest tests/unit/test_match_priors.py`: 39 passaram. suíte sem `test_supabase_sync.py` (falta `httpx`): 1.168 passaram, 6 pulados. ruff e `ruff format` limpos. mypy limpo no módulo; no
+    arquivo de teste restam 2 erros que já existiam (linhas 98 e 461).
+- **Limitação**: a correção não foi aplicada aos dados reais aqui (gold fora deste ambiente). Ela muda as previsões
+  das rodadas que tinham jogo antecipado de rodada futura antes do corte; as demais não mudam.
+- **Próximo responsável**: o dono regera o bundle 1.3 na própria máquina e confere 0 violações; depois, o 06 revisa.
 ## Virada 2027 e insumo SHOT/SOG da ESPN (cards #40 e #93, 2026-12-06)
 
 Branch `feat/virada-2027-e-shot-sog`, a partir de `origin/main`. `match_priors.py` e o frontend não foram tocados.
@@ -5002,3 +5135,23 @@ Branch `feat/externos-2026-e-pacote-b2b`, a partir da `main`.
   - 06: revisar.
   - 08: revisar os textos.
   - 00: decidir o merge.
+
+## Integração da `plan/fase-0-entressafra` na `main` (2026-12-07)
+
+A branch foi atualizada com `origin/main` por merge. Os conflitos ficaram só em `docs/project/status.md` e em `notebooks/hipoteses/INDEX.md`:
+
+- **`status.md`:** as seções dos dois lados foram mantidas, em ordem cronológica.
+- **`INDEX.md`:** valeu a versão da `main`, com a linha detalhada do H001. Os notebooks H001, H002, H003, H003b, H004 e H004b ficam no mesmo índice.
+
+- **Atrito entre o schema 1.3 de `export-match-priors` e a ponte (#139), corrigido**
+  - `bridge_package.py` chamava `build_manifest` sem `backtest_report_path`, argumento que o 1.3 exige. Agora ele vem de `BridgeInputs.backtest_report_path`. Quando o campo falta, usa o `backtest_report.json` ao lado do `model_config`, como no CLI de priors.
+  - A ponte não repassava o próprio instante a `build_match_priors`. O manifesto e as linhas de `prediction_generated_at_utc` podiam divergir.
+  - `prediction_generated_at_utc` muda a cada execução, por desenho do 1.3. Com isso, a comparação acusava `drift` entre duas gerações iguais. A coluna passou a ser declarada como metadado de execução (`EvidenceTable.run_metadata_columns`, registrada no manifesto da tabela):
+    - não entra no status;
+    - é contada em `run_metadata_changes`;
+    - uma coluna não declarada continua dando `drift`.
+  - O teste de reprodutibilidade agora fixa o instante de geração, porque o SHA-256 da tabela inclui essa coluna. Há 2 testes novos.
+- **Evidência:**
+  - `ruff` e `mypy` sem erros.
+  - `pytest tests/unit/test_match_priors.py tests/unit/test_evidence_package.py`: 66 passaram.
+- **Próximo responsável:** o 06 revisa o PR, e o CI oficial roda no PR.

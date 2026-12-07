@@ -53,6 +53,7 @@ class EvidenceTable:
     name: str
     frame: pd.DataFrame
     key_columns: tuple[str, ...]
+    run_metadata_columns: tuple[str, ...] = ()
 
 
 def worst_status(statuses: Iterable[str]) -> str:
@@ -124,6 +125,7 @@ def write_evidence_package(
                     "file": file_name,
                     "rows": len(frame),
                     "key_columns": list(table.key_columns),
+                    "run_metadata_columns": list(table.run_metadata_columns),
                     "columns": _column_types(frame),
                     "sha256": sha256_of(staging / file_name),
                 }
@@ -202,6 +204,7 @@ class TableComparison:
     values_above_noise: int = 0
     values_above_report_tolerance: int = 0
     changed_non_float: dict[str, int] = field(default_factory=dict)
+    run_metadata_changes: dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -216,6 +219,7 @@ class TableComparison:
             "values_above_noise": self.values_above_noise,
             "values_above_report_tolerance": self.values_above_report_tolerance,
             "changed_non_float": self.changed_non_float,
+            "run_metadata_changes": self.run_metadata_changes,
         }
 
 
@@ -236,8 +240,13 @@ def compare_frames(
     key_columns: Sequence[str],
     name: str = "table",
     noise_tolerance: float = NOISE_TOLERANCE,
+    run_metadata_columns: Sequence[str] = (),
 ) -> TableComparison:
-    """Classifica a diferença entre duas versões da mesma tabela (chaves iguais, linha a linha)."""
+    """Classifica a diferença entre duas versões da mesma tabela (chaves iguais, linha a linha).
+
+    Colunas de metadado de execução (por exemplo, o instante em que a previsão foi gerada) mudam a cada execução:
+    contam em `run_metadata_changes` e não entram no status.
+    """
     keys = list(key_columns)
     comparison = TableComparison(name, "identical", len(reference), len(candidate))
     comparison.column_changes = _column_changes(reference, candidate)
@@ -285,7 +294,9 @@ def compare_frames(
             same_value = (left == right).astype("boolean").fillna(False).to_numpy(dtype=bool)
             equal = same_value | both_null
             changed = int((~equal).sum())
-            if changed:
+            if changed and column in run_metadata_columns:
+                comparison.run_metadata_changes[str(column)] = changed
+            elif changed:
                 comparison.changed_non_float[str(column)] = changed
                 statuses.append("drift")
     comparison.status = worst_status(statuses)
@@ -315,6 +326,7 @@ def compare_packages(
             entry["key_columns"],
             name,
             noise_tolerance,
+            entry.get("run_metadata_columns", ()),
         )
         results.append(comparison.as_dict())
     return {

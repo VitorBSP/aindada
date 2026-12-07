@@ -9,7 +9,7 @@ pesquisa não entram nos notebooks (decisão B1).
 
 | ID | Hipótese | Card | Veredito | Notebook |
 |---|---|---|---|---|
-| H001 | Contrato de priors e piloto pré-fechamento ESPN (na branch `plan/fase-0-entressafra`) | [cerebro-operacao#71](https://github.com/VitorBSP/cerebro-operacao/issues/71), [#96](https://github.com/VitorBSP/cerebro-operacao/issues/96) | **PRECISA_REFINO** | `H001_contrato_priors_e_piloto_espn_prefechamento.ipynb` |
+| H001 | O produtor dos priors entrega SHA-256, `as_of_round`, `availability_status` (`pre_close` × `historical_reconstruction`), `frozen_parameters_provenance` e `eligible_cut_assessment` sem vazamento, e a ESPN (`pickcenter` + `rosters`) pode ser capturada por jogo e mapeada ao `match_key` | [cerebro-operacao#71](https://github.com/VitorBSP/cerebro-operacao/issues/71), [#96](https://github.com/VitorBSP/cerebro-operacao/issues/96) | **PRECISA_REFINO**: C1–C5 passaram (schema 1.3 com 36 testes; hashes divergentes documentados com originais preservados; zero vazamento em 1.140 previsões, 4.559 jogos de treino e 1.110 insumos de rating; R38 publicada antes do jogo = reconstrução até 3e-12 no 1X2; ESPN 10/10 mapeados). Falta captura ESPN `pre_close` real (R1/2027) e regerar a entrega com o schema 1.3 na máquina do dono | [`H001_contrato_priors_e_piloto_espn_prefechamento.ipynb`](H001_contrato_priors_e_piloto_espn_prefechamento.ipynb) |
 | H002 | Elo unificado Série A + Série B para promovidos e rebaixados | [cerebro-operacao#88](https://github.com/VitorBSP/cerebro-operacao/issues/88) | **REJEITADA** | [`H002_elo_unificado_serie_a_b.ipynb`](H002_elo_unificado_serie_a_b.ipynb) |
 | H003 | Incerteza de força por clube (variância tipo Kalman) para calibrar a faixa de 90% | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **PRECISA_REFINO** | [`H003_incerteza_elo_kalman.ipynb`](H003_incerteza_elo_kalman.ipynb) |
 | H003b | Refino do H003: entressafra separada do ruído na temporada e cobertura exigida também nas rodadas 1–12 | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **PRECISA_REFINO** | [`H003b_incerteza_kalman_refino.ipynb`](H003b_incerteza_kalman_refino.ipynb) |
@@ -171,7 +171,7 @@ pesquisa não entram nos notebooks (decisão B1).
 - **Caminhos** (decisão do dono, com critério pré-registrado):
   - adotar o H003b como melhoria mesmo fora da faixa, porque ele é estritamente melhor que a produção em todas as
     métricas do teste. Seria uma decisão registrada como tal, com confirmação prospectiva em 2027 pelo registro
-    do ADR-0017;
+    do ADR-0018 (registro prospectivo, renumerado de 0017);
   - ou um H003c com validação mais recente (por exemplo 2016–2021, teste 2022–2026), aceitando menos temporadas de
     teste.
 - **O que assumi**: o mesmo do H003 (base de pesquisa equivalente à de publicação; força latente na escala log dos

@@ -21,7 +21,12 @@ feita (`data/gold/matches_model.csv`, `data/silver/sources.json`). Sai com códi
   (janela e primeira temporada de `ModelTrainingConfig`: 10 temporadas, a partir de 2006), com os ratings de cada
   jogo já calculados antes dele. Os ratings (Elo e ataque/defesa) aquecem com todo o histórico da base (2003+).
 - Jogo remarcado para depois do início da rodada vale com a informação do início da rodada, não da data nova.
-- `as_of_round`: maior rodada da temporada entre as partidas usadas (0 = nenhuma da temporada, como na rodada 1).
+- Além do corte por data, a rodada **R** ignora toda partida da mesma temporada com rodada **≥ R** (`round_view`),
+  mesmo que tenha sido antecipada para antes do corte. Sem isso, um jogo adiantado de rodada futura entrava nos
+  ratings de R. Na v1.0 isso deu 30 linhas com `as_of_round >= round` (10 em cada uma das R34, R35 e R36/2025),
+  apontadas pelo MitaAI (card #61) e recontadas no parquet v1.0 em 2026-12-05.
+- `as_of_round`: maior rodada da temporada entre as partidas usadas, sempre **menor que `round`** (0 = nenhuma da
+  temporada, como na rodada 1).
 - Mesmo motor dos snapshots (`RatingEngine`, `GoalsModel`, `data/gold/model_config.json`,
   `config.MODEL_VERSION`). Determinístico: não há sorteio, então não há semente (`seed: null` no manifesto).
 
@@ -33,21 +38,40 @@ feita (`data/gold/matches_model.csv`, `data/silver/sources.json`). Sai com códi
 `home_score`, `away_score` (nulos fora de `finished`; nunca 0 x 0), `home_win_probability`, `draw_probability`,
 `away_win_probability` (somam 1), `home_expected_goals`, `away_expected_goals` (λ pré-jogo), `home_clean_sheet_probability`
 (= P(gols do visitante = 0)), `away_clean_sheet_probability` (= P(gols do mandante = 0)), `over_1_5_probability`,
-`over_2_5_probability`, `under_2_5_probability` (= 1 − over 2,5), `model_version`, `as_of_round`. As probabilidades de
-mercado saem da matriz de placares (0 a 10 gols, normalizada) do mesmo modelo.
+`over_2_5_probability`, `under_2_5_probability` (= 1 − over 2,5), `model_version`, `as_of_round`,
+`simulated_cutoff_date` (dia anterior ao primeiro jogo da rodada, Brasília), `availability_status`,
+`prediction_generated_at_utc` e `first_available_at_utc`. As probabilidades de mercado saem da matriz de placares
+(0 a 10 gols, normalizada) do mesmo modelo.
+
+**Schema 1.3 (2026-12-05, cards #71 e #96, notebook `notebooks/hipoteses/H001_*.ipynb`).**
+`availability_status` é `historical_reconstruction` em toda linha deste exportador: ele recalcula, não congela.
+`pre_close` fica reservado para previsões gravadas antes do jogo (ADR-0018) e exige `first_available_at_utc`; a
+validação recusa `pre_close` sem esse instante e reconstrução com ele preenchido.
 
 ## Validações (falham a exportação)
 
-Colunas do schema; `match_id` único; zero NaN em probabilidades e lambdas; probabilidades em [0, 1]; resultado soma 1
-(tolerância 1e-9); over 2,5 + under 2,5 = 1 e over 2,5 ≤ over 1,5; placar nulo se e só se não `finished`; contagem por
-temporada (padrão 380; `--expected-matches-per-season 0` desliga); fonte do gold igual à composição
+Colunas do schema; `match_id` único; `as_of_round < round` em toda linha; zero NaN em probabilidades e lambdas;
+probabilidades em [0, 1]; resultado soma 1 (tolerância 1e-9); over 2,5 + under 2,5 = 1 e over 2,5 ≤ over 1,5; placar
+nulo se e só se não `finished`; contagem por temporada (padrão 380; `--expected-matches-per-season 0` desliga); fonte do gold igual à composição
 (`check_g1_gold_sources`: 2024–2025 `adaoduque_kaggle` v18, 2026 `football_data_org`).
 
 ## Manifesto
 
 Fontes (versão, origem, licença, usos permitidos, atribuição, SHA-256 do manifesto raw), SHA-256 do gold, de
 `clubs.csv`, de `model_config.json` e dos arquivos gerados, modelo e parâmetros, regra point-in-time, commit do
-código, data de geração e o resumo de validação.
+código, data de geração e o resumo de validação (com contagem por `availability_status`). Desde o schema 1.3:
+
+- `frozen_parameters_provenance`: versão do modelo, temporadas de escolha e de teste, regra de seleção, variáveis,
+  data do backtest e SHA-256 de `model_config.json` e `backtest_report.json`. Sem `backtest_report.json` ao lado do
+  `model_config.json`, a exportação falha.
+- `eligible_cut_assessment`: por temporada e rodada, `verified_capture_before_cutoff` só se toda fonte da
+  composição tiver `retrieved_at` até o fim do dia do corte em Brasília; senão `unverified_capture_after_cutoff`
+  (ou `unverified_no_capture_record`). Sem estimativa para dataset pós-temporada. `strict_gate_eligible_cuts`
+  resume o gate estrito.
+
+## Imutabilidade
+
+A exportação recusa escrever se o parquet, o manifesto ou o CSV já existirem. Entrega nova é arquivo novo.
 
 ## Licença e uso
 
