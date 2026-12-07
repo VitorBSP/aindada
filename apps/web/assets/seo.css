@@ -1,0 +1,22 @@
+/* Páginas estáticas indexáveis (card #132, src/brasileirao/web_seo.py). Só tokens de styles.css (DESIGN.md). */
+.seo-main { padding-top: 24px; padding-bottom: 40px; }
+.seo-main h1 { margin: 4px 0 8px; }
+.seo-edition { margin: 0 0 12px; font-size: 13px; color: var(--ink-soft); }
+.seo-table th[scope="row"] { position: static; background: transparent; font-size: 14px; color: var(--ink); font-weight: 600; }
+.seo-table .club-cell { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.seo-table .club-cell:hover span { text-decoration: underline; }
+.seo-cta { margin: 24px 0 0; }
+.seo-matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.seo-match { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); padding: 12px 14px; }
+.seo-teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.seo-side { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+.seo-side span { overflow-wrap: anywhere; }
+.seo-away { justify-content: flex-end; text-align: right; }
+.seo-score { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.seo-detail { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
+.seo-footer { display: block; }
+.seo-footer .footer-facts { margin: 12px 0; }
+.seo-footer .footer-facts div { margin: 0 0 8px; }
+.seo-footer dt { font-weight: 700; color: var(--ink-soft); }
+.seo-footer dd { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

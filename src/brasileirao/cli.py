@@ -269,6 +269,14 @@ def command_export_web(arguments: argparse.Namespace) -> None:
     _export_elo_examples(store, arguments.season)
 
 
+def command_seo_pages(arguments: argparse.Namespace) -> None:
+    """Card #132: páginas estáticas de disputas e da rodada atual a partir do predictions.json publicado."""
+    from brasileirao.web_seo import write_pages  # noqa: PLC0415 - só este comando gera as páginas
+
+    for path in write_pages(Path(arguments.predictions), Path(arguments.site_dir), arguments.base_url):
+        print(f"página: {path}")
+
+
 def _export_elo_examples(store: SnapshotStore, season: int) -> None:
     """Exemplos do Elo ("Como calculamos") com a data de referência e as versões do snapshot exportado."""
     snapshot = store.latest(season)
@@ -575,6 +583,12 @@ def build_parser() -> argparse.ArgumentParser:
     export = commands.add_parser("export-web", help="exporta JSON estático para apps/web/data")
     export.add_argument("--season", type=int, default=2026)
     export.set_defaults(handler=command_export_web)
+
+    seo = commands.add_parser("seo-pages", help="páginas estáticas indexáveis (disputas e rodada atual)")
+    seo.add_argument("--predictions", required=True, help="predictions.json da edição publicada")
+    seo.add_argument("--site-dir", required=True, help="raiz do artefato do site (ex.: _site)")
+    seo.add_argument("--base-url", default="https://vitorbsp.github.io/aindada/", help="endereço público do site")
+    seo.set_defaults(handler=command_seo_pages)
 
     priors = commands.add_parser(
         "export-match-priors",

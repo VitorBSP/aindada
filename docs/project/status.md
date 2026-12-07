@@ -4897,6 +4897,30 @@ PR #29 nem o #31 entraram na `main` e é deles que vem `espn_shots.py`.
   cenários do snapshot; a página não grava nada no Supabase (sem histórico central do jogo).
 - **Ajuste (2026-12-06)**: removido o controle manual de placar e minuto, a pedido do dono.
 
+## Páginas estáticas indexáveis por disputa e rodada (card #132, 2026-12-06)
+
+- **O que mudou:**
+  - `src/brasileirao/web_seo.py` (novo) e o comando `seo-pages` em `cli.py`. O `export-web` não mudou.
+  - `apps/web/assets/seo.css` (novo).
+  - `tests/unit/test_web_seo.py` (novo).
+  - `docs/architecture/seo-pages.md` (novo).
+  - O gerador cria `/disputas/{titulo,libertadores,rebaixamento}/`, `/rodada-atual/` e `sitemap.xml` a partir do `predictions.json` publicado.
+  - Contratos, modelo, simulação, `/conhecer/`, `embed/`, `track-record.js`, `live-round.js` e `publish-site.yml` não foram tocados.
+- **Evidência:**
+  - `pytest`: 1192 passaram e 6 foram pulados, incluindo 22 testes novos. Um deles compara o `pct` do `app.js`, executado com Node, com o do gerador.
+  - `node --test`: 169 passaram.
+  - `ruff check`, `ruff format --check` e `mypy` sem erros.
+  - Playwright com o `predictions.json` publicado: 4 páginas mais a home do app, em 320, 390 e 1280 px, nos temas claro e escuro. São 30 combinações, todas com 0 overflow, 0 erros de console e nenhum "chance". A nota, as atribuições, o canonical, o Open Graph e o link para o app estão presentes em todas.
+- **Premissas:**
+  - A "rodada atual" é a menor rodada com jogo não encerrado.
+  - Com a temporada encerrada, a página mostra os placares da rodada 38.
+- **Limitações:**
+  - A integração ao `publish-site.yml` não foi ligada. O passo proposto está documentado.
+  - Sem `robots.txt`, porque o projeto não controla a raiz do domínio. O sitemap vai ao Search Console à mão.
+- **Próximo responsável:**
+  - 00: aprovar e ligar o passo no `publish-site.yml`.
+  - 06: revisar antes do deploy.
+  - 08: revisar os textos das páginas.
 ## Externos de 2026 e pacote editorial/B2B (cards #27 e #86, 2026-12-06)
 
 Branch `feat/externos-2026-e-pacote-b2b`, a partir da `main`.
