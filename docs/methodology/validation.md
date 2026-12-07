@@ -751,3 +751,15 @@ validação 2019–2021, porque a Série B começa em 2018; teste 2022–2025 s�
 - O escolhido pela parcimônia (β = 0, δ = −25) piorou no teste: +0,00055 nos recém-chegados (IC 95% pareado
   −0,0022 a +0,0033) e +0,00034 no global. O Brier de rebaixamento na rodada 10 também piorou (+0,001 no teste).
 - **Não adotar.** Não repetir: herdar o Elo da B por deslocamento relativo, ou só baixar o nível de quem sobe.
+
+## ADR-0021: H003b no motor da Série A a partir de 2027 (decisão do dono, 2026-12-07)
+
+O dono adotou a variância por clube do H003b (`s_off = 0,08`, `r = 0,5`, `q_round = 0,01`) para a Série A a partir de
+2027, apesar do veredito `PRECISA_REFINO` (cobertura de 87,34% no teste, 0,66 p.p. abaixo do corte de 88%). **É uma
+decisão tomada depois de ver o teste**: o critério e o veredito do H003b não mudam. A confirmação é prospectiva, pelo
+registro das previsões publicadas em 2027 (ADR-0017). Se a cobertura publicada ou o log loss de posição forem piores
+que os da produção anterior, a variância volta a zero na virada para 2028.
+
+| Data | `MODEL_VERSION` | Rótulo dos snapshots | Motivo | História recalculada |
+|---|---|---|---|---|
+| 2026-12-07 | `cmp-elo-ad-0.3.0` (inalterado) | `cmp-elo-ad-0.3.0+kalman-h003b` só nas temporadas ≥ 2027 | ADR-0021 | não: 2026 idêntico (teste); 2027 nasce com o rótulo novo |

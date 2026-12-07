@@ -186,9 +186,14 @@ class SeasonSimulator:
         seed: int,
         dynamic_ratings: bool = True,
         uncertainty: SimulationUncertainty | None = None,
+        club_strength_sd: Mapping[str, float] | None = None,
     ) -> SimulationResult:
         """Sorteios de incerteza usam geradores próprios derivados da semente: o fluxo dos placares
-        é o mesmo com ou sem incerteza (números aleatórios comuns entre configurações)."""
+        é o mesmo com ou sem incerteza (números aleatórios comuns entre configurações).
+
+        `club_strength_sd` (ADR-0021) soma ao desvio global um desvio próprio por clube:
+        `sd_i = √(strength_sd² + club_sd_i²)`. Vazio ou só zeros reproduz exatamente a execução sem ele.
+        """
         generator = np.random.default_rng(seed)
         uncertainty = uncertainty or SimulationUncertainty()
         parameter_draws = (
@@ -196,12 +201,7 @@ class SeasonSimulator:
             if uncertainty.coefficient_draws
             else None
         )
-        latent_strength = (
-            uncertainty.strength_sd
-            * np.random.default_rng((seed, 2)).standard_normal((n_simulations, len(self.club_ids)))
-            if uncertainty.strength_sd > 0
-            else None
-        )
+        latent_strength = self._latent_strength(n_simulations, seed, uncertainty.strength_sd, club_strength_sd)
         arrays = self._initial_arrays(n_simulations)
         n_remaining = len(self.remaining)
         simulated_home = np.zeros((n_simulations, n_remaining), dtype=np.int16)
@@ -261,6 +261,20 @@ class SeasonSimulator:
             simulated_away_goals=simulated_away,
             uncertainty=uncertainty,
         )
+
+    def _latent_strength(
+        self, n_simulations: int, seed: int, strength_sd: float, club_strength_sd: Mapping[str, float] | None
+    ) -> FloatArray | None:
+        if club_strength_sd and any(club_strength_sd.get(club, 0.0) > 0 for club in self.club_ids):
+            per_club = np.array([club_strength_sd.get(club, 0.0) for club in self.club_ids], dtype=np.float64)
+            scale: float | FloatArray = np.sqrt(strength_sd**2 + per_club**2)[None, :]
+        elif strength_sd > 0:
+            scale = strength_sd
+        else:
+            return None
+        draws = np.random.default_rng((seed, 2)).standard_normal((n_simulations, len(self.club_ids)))
+        latent: FloatArray = scale * draws
+        return latent
 
     def _final_totals(
         self,

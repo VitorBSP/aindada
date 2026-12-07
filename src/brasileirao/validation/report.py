@@ -387,7 +387,11 @@ def run_backtest_report(
     (output_dir / "backtest_report.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False, default=_json_default), encoding="utf-8"
     )
-    (output_dir / "model_config.json").write_text(
+    config_path = output_dir / "model_config.json"
+    previous_config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
+    # A variância por clube (ADR-0021) foi escolhida fora deste backtest (H003b): reescrever o arquivo não a apaga.
+    kept = {key: previous_config[key] for key in ("club_strength_variance",) if key in previous_config}
+    config_path.write_text(
         json.dumps(
             {
                 "model_version": MODEL_VERSION,
@@ -397,6 +401,7 @@ def run_backtest_report(
                 "draw_inflation": use_draw_inflation,
                 "goal_dispersion": use_goal_dispersion,
                 "simulation_uncertainty": asdict(chosen_uncertainty.uncertainty),
+                **kept,
                 "source_report": "backtest_report.json",
             },
             indent=2,
