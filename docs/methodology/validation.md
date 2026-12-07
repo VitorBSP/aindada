@@ -763,3 +763,18 @@ que os da produção anterior, a variância volta a zero na virada para 2028.
 | Data | `MODEL_VERSION` | Rótulo dos snapshots | Motivo | História recalculada |
 |---|---|---|---|---|
 | 2026-12-07 | `cmp-elo-ad-0.3.0` (inalterado) | `cmp-elo-ad-0.3.0+kalman-h003b` só nas temporadas ≥ 2027 | ADR-0021 | não: 2026 idêntico (teste); 2027 nasce com o rótulo novo |
+
+## H005: proxy de xG por finalizações SHOT/SOG da ESPN (card cerebro-operacao#93, 2026-12-07) — rejeitada (com sinal)
+
+Notebook `notebooks/hipoteses/H005_xg_proxy_shot_sog.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`. Média com
+decaimento de `SHOT`/`SOG` feitas e sofridas (soma por atleta da ESPN, 2010–2026, uso autorizado pelo dono só para
+pesquisa e cálculo interno) como variáveis do modelo de gols. Pré-registro antes de qualquer resultado (commit
+`8a3eae8` e emendas). Treino das variantes desde 2011.
+
+- Validação 2013–2018: melhor variante SOG com meia-vida 5 (placar −0,0013, 1X2 −0,0010 contra a linha de base da mesma
+  janela). O desempate pré-registrado (maior meia-vida entre os candidatos a até 0,001) levou a SOG com meia-vida 10,
+  sem ganho acima da tolerância: a seleção ficou com a linha de base. **Rejeitada.**
+- Informativo, sem decidir nada: no teste 2019–2025, SOG com meia-vida 5 tem 1X2 1,02093 → 1,01857 (IC 95% pareado
+  inteiro abaixo de 0) e placar 2,73443 → 2,73189 (IC cruza 0).
+- Não repetir: desempate por simplicidade combinado com a parcimônia sobre o desempatado. Proposta H005b: meias-vidas
+  curtas (2–8), desempate pelo menor log loss e teste novo (origem móvel 2022–2026).

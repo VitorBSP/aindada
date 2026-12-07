@@ -15,6 +15,7 @@ pesquisa não entram nos notebooks (decisão B1).
 | H003b | Refino do H003: entressafra separada do ruído na temporada e cobertura exigida também nas rodadas 1–12 | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **PRECISA_REFINO** | [`H003b_incerteza_kalman_refino.ipynb`](H003b_incerteza_kalman_refino.ipynb) |
 | H004 | Cobertura de `totalShots`/`shotsOnTarget` por time no `summary` da ESPN (2022–2026) | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **REJEITADA** (88,95% em 2025 por zeros falsos; soma por atleta cobre 100%) | [`H004_cobertura_shot_sog_espn.ipynb`](H004_cobertura_shot_sog_espn.ipynb) |
 | H004b | Finalizações `SHOT`/`SOG` pela soma por atleta (`rosters`), coerência com placar e aliases | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **PRECISA_REFINO** (100% cobertura 1.900/1.900; alias "Athletico Paranaense" corrigido no PR #35; termos ESPN `[não lido]`) | [`H004b_shot_sog_soma_atletas.ipynb`](H004b_shot_sog_soma_atletas.ipynb) |
+| H005 | Médias com decaimento de `SHOT`/`SOG` feitas e sofridas (soma por atleta da ESPN, até a véspera) no modelo de gols | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **REJEITADA** pela regra pré-registrada (desempate levou à variante sem ganho); sinal informativo forte em SOG com meia-vida 5 (teste 1X2 −0,0024, IC inteiro abaixo de 0) → propõe H005b | [`H005_xg_proxy_shot_sog.ipynb`](H005_xg_proxy_shot_sog.ipynb) |
 
 ## H002 — Elo unificado Série A + Série B (2026-12-05)
 
@@ -181,3 +182,54 @@ pesquisa não entram nos notebooks (decisão B1).
 - **O que não chequei**: ratings dinâmicos na simulação; IC entre temporadas; vagas continentais e Sul-Americana;
   Série B e ligas europeias; custo de tempo em produção (só seria medido se aprovada); sensibilidade à grade
   (`q_round` entre 0,01 e 0,02; `r` entre 0,5 e 1).
+
+## H005 — Proxy de xG por finalizações SHOT/SOG da ESPN (2026-12-07)
+
+- **Hipótese**: acrescentar ao modelo de gols (Elo + ataque/defesa) o log da média com decaimento (meia-vida `h` jogos)
+  de finalizações (`SHOT`) e finalizações no alvo (`SOG`) feitas e sofridas, pela soma por atleta do `summary` da ESPN,
+  só com jogos de datas anteriores, melhora o log loss do placar exato e do 1X2.
+- **Governança**: uso da ESPN autorizado pelo dono em 2026-12-07 só para pesquisa e cálculo interno, sem
+  redistribuição (`catalog.md`). Dados brutos em `data/raw/espn_shots/` (fora do Git). O notebook só traz agregados e
+  não tem identificadores de clube (decisão B1).
+- **Dados**: 6.458 eventos da ESPN de 2010 a 2026 (6.458 requisições de `summary`, com cache e 1,2 s entre elas),
+  todos casados com o gold (`brasileirao_dataset@c12621a`). Leitura presente em 97,4%–100% dos jogos por temporada;
+  as 48 leituras ausentes ficaram nulas (nunca 0). Antes de 2010 a ESPN não traz estatística por atleta.
+- **Pré-registro**: commit `8a3eae8` (grade e critério), emendas `cd7972b` (casamento a até 30 dias e aliases de
+  nomes antigos), `a8bc31f` (alias) e `d9c14c5` (governança), todas antes de qualquer resultado.
+- **Protocolo**: grade {SOG, SHOT, SHOT+SOG} × meia-vida {5, 10, 20, 40}; escolha na validação 2013–2018, teste
+  2019–2025 relatado, 2026 à parte. Treino das variantes em max(S − 10, 2011) a S − 1 (2010 aquece as médias),
+  comparado com a linha de base na mesma janela e com a produção. Sanidades: o walk-forward reproduz a produção
+  (diferença 0,0; teste 1,02093 / 2,73443); features idênticas recalculadas com o gold truncado na data de 25 jogos;
+  0,23% dos jogos com feature nula imputada pela média do treino.
+
+| Período | Métrica | Produção | Linha de base (mesma janela) | SOG, h = 5 (melhor da validação) |
+|---|---|---|---|---|
+| Validação 2013–18 | log loss 1X2 / placar | 1,01303 / 2,72375 | 1,01429 / 2,72122 | 1,01325 / 2,71992 |
+| Teste 2019–25 | log loss 1X2 / placar | 1,02093 / 2,73443 | 1,02093 / 2,73445 | **1,01857 / 2,73189** |
+| 2026 | log loss 1X2 / placar | 1,00851 / 2,80110 | 1,00851 / 2,80110 | 1,00494 / 2,79848 |
+| Teste, diferença pareada vs produção | 1X2 / placar (IC 95%) | — | — | −0,0024 (−0,0039 a −0,0007) / −0,0025 (−0,0056 a +0,0003) |
+
+- **Veredito**: **REJEITADA** pela regra pré-registrada. Na validação, a melhor variante (SOG, h = 5) ganhou 0,0013 no
+  placar e 0,0010 no 1X2 contra a linha de base da mesma janela. Mas o desempate pré-registrado manda ficar com o "mais
+  simples" entre os candidatos a até 0,001 do melhor, preferindo o maior `h`: ficou SOG com h = 10, que só ganha
+  0,0006 / 0,0003 e cai na parcimônia. A seleção voltou à linha de base. `src/` não muda.
+- **Leitura (informativa, não decide nada)**:
+  1. A regra tem um defeito de desenho: o desempate por simplicidade e a exigência de ganho > 0,001 sobre a linha de
+     base podem descartar uma variante que, sozinha, passa nos dois critérios. Está registrado para não repetir.
+  2. O sinal é real no 1X2: no teste, SOG com h = 5 melhora 0,0024 contra a produção, com IC 95% pareado inteiro abaixo
+     de 0, e também melhora em 2026. No placar exato, o ganho de 0,0025 tem IC que cruza 0.
+  3. Meias-vidas curtas são melhores e h = 5 está na borda da grade: o ótimo pode estar abaixo de 5.
+- **Proposta H005b** (a pré-registrar antes de rodar): meia-vida ∈ {2, 3, 5, 8}, só SOG e SHOT+SOG, desempate pelo
+  **menor log loss** (sem preferência por `h`), parcimônia aplicada ao próprio melhor, e uma nova janela de teste (por
+  exemplo, origem móvel 2022–2026) para não reutilizar o teste 2019–2025 já visto.
+- **O que assumi**:
+  - que a soma de `SHOT`/`SOG` por atleta da ESPN mede as finalizações de forma consistente de 2010 a 2026 (o H004b só
+    conferiu a coerência com o placar em 2022–2026);
+  - que a base de pesquisa equivale à de publicação;
+  - que carregar as médias entre temporadas (sem zerar) é o tratamento certo para o primeiro jogo da temporada;
+  - que imputar a média do treino nos 0,23% de jogos sem histórico não enviesa o resultado.
+- **O que não chequei**:
+  - meias-vidas abaixo de 5 e outras formas da variável (razão SOG/SHOT, finalizações contra a força do adversário);
+  - o efeito na simulação da temporada (só partidas);
+  - a captura pré-fechamento da ESPN no dia do jogo (a produção precisaria dela para prever a rodada seguinte);
+  - a coerência dos dados da ESPN antes de 2022.
