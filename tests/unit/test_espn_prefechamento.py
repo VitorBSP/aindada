@@ -337,3 +337,120 @@ def test_null_is_written_as_empty_never_zero(tmp_path: Path, synthetic_registry:
     package = write_capture(session, capture_round(session, [MATCH], synthetic_registry), tmp_path)
     header, row = (package / "espn_odds_snapshots.csv").read_text(encoding="utf-8").splitlines()
     assert dict(zip(header.split(","), row.split(","), strict=True))["ml_home_line_at_capture"] == ""
+
+
+# --- Agenda das capturas (workflow, card #96) -------------------------------------------------------------------
+
+from brasileirao.data_pipeline.espn_prefechamento import (  # noqa: E402
+    calendar_from_predictions,
+    main,
+    plan_captures,
+)
+
+FIRST = datetime(2099, 5, 2, 19, 0, tzinfo=UTC)
+ROUND = [
+    CalendarMatch(2099, "sintetico-01", "sintetico-02", FIRST, 1),
+    CalendarMatch(2099, "sintetico-03", "sintetico-04", FIRST + timedelta(hours=3), 1),
+]
+
+
+def _planned(now: datetime, captured: tuple[str, ...] = ()) -> list[str]:
+    return [capture.capture_id for capture in plan_captures(ROUND, now, captured)]
+
+
+def test_c1_is_due_24h_before_the_first_match() -> None:
+    assert _planned(FIRST - timedelta(hours=24)) == ["2099-R01-C1"]
+
+
+def test_c2_is_due_90_minutes_before_the_first_match() -> None:
+    assert _planned(FIRST - timedelta(minutes=80)) == ["2099-R01-C2"]
+
+
+def test_c3_is_due_45_minutes_before_each_match() -> None:
+    assert _planned(FIRST + timedelta(hours=3) - timedelta(minutes=40)) == ["2099-R01-C3-sintetico-03-sintetico-04"]
+
+
+def test_c3_is_never_planned_after_its_kickoff() -> None:
+    assert "2099-R01-C3-sintetico-01-sintetico-02" not in _planned(FIRST + timedelta(minutes=1))
+
+
+def test_c2_window_closes_at_the_first_kickoff_even_with_long_lookback() -> None:
+    planned = plan_captures(ROUND, FIRST, lookback=timedelta(hours=5))
+    assert "2099-R01-C2" not in [capture.capture_id for capture in planned]
+
+
+def test_c4_is_due_after_the_last_match() -> None:
+    assert _planned(FIRST + timedelta(hours=6, minutes=5)) == ["2099-R01-C4"]
+
+
+def test_capture_already_stored_is_not_repeated() -> None:
+    assert _planned(FIRST - timedelta(hours=24), ("2099-R01-C1",)) == []
+
+
+def test_nothing_is_due_in_the_offseason() -> None:
+    assert _planned(FIRST - timedelta(days=60)) == []
+
+
+def test_scheduler_delay_inside_the_lookback_still_captures() -> None:
+    assert _planned(FIRST - timedelta(hours=24) + timedelta(minutes=50)) == ["2099-R01-C1"]
+
+
+def test_c2_carries_every_match_of_the_round() -> None:
+    capture = plan_captures(ROUND, FIRST - timedelta(minutes=80))[0]
+    assert len(capture.matches) == 2
+
+
+def _predictions() -> dict[str, Any]:
+    def match(home: str, status: str, kickoff: str | None, round_number: int | None = 1) -> dict[str, Any]:
+        return {
+            "home_id": home,
+            "away_id": "sintetico-09",
+            "status": status,
+            "kickoff_utc": kickoff,
+            "round": round_number,
+        }
+
+    return {
+        "season": 2099,
+        "matches": [
+            match("sintetico-01", "scheduled", "2099-05-02T19:00:00Z"),
+            match("sintetico-02", "postponed", None),
+            match("sintetico-03", "scheduled", None),
+            match("sintetico-04", "finished", "2099-05-01T19:00:00Z"),
+        ],
+    }
+
+
+def test_calendar_keeps_only_matches_with_confirmed_kickoff() -> None:
+    calendar = calendar_from_predictions(_predictions())
+    assert [match.home_club_id for match in calendar] == ["sintetico-01", "sintetico-04"]
+
+
+def test_calendar_keeps_the_round() -> None:
+    assert calendar_from_predictions(_predictions())[0].round == 1
+
+
+def test_dry_run_plans_without_any_request(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    predictions = tmp_path / "predictions.json"
+    predictions.write_text(json.dumps(_predictions()), encoding="utf-8")
+    main(
+        [
+            "--predictions",
+            str(predictions),
+            "--store",
+            str(tmp_path / "store"),
+            "--now",
+            "2099-04-30T19:05Z",
+            "--dry-run",
+        ]
+    )
+    assert "2099-R01-C1" in capsys.readouterr().out and not (tmp_path / "store").exists()
+
+
+def test_summary_never_carries_odds(tmp_path: Path) -> None:
+    predictions = tmp_path / "predictions.json"
+    predictions.write_text(json.dumps(_predictions()), encoding="utf-8")
+    summary = tmp_path / "summary.md"
+    arguments = ["--predictions", str(predictions), "--store", str(tmp_path / "s"), "--now", "2099-05-01T19:05Z"]
+    main([*arguments, "--dry-run", "--summary", str(summary)])
+    assert "ml_" not in summary.read_text(encoding="utf-8")
