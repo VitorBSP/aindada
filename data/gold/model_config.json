@@ -33,5 +33,11 @@
     "q_round": 0.01,
     "from_season": 2027
   },
+  "shot_features": {
+    "source": "espn_sog",
+    "h_for": 3,
+    "h_against": 8,
+    "from_season": 2027
+  },
   "source_report": "backtest_report.json"
 }

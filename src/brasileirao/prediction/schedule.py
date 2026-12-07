@@ -21,7 +21,7 @@ e fora): 50 = adversário médio da liga.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -31,6 +31,7 @@ import pandas as pd
 from brasileirao.frame_values import as_timestamp, optional_int
 from brasileirao.prediction.goals_model import GoalsModel
 from brasileirao.ratings.history import ClubRating, RatingState, average_rating, match_features
+from brasileirao.ratings.shots import ClubShotLogs, average_club_logs, pair_shot_features
 
 FloatArray = npt.NDArray[np.float64]
 
@@ -97,11 +98,19 @@ def _points(probabilities: FloatArray, points_win: int, points_draw: int) -> tup
     return home_points, away_points
 
 
-def _outcomes(state: RatingState, model: GoalsModel, pairs: Sequence[tuple[ClubRating, ClubRating]]) -> FloatArray:
+def _outcomes(
+    state: RatingState,
+    model: GoalsModel,
+    pairs: Sequence[tuple[ClubRating, ClubRating]],
+    shot_pairs: Sequence[tuple[ClubShotLogs, ClubShotLogs]] | None = None,
+) -> FloatArray:
+    """`shot_pairs` (ADR-0022) acrescenta as variáveis de SOG de cada jogo; `None` reproduz o modelo sem elas."""
     if not pairs:
         return np.zeros((0, 3))
-    features = pd.DataFrame([match_features(state, home, away) for home, away in pairs])
-    outcome: FloatArray = model.outcome_probabilities(features)
+    rows = [match_features(state, home, away) for home, away in pairs]
+    if shot_pairs is not None:
+        rows = [{**row, **pair_shot_features(*logs)} for row, logs in zip(rows, shot_pairs, strict=True)]
+    outcome: FloatArray = model.outcome_probabilities(pd.DataFrame(rows))
     return outcome
 
 
@@ -111,12 +120,22 @@ def average_team_points_by_opponent(
     club_ids: Sequence[str],
     points_win: int = 3,
     points_draw: int = 1,
+    club_shots: Mapping[str, ClubShotLogs] | None = None,
 ) -> tuple[dict[str, float], dict[str, float]]:
-    """Pontos esperados do clube médio contra cada clube: (em casa, fora)."""
+    """Pontos esperados do clube médio contra cada clube: (em casa, fora).
+
+    Com `club_shots` (ADR-0022), o clube médio tem a média dos logs de SOG conhecidos dos clubes.
+    """
     average = average_rating(state.ratings[club_id] for club_id in club_ids)
     opponents = [state.ratings[club_id] for club_id in club_ids]
-    at_home = _outcomes(state, model, [(average, opponent) for opponent in opponents])
-    away = _outcomes(state, model, [(opponent, average) for opponent in opponents])
+    home_shots: list[tuple[ClubShotLogs, ClubShotLogs]] | None = None
+    away_shots: list[tuple[ClubShotLogs, ClubShotLogs]] | None = None
+    if club_shots is not None:
+        average_logs = average_club_logs([club_shots[club_id] for club_id in club_ids])
+        home_shots = [(average_logs, club_shots[club_id]) for club_id in club_ids]
+        away_shots = [(club_shots[club_id], average_logs) for club_id in club_ids]
+    at_home = _outcomes(state, model, [(average, opponent) for opponent in opponents], home_shots)
+    away = _outcomes(state, model, [(opponent, average) for opponent in opponents], away_shots)
     home_points, _ = _points(at_home, points_win, points_draw)
     _, away_points = _points(away, points_win, points_draw)
     return (
@@ -154,19 +173,30 @@ def build_schedules(
     club_ids: Sequence[str],
     points_win: int = 3,
     points_draw: int = 1,
+    club_shots: Mapping[str, ClubShotLogs] | None = None,
 ) -> tuple[list[ClubSchedule], ScheduleScale]:
     """Pontos esperados e dificuldade dos jogos restantes de cada clube, na ordem de `club_ids`.
 
-    `remaining` inclui todo jogo sem placar observado (agendado, adiado ou sem data).
+    `remaining` inclui todo jogo sem placar observado (agendado, adiado ou sem data). `club_shots` (ADR-0022): logs
+    de SOG por clube, fixos na data de referência.
     """
-    home_points, away_points = average_team_points_by_opponent(state, model, club_ids, points_win, points_draw)
+    home_points, away_points = average_team_points_by_opponent(
+        state, model, club_ids, points_win, points_draw, club_shots
+    )
     scale = schedule_scale(home_points, away_points)
     opponent_strength = {
         club_id: scale.difficulty((home_points[club_id] + away_points[club_id]) / 2) for club_id in club_ids
     }
     rows = list(remaining.itertuples(index=False))
     outcome = _outcomes(
-        state, model, [(state.ratings[str(row.home_id)], state.ratings[str(row.away_id)]) for row in rows]
+        state,
+        model,
+        [(state.ratings[str(row.home_id)], state.ratings[str(row.away_id)]) for row in rows],
+        (
+            [(club_shots[str(row.home_id)], club_shots[str(row.away_id)]) for row in rows]
+            if club_shots is not None
+            else None
+        ),
     )
     club_home_points, club_away_points = _points(outcome, points_win, points_draw)
     by_club: dict[str, list[ScheduleMatch]] = {club_id: [] for club_id in club_ids}

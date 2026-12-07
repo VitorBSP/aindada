@@ -25,12 +25,14 @@ from brasileirao.config import (
     ClubStrengthVariance,
     ModelTrainingConfig,
     RatingParams,
+    ShotFeatures,
     SimulationUncertainty,
 )
 from brasileirao.contracts import MatchStatus
 from brasileirao.data_pipeline.clubs import ClubRegistry, load_club_registry
 from brasileirao.data_pipeline.composition import CompositionMode
 from brasileirao.data_pipeline.ingest import card_totals_as_of, confirmed_kickoff_utc, read_matches
+from brasileirao.data_pipeline.team_shots import TeamShotData, load_team_shot_data
 from brasileirao.data_pipeline.validation import (
     QualityReport,
     Severity,
@@ -40,6 +42,7 @@ from brasileirao.data_pipeline.validation import (
 from brasileirao.frame_values import as_int, as_timestamp, optional_int
 from brasileirao.logging_utils import get_logger
 from brasileirao.prediction.goals_model import (
+    SHOT_FEATURE_SETS,
     FloatArray,
     GoalsModel,
     outcome_probabilities,
@@ -50,6 +53,7 @@ from brasileirao.prediction.schedule import build_schedules
 from brasileirao.provenance import ProvenanceError, load_data_info, read_composition
 from brasileirao.publication_gate import check_g1_gold_sources
 from brasileirao.ratings.history import RatingEngine, RatingState, build_state_as_of
+from brasileirao.ratings.shots import SOG_MODEL_SUFFIX, ClubShotLogs, build_shot_state_as_of, pair_shot_features
 from brasileirao.simulation.club_variance import KALMAN_MODEL_SUFFIX, club_strength_sd
 from brasileirao.simulation.engine import SeasonSimulator, SimulationResult
 from brasileirao.simulation.round_review import METRICS, RoundView, build_round_view, round_cutoffs
@@ -90,13 +94,40 @@ class ModelConfig:
     uncertainty: SimulationUncertainty = field(default_factory=SimulationUncertainty)
     goal_dispersion: bool = False
     club_variance: ClubStrengthVariance = field(default_factory=ClubStrengthVariance)
+    shot_features: ShotFeatures = field(default_factory=ShotFeatures)
 
 
-def snapshot_model_version(model_config: ModelConfig, season: int) -> str:
-    """`MODEL_VERSION`, com o sufixo da variância por clube (ADR-0021) nas temporadas em que ela vale."""
+def shot_features_active(model_config: ModelConfig, season: int, shot_data: TeamShotData | None) -> bool:
+    """SOG (ADR-0022) entra só com a flag valendo na temporada e com leituras da ESPN disponíveis."""
+    return model_config.shot_features.applies_to(season) and shot_data is not None and shot_data.available
+
+
+def snapshot_model_version(model_config: ModelConfig, season: int, sog_active: bool = False) -> str:
+    """`MODEL_VERSION`, com os sufixos da variância por clube (ADR-0021) e do SOG (ADR-0022) quando valem."""
+    version = MODEL_VERSION
     if model_config.club_variance.applies_to(season):
-        return f"{MODEL_VERSION}+{KALMAN_MODEL_SUFFIX}"
-    return MODEL_VERSION
+        version = f"{version}+{KALMAN_MODEL_SUFFIX}"
+    if sog_active:
+        version = f"{version}+{SOG_MODEL_SUFFIX}"
+    return version
+
+
+def shot_data_for(
+    model_config: ModelConfig, season: int, matches_data: pd.DataFrame, registry: ClubRegistry
+) -> TeamShotData | None:
+    """Leituras da ESPN só quando a flag vale na temporada; ausentes viram aviso e o modelo segue sem SOG."""
+    if not model_config.shot_features.applies_to(season):
+        return None
+    shot_data = load_team_shot_data(matches_data, registry)
+    if not shot_data.available:
+        LOGGER.warning("shot_features_unavailable", extra={"season": season})
+    return shot_data
+
+
+def shot_warning(model_config: ModelConfig, season: int, shot_data: TeamShotData | None) -> str | None:
+    if model_config.shot_features.applies_to(season) and not shot_features_active(model_config, season, shot_data):
+        return "finalizações no alvo (ESPN) indisponíveis: modelo de gols sem SOG nesta execução (ADR-0022)"
+    return None
 
 
 def simulation_uncertainty_info(model_config: ModelConfig, season: int) -> dict[str, float]:
@@ -146,6 +177,7 @@ def load_model_config(gold_dir: Path = PATHS.gold, file_name: str = "model_confi
         uncertainty=SimulationUncertainty(**payload.get("simulation_uncertainty", {})),
         goal_dispersion=bool(payload.get("goal_dispersion", False)),
         club_variance=ClubStrengthVariance(**payload.get("club_strength_variance", {})),
+        shot_features=ShotFeatures(**payload.get("shot_features", {})),
     )
 
 
@@ -168,6 +200,7 @@ class PreparedSimulation:
     simulator: SeasonSimulator
     card_warning: str | None
     club_sd: dict[str, float] = field(default_factory=dict)
+    club_shots: dict[str, ClubShotLogs] | None = None
 
 
 def prepare_simulation(
@@ -179,18 +212,36 @@ def prepare_simulation(
     cards_by_match: pd.DataFrame | None = None,
     training: ModelTrainingConfig | None = None,
     rating_state: RatingState | None = None,
+    shot_data: TeamShotData | None = None,
+    club_shots: dict[str, ClubShotLogs] | None = None,
 ) -> PreparedSimulation:
     """Estado dos ratings, modelo de gols treinado e simulador, todos restritos à data de referência.
 
-    `rating_state` substitui a força dos clubes na data (usado para isolar o efeito dos resultados).
+    `rating_state` substitui a força dos clubes na data (usado para isolar o efeito dos resultados); `club_shots`
+    faz o mesmo com o SOG. Com o SOG ativo (ADR-0022), as variáveis de SOG entram no treino e ficam fixas na data
+    de referência para os jogos simulados.
     """
     training_config = training or ModelTrainingConfig()
     engine, features = build_state_as_of(matches_data, reference_date, season, model_config.rating_params)
+    feature_set = model_config.feature_set
+    season_clubs = sorted(
+        set(matches_data.loc[matches_data["season"] == season, "home_id"])
+        | set(matches_data.loc[matches_data["season"] == season, "away_id"])
+    )
+    if shot_data is not None and shot_features_active(model_config, season, shot_data):
+        feature_set = SHOT_FEATURE_SETS[model_config.feature_set]
+        shot_state, shot_features = build_shot_state_as_of(
+            matches_data, shot_data.linked, reference_date, model_config.shot_features
+        )
+        features = features.merge(shot_features, on="match_id", how="left")
+        club_shots = club_shots or {str(club): shot_state.club_logs(str(club)) for club in season_clubs}
+    else:
+        club_shots = None
     model = GoalsModel.fit(
         training_window(
             features, season, training_config.training_seasons_window, training_config.first_training_season
         ),
-        model_config.feature_set,
+        feature_set,
         alpha=training_config.poisson_alpha,
         max_goals=training_config.max_goals,
         draw_inflation=model_config.draw_inflation,
@@ -206,9 +257,10 @@ def prepare_simulation(
         model_config.rating_params,
         rules,
         card_totals,
+        club_shots,
     )
     club_sd = club_strength_sd(matches_data, reference_date, season, model_config.club_variance)
-    return PreparedSimulation(engine, model, simulator, card_warning, club_sd)
+    return PreparedSimulation(engine, model, simulator, card_warning, club_sd, club_shots)
 
 
 def build_snapshot(
@@ -223,18 +275,28 @@ def build_snapshot(
     data_info: DataInfo,
     cards_by_match: pd.DataFrame | None = None,
     training: ModelTrainingConfig | None = None,
+    shot_data: TeamShotData | None = None,
 ) -> PredictionSnapshot:
-    prepared = prepare_simulation(matches_data, season, reference_date, rules, model_config, cards_by_match, training)
+    prepared = prepare_simulation(
+        matches_data, season, reference_date, rules, model_config, cards_by_match, training, shot_data=shot_data
+    )
     engine, model = prepared.engine, prepared.model
-    if prepared.card_warning:
-        data_info = data_info.model_copy(update={"warnings": [*data_info.warnings, prepared.card_warning]})
+    for warning in (prepared.card_warning, shot_warning(model_config, season, shot_data)):
+        if warning:
+            data_info = data_info.model_copy(update={"warnings": [*data_info.warnings, warning]})
     result = prepared.simulator.run(
         n_simulations, seed, model_config.dynamic_ratings, model_config.uncertainty, prepared.club_sd
     )
     scenarios = enumerate_external_scenarios(rules, registry.display_name)
     summaries, _ = build_team_summaries(result, rules, scenarios)
     schedules, scale = build_schedules(
-        result.remaining_matches, engine.state, model, result.club_ids, rules.points_win, rules.points_draw
+        result.remaining_matches,
+        engine.state,
+        model,
+        result.club_ids,
+        rules.points_win,
+        rules.points_draw,
+        prepared.club_shots,
     )
     schedule_by_club = {schedule.club_id: schedule for schedule in schedules}
 
@@ -298,7 +360,7 @@ def build_snapshot(
             )
         )
 
-    matches = _match_predictions(result.observed_matches, result.remaining_matches, engine, model)
+    matches = _match_predictions(result.observed_matches, result.remaining_matches, engine, model, prepared.club_shots)
     external = rules.external
     return PredictionSnapshot(
         schema_version=SNAPSHOT_SCHEMA_VERSION,
@@ -311,7 +373,7 @@ def build_snapshot(
         observed_matches=len(result.observed_matches),
         remaining_matches=len(result.remaining_matches),
         model=ModelInfo(
-            model_version=snapshot_model_version(model_config, season),
+            model_version=snapshot_model_version(model_config, season, prepared.club_shots is not None),
             feature_set=model.feature_set,
             rho=model.rho,
             draw_inflation=model.draw_inflation,
@@ -413,7 +475,11 @@ def _simulator_scores(matrix: FloatArray) -> list[list[float]]:
 
 
 def _match_predictions(
-    observed: pd.DataFrame, remaining: pd.DataFrame, engine: Any, model: GoalsModel
+    observed: pd.DataFrame,
+    remaining: pd.DataFrame,
+    engine: Any,
+    model: GoalsModel,
+    club_shots: dict[str, ClubShotLogs] | None = None,
 ) -> list[MatchPrediction]:
     predictions: list[MatchPrediction] = []
     for match in observed.itertuples(index=False):
@@ -432,12 +498,16 @@ def _match_predictions(
             )
         )
     if len(remaining):
-        feature_rows = pd.DataFrame(
-            [
-                engine.pre_match_features(str(match.home_id), str(match.away_id))
-                for match in remaining.itertuples(index=False)
+        rows = [
+            engine.pre_match_features(str(match.home_id), str(match.away_id))
+            for match in remaining.itertuples(index=False)
+        ]
+        if club_shots is not None:
+            rows = [
+                {**row, **pair_shot_features(club_shots[str(match.home_id)], club_shots[str(match.away_id)])}
+                for row, match in zip(rows, remaining.itertuples(index=False), strict=True)
             ]
-        )
+        feature_rows = pd.DataFrame(rows)
         matrices = model.score_probabilities(feature_rows)
         home_rate, away_rate = model.expected_goals(feature_rows)
         outcome = outcome_probabilities(matrices)
@@ -542,6 +612,7 @@ def run_season_snapshots(
     (PATHS.gold / "quality_report.json").write_text(quality.model_dump_json(indent=2), encoding="utf-8")
     snapshot_store = store or SnapshotStore(PATHS.snapshots_db)
     model_config = load_model_config()
+    shot_data = shot_data_for(model_config, season, matches_data, registry)
     final_date = reference_date or default_reference_date(matches_data, season)
     history_dates = (
         [day for day in round_reference_dates(matches_data, season, final_date, history_from_round) if day < final_date]
@@ -564,6 +635,7 @@ def run_season_snapshots(
             model_config,
             data_info,
             cards_by_match,
+            shot_data=shot_data,
         )
         saved_ids.append(
             snapshot_store.save(snapshot, reconstructed=is_reconstruction(matches_data, season, snapshot_date))
@@ -687,6 +759,7 @@ def build_round_review(
     model_config: ModelConfig,
     data_info: DataInfo,
     cards_by_match: pd.DataFrame | None = None,
+    shot_data: TeamShotData | None = None,
 ) -> RoundReview:
     """Uma visão por rodada desde a pré-temporada, com a atribuição das mudanças a cada jogo."""
     season_matches = matches_data[matches_data["season"] == season]
@@ -694,9 +767,12 @@ def build_round_review(
     previous: tuple[RoundView, SimulationResult] | None = None
     previous_state: RatingState | None = None
     previous_club_sd: dict[str, float] = {}
+    previous_club_shots: dict[str, ClubShotLogs] | None = None
     settings = (n_simulations, seed, model_config.dynamic_ratings, model_config.uncertainty)
     for cutoff in round_cutoffs(season_matches, data_until):
-        prepared = prepare_simulation(matches_data, season, cutoff.reference_date, rules, model_config, cards_by_match)
+        prepared = prepare_simulation(
+            matches_data, season, cutoff.reference_date, rules, model_config, cards_by_match, shot_data=shot_data
+        )
         result = prepared.simulator.run(*settings, prepared.club_sd)
         results_only = None
         if previous_state is not None:
@@ -708,11 +784,14 @@ def build_round_review(
                 model_config,
                 cards_by_match,
                 rating_state=previous_state,
+                shot_data=shot_data,
+                club_shots=previous_club_shots,
             )
             results_only = intermediate.simulator.run(*settings, previous_club_sd)
         view = build_round_view(cutoff, result, rules, previous, season_matches, results_only)
         views.append(view)
         previous, previous_state, previous_club_sd = (view, result), prepared.engine.state, prepared.club_sd
+        previous_club_shots = prepared.club_shots
         LOGGER.info(
             "round_view_built",
             extra={"season": season, "round": cutoff.round_number, "reference_date": cutoff.reference_date.isoformat()},
@@ -722,7 +801,9 @@ def build_round_review(
         schema_version=ROUND_REVIEW_SCHEMA_VERSION,
         season=season,
         generated_at=datetime.now(tz=UTC).isoformat(),
-        model_version=snapshot_model_version(model_config, season),
+        model_version=snapshot_model_version(
+            model_config, season, shot_features_active(model_config, season, shot_data)
+        ),
         data_version=data_info.version,
         data_until=data_until.isoformat(),
         n_simulations=n_simulations,
@@ -746,6 +827,7 @@ def run_round_review(
     mode: CompositionMode = CompositionMode.PUBLICATION,
 ) -> RoundReview:
     matches_data, cards_by_match, rules, registry, data_info, _ = load_inputs(season, mode)
+    model_config = load_model_config()
     review = build_round_review(
         matches_data,
         season,
@@ -754,9 +836,10 @@ def run_round_review(
         seed,
         rules,
         registry,
-        load_model_config(),
+        model_config,
         data_info,
         cards_by_match,
+        shot_data_for(model_config, season, matches_data, registry),
     )
     (store or SnapshotStore(PATHS.snapshots_db)).save_round_review(review)
     return review

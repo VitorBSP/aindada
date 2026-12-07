@@ -798,6 +798,29 @@ que os da produção anterior, a variância volta a zero na virada para 2028.
 |---|---|---|---|---|
 | 2026-12-07 | `cmp-elo-ad-0.3.0` (inalterado) | `cmp-elo-ad-0.3.0+kalman-h003b` só nas temporadas ≥ 2027 | ADR-0021 | não: 2026 idêntico (teste); 2027 nasce com o rótulo novo |
 
+## ADR-0022: SOG (H005b) no motor da Série A a partir de 2027 (decisão do dono, 2026-12-07)
+
+O dono promoveu o H005b (`APROVADA`) para o motor único da Série A (site e priors do MitaAI) a partir de 2027, atrás da
+chave `shot_features` do `model_config.json` (`h_for = 3`, `h_against = 8`, `from_season = 2027`). Sem reinício entre
+temporadas; clube sem histórico usa a média do treino.
+
+| Verificação (2026-12-07) | Resultado |
+|---|---|
+| Código de produção nos dados reais, 1X2 2019–2025 (treino max(S−10, 2011)…S−1) | 1,02093 sem SOG → 1,01855 com SOG (igual ao notebook H005b) |
+| Casamento ESPN × gold, 2010–2026 | 6.458 jogos casados, 12 com algum lado sem leitura, 0 sem par, 0 ambíguos |
+| Flag antes de `from_season` × flag desligada | snapshot e priors idênticos (testes sintéticos); priors reais 2025–2026 (760 linhas) idênticos aos da `main` `a175906`, com `PYTHONHASHSEED=0` |
+| Vazamento | leituras da data e posteriores não mudam as variáveis; leituras da rodada ≥ R não mudam os priors até R |
+
+| Data | `MODEL_VERSION` | Rótulo | Motivo | História recalculada |
+|---|---|---|---|---|
+| 2026-12-07 | `cmp-elo-ad-0.3.0` (inalterado) | snapshots `…+kalman-h003b+sog-h005b`; priors `…+sog-h005b`, só nas temporadas ≥ 2027 com leituras | ADR-0022 | não: 2026 idêntico; 2027 nasce com o rótulo novo |
+
+Ressalvas do Agente 06: o ganho medido vem de um teste já visto no H005, então a confirmação é prospectiva (ADR-0018);
+o backtest de produção com a flag (seção própria no `backtest_report.json`) não foi rodado nesta entrega; sem leituras
+da ESPN no ambiente, o motor cai no modelo base com aviso. Achado anterior a esta entrega: sem semente de hash fixa, o `export-match-priors` da própria `main` varia até ~3e-12
+entre execuções (ordem de iteração de conjuntos de clubes nas somas), então "bit a bit" entre processos vale com
+`PYTHONHASHSEED` fixo.
+
 ## H005: proxy de xG por finalizações SHOT/SOG da ESPN (card cerebro-operacao#93, 2026-12-07) — rejeitada (com sinal)
 
 Notebook `notebooks/hipoteses/H005_xg_proxy_shot_sog.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`. Média com

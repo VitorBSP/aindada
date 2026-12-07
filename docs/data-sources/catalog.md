@@ -404,6 +404,8 @@ Até haver decisão, 2026 segue com a ordem imputada (ADR-0010, Decisão 1).
   - o placar ao vivo provisório segue a decisão de 2026-12-02;
   - snapshots, ratings e histórico **publicados** continuam sem ESPN (ADR-0008);
   - feature de modelo **publicado** derivada da ESPN exige ADR próprio antes de entrar.
+    O ADR-0022 (2026-12-07) é esse registro para o `SOG` (H005b) no motor da Série A a partir de 2027; o pacote da
+    ponte continua sem nenhum campo da ESPN.
 - **Mesmo padrão** da decisão de 2026-12-02: uso declarado, crédito "Dados: ESPN" quando houver exibição interna,
   risco de bloqueio assumido.
 

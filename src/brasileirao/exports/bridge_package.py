@@ -32,6 +32,7 @@ from brasileirao.exports.match_priors import (
     build_manifest,
     build_match_priors,
     check_sources,
+    shot_data_for_seasons,
     validate_match_priors,
 )
 from brasileirao.pipeline import ModelConfig
@@ -79,7 +80,11 @@ def generate_match_priors_package(
     composition = read_composition(inputs.silver_dir)
     check_sources(inputs.matches_data, composition, seasons)
     prior_inputs = PriorInputs(
-        inputs.matches_data, inputs.registry, inputs.model_config, inputs.training or ModelTrainingConfig()
+        inputs.matches_data,
+        inputs.registry,
+        inputs.model_config,
+        inputs.training or ModelTrainingConfig(),
+        shot_data_for_seasons(inputs.matches_data, inputs.registry, inputs.model_config, seasons),
     )
     frame = canonical_frame(build_match_priors(prior_inputs, seasons, competition, moment), KEY_COLUMNS)
     summary = validate_match_priors(frame, expected_per_season)
