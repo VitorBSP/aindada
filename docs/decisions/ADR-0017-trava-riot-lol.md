@@ -77,6 +77,11 @@ Auditoria (2026-12-05, `main` em `98238f0`):
      Riot**: não usam nome, marca nem dados de LoL. O widget já não inclui o LoL (`docs/architecture/embed.md`).
   3. Manter o LoL depois de monetizar exige **projeto separado**, sem a marca monetizada, e registro do projeto no
      Riot Developer Portal. É decisão futura do dono, fora deste card.
+  4. Ainda segundo o parecer declarado, o *Legal Jibber Jabber* admite publicidade passiva apropriada. O que cria
+     ambiguidade é dividir cabeçalho e marca com uma área PRO, patrocínio ou funil comercial. A documentação atual de
+     LoL exige registro no Developer Portal para produto voltado a jogadores, mesmo sem uso da API oficial.
+- **Política lida?** Não. As quatro camadas citadas no parecer (*Legal Jibber Jabber*, Termos de Serviço Brasil,
+  *Developer Portal General Policies* e documentação de LoL) seguem `[não lido]` neste ambiente.
 - **Consequência**: nenhuma mudança de código. O status continua **proposto**: aceitar o ADR é decisão do dono, e a
   revisão dos Agentes 00 e 06 segue pendente (AGENTS.md). O dono confirma a política vigente da Riot antes de
   monetizar.

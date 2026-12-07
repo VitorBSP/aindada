@@ -5185,3 +5185,7 @@ Branch `feat/decisoes-espn-riot-e-workflow-96`, criada a partir da `main` em `73
 - Dono: criar o destino privado e o token, e ligar o interruptor na R1/2027 seguindo o roteiro em `docs/data-sources/espn-prefechamento-coletor.md`.
 - 06: revisar o PR.
 - 07: acompanhar a primeira execução com `dry-run`.
+- **Fusão com o PR #42 (2026-12-07):** outra sessão abriu o PR #42 na mesma branch, com o mesmo escopo. Por decisão do dono, as duas versões foram fundidas por merge, sem force-push.
+  - Ficaram deste registro: o workflow com agenda automática e destino privado, a CLI do módulo e os testes.
+  - Saíram `infrastructure/scripts/espn_preclose_capture.py` e os 5 testes do #42. A versão do #42 só rodava por disparo manual e gravava em `$RUNNER_TEMP`, que é apagado no fim do job, então a captura se perdia.
+  - O catálogo e o ADR-0017 ficaram com um texto só. O parecer da Riot entra como **declarado** pelo dono, com as políticas em `[não lido]`, e não como revisão verificada.

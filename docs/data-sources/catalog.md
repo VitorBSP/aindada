@@ -396,6 +396,8 @@ Até haver decisão, 2026 segue com a ordem imputada (ADR-0010, Decisão 1).
   - redistribuir dados brutos, ou por jogo, da ESPN em qualquer pacote externo. O pacote editorial/B2B (#86,
     `src/brasileirao/exports/editorial_package.py`) fica bloqueado para campos da ESPN pela lista branca e por
     `FORBIDDEN_FIELDS`;
+  - incluir campo da ESPN no pacote de priors da ponte (`VitorBSP/duckai-match-priors`), que mantém o mesmo bloqueio
+    de campos de terceiros;
   - publicar odds da ESPN no site, no repositório público ou em artefato do Actions;
   - versionar o JSON bruto. Ele fica em `data/raw/` (ignorado) ou no repositório privado de capturas do #96.
 - **O que a decisão não muda**:
