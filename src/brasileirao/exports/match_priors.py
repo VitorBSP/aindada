@@ -24,12 +24,19 @@ from brasileirao.config import MODEL_VERSION, PATHS, ModelTrainingConfig
 from brasileirao.contracts import MatchStatus
 from brasileirao.data_pipeline.clubs import ClubRegistry
 from brasileirao.data_pipeline.ingest import confirmed_kickoff_utc, sha256_of
+from brasileirao.data_pipeline.team_shots import TeamShotData, load_team_shot_data
 from brasileirao.frame_values import as_int
-from brasileirao.pipeline import ModelConfig
-from brasileirao.prediction.goals_model import GoalsModel, outcome_probabilities, total_goals_at_least
+from brasileirao.pipeline import ModelConfig, shot_features_active
+from brasileirao.prediction.goals_model import (
+    SHOT_FEATURE_SETS,
+    GoalsModel,
+    outcome_probabilities,
+    total_goals_at_least,
+)
 from brasileirao.provenance import ProvenanceError, read_composition
 from brasileirao.publication_gate import check_g1_gold_sources
 from brasileirao.ratings.history import build_state_as_of
+from brasileirao.ratings.shots import SOG_MODEL_SUFFIX, ShotState, build_shot_state_as_of
 from brasileirao.validation.backtest import training_window
 
 SCHEMA_VERSION = "1.3"
@@ -127,12 +134,30 @@ class PriorInputs:
     registry: ClubRegistry
     model_config: ModelConfig
     training: ModelTrainingConfig
+    shot_data: TeamShotData | None = None
+
+    def sog_active(self, season: int) -> bool:
+        return shot_features_active(self.model_config, season, self.shot_data)
+
+    def model_version(self, season: int) -> str:
+        """`MODEL_VERSION`, com o sufixo do SOG (ADR-0022) nas temporadas em que ele vale."""
+        return f"{MODEL_VERSION}+{SOG_MODEL_SUFFIX}" if self.sog_active(season) else MODEL_VERSION
+
+    def shot_features(self, view: pd.DataFrame, cutoff: date) -> tuple[ShotState, pd.DataFrame]:
+        if self.shot_data is None:
+            raise ExportError("SOG ativo sem leituras da ESPN")
+        return build_shot_state_as_of(view, self.shot_data.linked, cutoff, self.model_config.shot_features)
 
 
 def _fit_season_model(inputs: PriorInputs, season: int, first_round: int, first_cutoff: date) -> tuple[GoalsModel, int]:
     """Modelo de gols da temporada: treina só com temporadas anteriores, com ratings até o corte da rodada 1."""
     view = round_view(inputs.matches_data, first_cutoff, season, first_round)
     _, features = build_state_as_of(view, first_cutoff, season, inputs.model_config.rating_params)
+    feature_set = inputs.model_config.feature_set
+    if inputs.sog_active(season):
+        feature_set = SHOT_FEATURE_SETS[feature_set]
+        _, shot_features = inputs.shot_features(view, first_cutoff)
+        features = features.merge(shot_features, on="match_id", how="left")
     if features.empty:
         raise ExportError(f"temporada {season}: sem histórico anterior para treinar o modelo")
     training_features = training_window(
@@ -142,7 +167,7 @@ def _fit_season_model(inputs: PriorInputs, season: int, first_round: int, first_
         raise ExportError(f"temporada {season}: sem histórico anterior para treinar o modelo")
     model = GoalsModel.fit(
         training_features,
-        inputs.model_config.feature_set,
+        feature_set,
         alpha=inputs.training.poisson_alpha,
         max_goals=inputs.training.max_goals,
         draw_inflation=inputs.model_config.draw_inflation,
@@ -174,9 +199,16 @@ def _round_rows(
     view = round_view(inputs.matches_data, cutoff, season, round_number)
     engine, _ = build_state_as_of(view, cutoff, season, inputs.model_config.rating_params)
     as_of_round = _as_of_round(view, season, cutoff, round_number)
-    features = pd.DataFrame(
-        [engine.pre_match_features(str(match.home_id), str(match.away_id)) for match in round_matches.itertuples()]
-    )
+    feature_rows = [
+        engine.pre_match_features(str(match.home_id), str(match.away_id)) for match in round_matches.itertuples()
+    ]
+    if inputs.sog_active(season):
+        shot_state, _ = inputs.shot_features(view, cutoff)
+        feature_rows = [
+            {**row, **shot_state.pair_features(str(match.home_id), str(match.away_id))}
+            for row, match in zip(feature_rows, round_matches.itertuples(), strict=True)
+        ]
+    features = pd.DataFrame(feature_rows)
     matrices = model.score_probabilities(features)
     home_rate, away_rate = model.expected_goals(features)
     markets = market_probabilities(matrices)
@@ -210,7 +242,7 @@ def _round_rows(
                 "over_1_5_probability": float(markets["over_1_5"][position]),
                 "over_2_5_probability": float(markets["over_2_5"][position]),
                 "under_2_5_probability": float(markets["under_2_5"][position]),
-                "model_version": MODEL_VERSION,
+                "model_version": inputs.model_version(season),
                 "as_of_round": as_of_round,
                 "simulated_cutoff_date": cutoff.isoformat(),
                 "availability_status": HISTORICAL_RECONSTRUCTION,
@@ -351,11 +383,17 @@ def validate_match_priors(frame: pd.DataFrame, expected_per_season: int | None =
     }
 
 
-def frozen_parameters_provenance(model_config_path: Path, backtest_report_path: Path) -> dict[str, Any]:
-    """De onde vêm os parâmetros usados: o backtest que os escolheu e o arquivo congelado, com hashes."""
+def frozen_parameters_provenance(
+    model_config_path: Path, backtest_report_path: Path, shot_features: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """De onde vêm os parâmetros usados: o backtest que os escolheu e o arquivo congelado, com hashes.
+
+    `shot_features` (ADR-0022) só entra quando o SOG vale em alguma temporada exportada.
+    """
     if not backtest_report_path.exists():
         raise ExportError(f"{backtest_report_path} ausente: sem ele não há como provar a origem dos parâmetros")
     report = json.loads(backtest_report_path.read_text(encoding="utf-8"))
+    extra = {} if shot_features is None else {"shot_features": shot_features}
     return {
         "model_version": MODEL_VERSION,
         "report_model_version": report.get("model_version"),
@@ -368,6 +406,24 @@ def frozen_parameters_provenance(model_config_path: Path, backtest_report_path: 
         "backtest_generated_at_utc": report.get("generated_at"),
         "model_config": {"path": _display_path(model_config_path), "sha256": sha256_of(model_config_path)},
         "backtest_report": {"path": _display_path(backtest_report_path), "sha256": sha256_of(backtest_report_path)},
+        **extra,
+    }
+
+
+def _shot_features_record(inputs: PriorInputs, seasons: list[int]) -> dict[str, Any] | None:
+    active = [season for season in sorted(seasons) if inputs.sog_active(season)]
+    if not active:
+        return None
+    params = inputs.model_config.shot_features
+    return {
+        "source": params.source,
+        "h_for": params.h_for,
+        "h_against": params.h_against,
+        "from_season": params.from_season,
+        "active_seasons": active,
+        "model_version_suffix": SOG_MODEL_SUFFIX,
+        "selection": "H005b (notebooks/hipoteses/H005b_sog_para_cartola.ipynb); promoção pelo ADR-0022",
+        "imputation": "clube sem histórico de SOG: média do treino da temporada",
     }
 
 
@@ -469,6 +525,24 @@ def build_manifest(
     backtest_report_path: Path,
 ) -> dict[str, Any]:
     sources = _source_entries(composition, seasons)
+    shot_record = _shot_features_record(inputs, seasons)
+    license_note = (
+        "Uso local/protótipo do dono do produto. Dados de partida de terceiros (football-data.org, Adão Duque "
+        "v18) não podem ser redistribuídos em lote sem decisão registrada (ADR-0008). Preservar a atribuição "
+        "de cada fonte ao exibir."
+    )
+    model_versions = sorted({str(version) for version in frame["model_version"]}) or [MODEL_VERSION]
+    model_extra: dict[str, Any] = {}
+    if shot_record is not None and inputs.shot_data is not None:
+        sources = [*sources, inputs.shot_data.source_entry(shot_record["active_seasons"])]
+        license_note += (
+            " Probabilidades das temporadas com SOG dependem de finalizações da ESPN usadas só no cálculo interno "
+            "(ADR-0022); nenhum dado da ESPN, bruto ou por jogo, sai neste pacote."
+        )
+        model_extra = {
+            "model_version_by_season": {str(season): inputs.model_version(season) for season in sorted(seasons)},
+            "shot_features": shot_record,
+        }
     return {
         "schema_version": SCHEMA_VERSION,
         "export": "match_priors",
@@ -479,10 +553,12 @@ def build_manifest(
         "columns": COLUMNS,
         "validation": summary,
         "availability_status_values": AVAILABILITY_STATUSES,
-        "frozen_parameters_provenance": frozen_parameters_provenance(model_config_path, backtest_report_path),
+        "frozen_parameters_provenance": frozen_parameters_provenance(
+            model_config_path, backtest_report_path, shot_record
+        ),
         "eligible_cut_assessment": eligible_cut_assessment(frame, sources),
         "model": {
-            "model_version": MODEL_VERSION,
+            "model_version": model_versions[-1] if shot_record is not None else MODEL_VERSION,
             "feature_set": inputs.model_config.feature_set,
             "goal_dispersion": inputs.model_config.goal_dispersion,
             "draw_inflation": inputs.model_config.draw_inflation,
@@ -491,6 +567,7 @@ def build_manifest(
             "seed": None,
             "seed_note": "determinístico: ratings e regressões não sorteiam nada; não há semente",
             "history_first_season": int(inputs.matches_data["season"].min()),
+            **model_extra,
         },
         "point_in_time": {
             "rule": (
@@ -508,11 +585,7 @@ def build_manifest(
             "most_restrictive_status": _most_restrictive(sources),
             "allowed_uses": _common_uses(sources),
             "redistribution": False,
-            "note": (
-                "Uso local/protótipo do dono do produto. Dados de partida de terceiros (football-data.org, Adão Duque "
-                "v18) não podem ser redistribuídos em lote sem decisão registrada (ADR-0008). Preservar a atribuição "
-                "de cada fonte ao exibir."
-            ),
+            "note": license_note,
             "attribution": [entry["attribution"] for entry in sources if entry.get("attribution")],
         },
         "inputs": {
@@ -579,6 +652,15 @@ def file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def shot_data_for_seasons(
+    matches_data: pd.DataFrame, registry: ClubRegistry, model_config: ModelConfig, seasons: list[int]
+) -> TeamShotData | None:
+    """Leituras da ESPN só quando o SOG (ADR-0022) vale em alguma temporada pedida."""
+    if not any(model_config.shot_features.applies_to(season) for season in seasons):
+        return None
+    return load_team_shot_data(matches_data, registry)
+
+
 def export_match_priors(
     competition: str,
     seasons: list[int],
@@ -599,7 +681,8 @@ def export_match_priors(
     composition = read_composition(silver_dir)
     check_sources(matches_data, composition, seasons)
     frozen_parameters_provenance(model_config_path, report_path)
-    inputs = PriorInputs(matches_data, registry, model_config, training or ModelTrainingConfig())
+    shot_data = shot_data_for_seasons(matches_data, registry, model_config, seasons)
+    inputs = PriorInputs(matches_data, registry, model_config, training or ModelTrainingConfig(), shot_data)
     generated_at = datetime.now(tz=UTC)
     frame = build_match_priors(inputs, seasons, competition, generated_at)
     summary = validate_match_priors(frame, expected_per_season)

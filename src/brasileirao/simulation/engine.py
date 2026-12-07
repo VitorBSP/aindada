@@ -21,6 +21,7 @@ from brasileirao.contracts import MatchStatus
 from brasileirao.prediction.goals_model import GoalsModel, score_matrix
 from brasileirao.ratings.elo import elo_delta, expected_home_score, match_score
 from brasileirao.ratings.history import RatingState, form_smoothing
+from brasileirao.ratings.shots import SOG_AGAINST_AWAY, SOG_AGAINST_HOME, SOG_FOR_AWAY, SOG_FOR_HOME, ClubShotLogs
 
 FloatArray = npt.NDArray[np.float64]
 IntArray = npt.NDArray[np.int64]
@@ -97,7 +98,9 @@ class SeasonSimulator:
         rating_params: RatingParams,
         rules: SeasonRules,
         card_totals: Mapping[str, tuple[int, int]] | None = None,
+        club_shots: Mapping[str, ClubShotLogs] | None = None,
     ) -> None:
+        """`club_shots` (ADR-0022): logs de SOG por clube na data de referência, fixos nos jogos simulados."""
         self.reference_date = reference_date
         self.rules = rules
         self.goals_model = goals_model
@@ -111,6 +114,10 @@ class SeasonSimulator:
         if missing_ratings:
             raise ValueError(f"clubes sem rating no estado inicial: {missing_ratings}")
         self.club_index = {club: index for index, club in enumerate(self.club_ids)}
+        self.club_shots: tuple[FloatArray, FloatArray] | None = None
+        if club_shots is not None:
+            logs = np.array([club_shots[club] for club in self.club_ids], dtype=np.float64).reshape(-1, 2)
+            self.club_shots = (logs[:, 0], logs[:, 1])
         self.observed, self.remaining = split_season_matches(season_matches, reference_date)
         cards = card_totals or {}
         self.observed_table = accumulate_table(
@@ -137,7 +144,7 @@ class SeasonSimulator:
         self, arrays: dict[str, FloatArray], home_index: IntArray, away_index: IntArray
     ) -> dict[str, FloatArray]:
         base, home_effect = self.rating_state.base, self.rating_state.home_effect
-        return {
+        features = {
             "elo_diff": (arrays["elo"][:, home_index] - arrays["elo"][:, away_index]).reshape(-1),
             "ad_log_home": (
                 base + home_effect + arrays["attack"][:, home_index] - arrays["defense"][:, away_index]
@@ -145,6 +152,17 @@ class SeasonSimulator:
             "ad_log_away": (base + arrays["attack"][:, away_index] - arrays["defense"][:, home_index]).reshape(-1),
             "form_diff": (arrays["form"][:, home_index] - arrays["form"][:, away_index]).reshape(-1),
         }
+        if self.club_shots is not None:
+            n_simulations = arrays["elo"].shape[0]
+            made, conceded = self.club_shots
+            shots = {
+                SOG_FOR_HOME: made[home_index],
+                SOG_AGAINST_AWAY: conceded[away_index],
+                SOG_FOR_AWAY: made[away_index],
+                SOG_AGAINST_HOME: conceded[home_index],
+            }
+            features.update({name: np.tile(values, n_simulations) for name, values in shots.items()})
+        return features
 
     def _update_ratings(
         self,

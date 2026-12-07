@@ -22,18 +22,53 @@ FEATURE_SETS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "attack_defense_only": (("ad_log_home",), ("ad_log_away",)),
     "elo_attack_defense": (("elo_diff", "ad_log_home"), ("elo_diff", "ad_log_away")),
     "full": (("elo_diff", "ad_log_home", "form_diff"), ("elo_diff", "ad_log_away", "form_diff")),
+    # H005b / ADR-0022: log do SOG feito (meia-vida 3) e sofrido (meia-vida 8), nulo imputado com a média do treino.
+    "elo_attack_defense_sog": (
+        ("elo_diff", "ad_log_home", "log_sog_for_home", "log_sog_against_away"),
+        ("elo_diff", "ad_log_away", "log_sog_for_away", "log_sog_against_home"),
+    ),
+}
+SHOT_FEATURE_SETS = {"elo_attack_defense": "elo_attack_defense_sog"}
+IMPUTED_FEATURES = frozenset({"log_sog_for_home", "log_sog_against_away", "log_sog_for_away", "log_sog_against_home"})
+
+FEATURE_SCALES = {
+    "elo_diff": 100.0,
+    "ad_log_home": 1.0,
+    "ad_log_away": 1.0,
+    "form_diff": 1.0,
+    **dict.fromkeys(IMPUTED_FEATURES, 1.0),
 }
 
-FEATURE_SCALES = {"elo_diff": 100.0, "ad_log_home": 1.0, "ad_log_away": 1.0, "form_diff": 1.0}
+
+def _column(features: pd.DataFrame | dict[str, FloatArray], column: str, imputation: dict[str, float]) -> FloatArray:
+    values = np.asarray(features[column], dtype=np.float64) / FEATURE_SCALES[column]
+    if column in imputation:
+        values = np.where(np.isnan(values), imputation[column] / FEATURE_SCALES[column], values)
+    return values
 
 
-def _design(features: pd.DataFrame | dict[str, FloatArray], columns: tuple[str, ...]) -> FloatArray:
+def _design(
+    features: pd.DataFrame | dict[str, FloatArray],
+    columns: tuple[str, ...],
+    imputation: dict[str, float] | None = None,
+) -> FloatArray:
     if not columns:
         n_rows = len(next(iter(features.values()))) if isinstance(features, dict) else len(features)
         return np.zeros((n_rows, 0))
-    return np.column_stack(
-        [np.asarray(features[column], dtype=np.float64) / FEATURE_SCALES[column] for column in columns]
-    )
+    return np.column_stack([_column(features, column, imputation or {}) for column in columns])
+
+
+def training_imputation(training_features: pd.DataFrame, columns: tuple[str, ...]) -> dict[str, float]:
+    """Média do treino de cada variável imputável usada; falha se o treino não tiver nenhuma leitura."""
+    means: dict[str, float] = {}
+    for column in dict.fromkeys(columns):
+        if column not in IMPUTED_FEATURES:
+            continue
+        mean = float(pd.to_numeric(training_features[column], errors="coerce").mean())
+        if np.isnan(mean):
+            raise ValueError(f"{column}: treino sem nenhuma leitura para imputar")
+        means[column] = mean
+    return means
 
 
 def dixon_coles_tau(
@@ -184,6 +219,7 @@ class GoalsModel:
     max_goals: int = 10
     training_seasons: list[int] = field(default_factory=list)
     n_training_matches: int = 0
+    imputation: dict[str, float] = field(default_factory=dict)
 
     @classmethod
     def fit(
@@ -197,10 +233,11 @@ class GoalsModel:
         goal_dispersion: bool = False,
     ) -> GoalsModel:
         home_columns, away_columns = FEATURE_SETS[feature_set]
+        imputation = training_imputation(training_features, home_columns + away_columns)
         home_regressor = PoissonRegressor(alpha=alpha, max_iter=1000)
         away_regressor = PoissonRegressor(alpha=alpha, max_iter=1000)
-        home_design = _design(training_features, home_columns)
-        away_design = _design(training_features, away_columns)
+        home_design = _design(training_features, home_columns, imputation)
+        away_design = _design(training_features, away_columns, imputation)
         home_target = training_features["home_goals"].to_numpy(dtype=np.float64)
         away_target = training_features["away_goals"].to_numpy(dtype=np.float64)
         model = cls(
@@ -210,6 +247,7 @@ class GoalsModel:
             max_goals=max_goals,
             training_seasons=sorted(int(season) for season in training_features["season"].unique()),
             n_training_matches=len(training_features),
+            imputation=imputation,
         )
         if home_columns:
             home_regressor.fit(home_design, home_target)
@@ -233,8 +271,8 @@ class GoalsModel:
         return model
 
     def expected_goals(self, features: pd.DataFrame | dict[str, FloatArray]) -> tuple[FloatArray, FloatArray]:
-        home_design = _design(features, self.home_features)
-        away_design = _design(features, self.away_features)
+        home_design = _design(features, self.home_features, self.imputation)
+        away_design = _design(features, self.away_features, self.imputation)
         home_rate = np.exp(self.home_intercept + home_design @ np.asarray(self.home_coefficients or np.zeros(0)))
         away_rate = np.exp(self.away_intercept + away_design @ np.asarray(self.away_coefficients or np.zeros(0)))
         return home_rate, away_rate
@@ -296,8 +334,12 @@ class GoalsModel:
     ) -> tuple[FloatArray, FloatArray]:
         """Gols esperados (n_draws, n_rows / n_draws): linha i das features usa o sorteio i // n_rows."""
         n_draws = len(home_parameters)
-        home_design = _design(features, self.home_features).reshape(n_draws, -1, len(self.home_features))
-        away_design = _design(features, self.away_features).reshape(n_draws, -1, len(self.away_features))
+        home_design = _design(features, self.home_features, self.imputation).reshape(
+            n_draws, -1, len(self.home_features)
+        )
+        away_design = _design(features, self.away_features, self.imputation).reshape(
+            n_draws, -1, len(self.away_features)
+        )
         home_log_rate = home_parameters[:, :1] + np.einsum("srp,sp->sr", home_design, home_parameters[:, 1:])
         away_log_rate = away_parameters[:, :1] + np.einsum("srp,sp->sr", away_design, away_parameters[:, 1:])
         return np.exp(home_log_rate), np.exp(away_log_rate)

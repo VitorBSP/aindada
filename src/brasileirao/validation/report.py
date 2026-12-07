@@ -389,8 +389,9 @@ def run_backtest_report(
     )
     config_path = output_dir / "model_config.json"
     previous_config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
-    # A variância por clube (ADR-0021) foi escolhida fora deste backtest (H003b): reescrever o arquivo não a apaga.
-    kept = {key: previous_config[key] for key in ("club_strength_variance",) if key in previous_config}
+    # A variância por clube (ADR-0021) e o SOG (ADR-0022) foram escolhidos fora deste backtest (H003b, H005b):
+    # reescrever o arquivo não os apaga.
+    kept = {key: previous_config[key] for key in ("club_strength_variance", "shot_features") if key in previous_config}
     config_path.write_text(
         json.dumps(
             {

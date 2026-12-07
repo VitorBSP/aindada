@@ -203,6 +203,27 @@ class ClubStrengthVariance:
 
 
 @dataclass(frozen=True)
+class ShotFeatures:
+    """Finalizações no alvo (SOG) da ESPN no modelo de gols (H005b, ADR-0022).
+
+    Log da média com decaimento do SOG feito (meia-vida `h_for` jogos) e sofrido (`h_against`), só com jogos de
+    datas anteriores. `source` vazio desliga; `from_season` limita às temporadas a partir dela.
+    """
+
+    source: str = ""
+    h_for: float = 3.0
+    h_against: float = 8.0
+    from_season: int | None = None
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.source)
+
+    def applies_to(self, season: int) -> bool:
+        return self.enabled and (self.from_season is None or season >= self.from_season)
+
+
+@dataclass(frozen=True)
 class ModelTrainingConfig:
     training_seasons_window: int = 10
     first_training_season: int = 2006
