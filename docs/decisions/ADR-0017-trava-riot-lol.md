@@ -64,3 +64,24 @@ Auditoria (2026-12-05, `main` em `98238f0`):
   leitura "estritamente não comercial" vem do card #8 e do ADR-0013; o dono confirma antes de monetizar.
 - A lista de marcas comerciais pega as redes mais comuns, não todas; a CSP é a trava principal.
 - Não é parecer jurídico.
+
+## Adendo (2026-12-06) — Revisão das políticas atuais da Riot (card `#8`)
+
+Revisão solicitada pelo dono do produto em 2026-12-06 sobre as quatro camadas atuais da Riot (*Legal Jibber Jabber*
+2018, Termos de Serviço Brasil 2024, *Developer Portal General Policies* 2025 e documentação específica de *League of
+Legends* 2026) confirmou a direção deste ADR:
+
+1. **Rota de menor risco confirmada (Decisão 2):** remover `/mundial-lol/` e todos os links via
+   `MONETIZATION_ENABLED=true` antes de ativar anúncios, patrocínio ou assinatura PRO no domínio principal. Embora o
+   *Legal Jibber Jabber* admita publicidade passiva apropriada, compartilhar o mesmo cabeçalho/marca com área PRO,
+   patrocínio ou funil comercial cria ambiguidade relevante.
+2. **Produtos B2B de futebol fora do escopo da Riot:** o widget embarcável (`/embed/`, `#13`) e o pacote editorial B2B
+   (`#86`), contendo apenas dados e probabilidades de futebol (sem PI, dados ou branding da Riot), não são alcançados
+   pelas políticas da Riot, desde que o projeto de LoL não promova o serviço comercial.
+3. **Preservação futura do LoL (fora do domínio comercial):** a documentação atual de LoL exige registro no *Riot
+   Developer Portal* para produtos voltados a jogadores mesmo sem uso de API oficial. Caso o dono decida preservar o
+   Mundial de LoL após monetizar o AInda dá?, ele deve ir para repositório/deployment separado, gratuito, sem PRO ou
+   patrocínio compartilhado, com o boilerplate do Developer Portal e registro formal no Portal.
+4. **Status do card `#8`:** trava técnica implementada na `main` (PR #26) e revisão de política concluída; pronto para
+   encerramento após aprovação do dono.
+

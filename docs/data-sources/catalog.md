@@ -381,3 +381,16 @@ Até haver decisão, 2026 segue com a ordem imputada (ADR-0010, Decisão 1).
 - Série A: Bragantino, Corinthians e Vasco entram por `crests_provenance_serie_a.json`; os outros 17 seguem
   `crests_provenance.json` (domínio público).
 
+## ESPN — `summary` (`SHOT`/`SOG`, `pickcenter` e `rosters`) para pesquisa e modelo interno (decisão do dono, 2026-12-06)
+
+- **Escopo autorizado pelo dono do produto (2026-12-06):** endpoints públicos da ESPN (`site.api.espn.com`, `scoreboard`
+  e `summary` com `SHOT`/`SOG` por atleta, `pickcenter` e `rosters`) ficam autorizados **exclusivamente para pesquisa,
+  monitoramento interno (arquivo pré-fechamento `#96`) e cálculo interno de features/modelo (`#93`)**, seguindo o mesmo
+  precedente da decisão do dono de 2026-12-02 para placares ao vivo.
+- **Status de licença:** termos de uso da ESPN continuam `[não lido]` na sandbox; **risco aceito expressamente pelo
+  dono do produto** apenas para uso interno no modelo próprio.
+- **Restrição inegociável (ADR-0008):** é **proibida qualquer redistribuição** de JSON bruto, odds, escalações ou
+  estatísticas da ESPN em pacotes externos (`#86` / `editorial_package.py` e `VitorBSP/duckai-match-priors` mantêm
+  bloqueio estrito de campos de terceiros). Brutos e tabelas ficam fora do Git (`data/raw/espn_prefechamento/`).
+
+
