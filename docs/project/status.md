@@ -5220,3 +5220,30 @@ Branch `feat/decisoes-espn-riot-e-workflow-96`, criada a partir da `main` em `73
   - Ficaram deste registro: o workflow com agenda automática e destino privado, a CLI do módulo e os testes.
   - Saíram `infrastructure/scripts/espn_preclose_capture.py` e os 5 testes do #42. A versão do #42 só rodava por disparo manual e gravava em `$RUNNER_TEMP`, que é apagado no fim do job, então a captura se perdia.
   - O catálogo e o ADR-0017 ficaram com um texto só. O parecer da Riot entra como **declarado** pelo dono, com as políticas em `[não lido]`, e não como revisão verificada.
+
+## Card #82: produtor do `track-record.json` (2026-12-07)
+
+Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
+
+- **O que mudou**
+  - `src/brasileirao/exports/track_record.py` (04, com as métricas do 02): gera `data/api/models/track-record.json` no formato de `docs/methodology/track-record.md`.
+    - Para cada rodada, usa o último snapshot publicável que cumpre três condições:
+      - `reconstructed` gravado como falso (se desconhecido, fica de fora);
+      - `reference_date` anterior ao dia do primeiro jogo;
+      - `generated_at` anterior ao primeiro pontapé inicial. Sem horário confirmado, vale o começo do dia em Brasília.
+    - Só entram jogos `finished` com placar. A rodada que tem jogo sem placar sai com `partial: true`.
+    - Calcula log loss e Brier (`prediction/metrics.py`) e a taxa de acerto (`hit_rate`, campo novo da versão 1.1).
+    - A taxa-base usa as frequências 1X2 das temporadas de treino do snapshot.
+    - Sem rodada avaliada, o arquivo não é escrito, e um arquivo antigo é removido.
+  - `brasileirao export-web` chama o produtor depois do `export_static_api`.
+  - `tests/unit/test_track_record.py`: 21 testes (synthetic).
+- **Evidência**
+  - `ruff` e `mypy` sem erros; 21 testes novos passam.
+  - O documento gerado nos testes passa pelo `trackRecordView` da página (Node): estado `ready`, rodada parcial marcada. Com outra temporada, o estado é `empty`.
+- **Limitações**
+  - O CI reconstrói o banco a cada execução (ADR-0018, Contexto). Nele, só o último snapshot sai com `reconstructed` falso, e ele é posterior às rodadas encerradas. Por isso o arquivo só passa a existir com o registro prospectivo do ADR-0018 (pendências 2 e 3) ou com um banco local que persista entre as rodadas.
+  - Não houve teste contra um banco real (`data/snapshots/snapshots.sqlite` não existe neste ambiente).
+- **Próximo responsável**
+  - 06: revisar as regras de elegibilidade.
+  - 04 e 07: o registro prospectivo do ADR-0018. Este produtor deve ler os snapshots arquivados por ele.
+  - 05: decidir se mostra `hit_rate` na página. Hoje ela ignora o campo.

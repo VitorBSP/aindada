@@ -39,6 +39,7 @@ from brasileirao.data_pipeline.validation import (
     load_known_exceptions,
     run_quality_checks,
 )
+from brasileirao.exports.track_record import export_track_record
 from brasileirao.insights.criteria import load_criteria
 from brasileirao.insights.editorial import (
     EditorialError,
@@ -266,7 +267,18 @@ def command_export_web(arguments: argparse.Namespace) -> None:
     store = SnapshotStore(PATHS.snapshots_db)
     for path in export_static_api(store, arguments.season):
         print(f"exportado: {path}")
+    _export_track_record(store, arguments.season)
     _export_elo_examples(store, arguments.season)
+
+
+def _export_track_record(store: SnapshotStore, season: int) -> None:
+    """Card #82: acerto rodada a rodada com snapshots gravados antes de cada rodada; sem rodada avaliada, nada."""
+    gold_path = PATHS.gold / "matches_model.csv"
+    if not gold_path.exists():
+        print(f"track-record: {gold_path} ausente, nada exportado")
+        return
+    path = export_track_record(store, read_matches(gold_path), season, PATHS.web_static_data)
+    print(f"exportado: {path}" if path else f"track-record: nenhuma rodada de {season} avaliada, arquivo não gerado")
 
 
 def command_seo_pages(arguments: argparse.Namespace) -> None:
