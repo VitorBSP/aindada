@@ -51,6 +51,8 @@ env:
   COMPETITION_HISTORY_SIMULATIONS: "5000"
   ROUND_REVIEW_SIMULATIONS: "20000"
   SEED: "2026"
+  # Trava Riot (ADR-0017): com monetização ligada no domínio principal, o Mundial de LoL não é publicado.
+  MONETIZATION_ENABLED: ${{ vars.MONETIZATION_ENABLED == 'true' }}
   PYTHONUTF8: "1"
 
 jobs:
@@ -315,6 +317,7 @@ jobs:
       - name: Mundial de LoL — ingestão, previsão e gate
         id: lol
         continue-on-error: true
+        if: env.MONETIZATION_ENABLED != 'true'
         run: |
           site="$RUNNER_TEMP/site-mundial-lol"
           live_url="https://${GITHUB_REPOSITORY%%/*}.github.io/${GITHUB_REPOSITORY#*/}/mundial-lol/data/forecast.json"
@@ -334,6 +337,7 @@ jobs:
           fi
 
       - name: Mundial de LoL — incluir no artefato
+        if: env.MONETIZATION_ENABLED != 'true'
         run: |
           if [ -f "$RUNNER_TEMP/lol-ok" ]; then
             cp -r "$RUNNER_TEMP/site-mundial-lol" _site/mundial-lol
@@ -352,6 +356,12 @@ jobs:
             echo "::warning::mundial-lol falhou e não há versão válida no ar; o site sai sem /mundial-lol"
           fi
 
+      # Política de fãs da Riot tratada como estritamente não comercial (ADR-0017): com monetização ligada, o LoL
+      # sai do artefato e o passo falha se sobrar qualquer link para /mundial-lol.
+      - name: Mundial de LoL — fora do site com monetização ligada
+        if: env.MONETIZATION_ENABLED == 'true'
+        run: python -m brasileirao.esports.cli remove-from-site --site-root _site
+
       - name: Resumo (versões e SHA-256 dos JSON exportados)
         env:
           TRIGGER: ${{ inputs.trigger }}
@@ -368,6 +378,7 @@ jobs:
             echo "- model_version: $(jq -r '.model.model_version' "$predictions")"
             echo "- data_version: $(jq -r '.data.version' "$predictions")"
             echo "- publicação ligada: ${{ vars.PUBLISH_ENABLED == 'true' }}"
+            echo "- monetização ligada: $MONETIZATION_ENABLED (Mundial de LoL fora do site quando true)"
             if [ -f _site/serie-b/data/forecast.json ]; then
               echo "- Série B: referência $(jq -r '.reference_date' _site/serie-b/data/forecast.json), dados $(jq -r '.data_version' _site/serie-b/data/forecast.json), passo ${{ steps.serie_b.outcome }}"
             else

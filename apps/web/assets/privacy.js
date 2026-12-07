@@ -12,7 +12,7 @@
     // E-mail público para pedidos de privacidade. Vazio: a página indica só o repositório.
     email: "",
   };
-  const UPDATED_AT = "26/11/2026";
+  const UPDATED_AT = "05/12/2026";
   const SUPABASE_REGION = "us-east-1 (Norte da Virgínia, Estados Unidos)";
 
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -47,13 +47,19 @@
 
       <section class="privacy-section" aria-labelledby="privacy-local">
         <h2 id="privacy-local">No seu navegador</h2>
-        <p>O site guarda estas informações no armazenamento local do navegador (<code>localStorage</code>). Elas não saem do aparelho por conta própria e somem quando você limpa os dados do site.</p>
+        <p>O site guarda estas informações no armazenamento do navegador (<code>localStorage</code> e, numa delas, <code>sessionStorage</code>). Elas não saem do aparelho por conta própria e somem quando você limpa os dados do site.</p>
         <dl class="privacy-list">
           <div><dt><code>ainda-da:tema</code></dt><dd>Tema claro ou escuro.</dd></div>
           <div><dt><code>ainda-da:meu-time:…</code></dt><dd>O time que você escolheu, uma vez por competição.</dd></div>
           <div><dt><code>ainda-da:simulador:serie-a:…</code></dt><dd>Rascunhos e simulações salvas no Simulador, com os palpites e as datas.</dd></div>
+          <div><dt><code>ainda-da:live-history:…</code> (<code>sessionStorage</code>)</dt><dd>Na aba Ao vivo, a evolução das probabilidades durante a rodada, para o gráfico não recomeçar se você recarregar a página. Some ao fechar a aba.</dd></div>
           ${serverOn ? `<div><dt><code>ainda-da-simulador-auth</code></dt><dd>Só depois de Participar: a sessão da conta sem nome, gravada pela biblioteca do Supabase para você continuar conectado.</dd></div>` : ""}
         </dl>
+      </section>
+
+      <section class="privacy-section" aria-labelledby="privacy-cookies">
+        <h2 id="privacy-cookies">Cookies</h2>
+        <p>O AInda dá? não grava cookies: tema, time, simulações e a sessão da participação ficam no armazenamento do navegador descrito acima. Não há cookie de anúncio nem de análise de audiência.${captchaOn ? " A verificação contra robôs da Cloudflare, quando aparece, segue a política da própria Cloudflare." : ""}</p>
       </section>
 
       <section class="privacy-section" aria-labelledby="privacy-third">
@@ -61,7 +67,7 @@
         <p>Mesmo sem Participar, estes serviços recebem o endereço IP, o navegador e o horário de cada acesso:</p>
         <dl class="privacy-list">
           <div><dt>GitHub Pages (GitHub, Inc., Estados Unidos)</dt><dd>Hospeda o site. Recebe cada página e arquivo que o navegador pede.</dd></div>
-          ${serverOn ? `<div><dt>Supabase (Supabase, Inc., região ${escapeHtml(SUPABASE_REGION)})</dt><dd>Nos dias de jogo, as páginas da Série A pedem ao Supabase os placares parciais da rodada; a aba Ao vivo repete o pedido a cada 15 segundos. Ao abrir o Simulador, o navegador também consulta a média dos visitantes. Esses pedidos levam só a chave pública do site, sem simulação nem dado seu.</dd></div>
+          ${serverOn ? `<div><dt>Supabase (Supabase, Inc., região ${escapeHtml(SUPABASE_REGION)})</dt><dd>Nos dias de jogo, as páginas da Série A pedem ao Supabase os placares parciais da rodada; a aba Ao vivo repete o pedido a cada 15 segundos e busca o histórico de placares da rodada. Ao abrir o Simulador, o navegador também consulta a média dos visitantes. Esses pedidos levam só a chave pública do site, sem simulação nem dado seu.</dd></div>
           <div><dt>jsDelivr (Estados Unidos e rede mundial de servidores)</dt><dd>Ao abrir o Simulador, o navegador baixa a biblioteca do Supabase pelo jsDelivr, numa versão fixa conferida por um código de integridade: se o arquivo vier diferente, o navegador não o executa.</dd></div>` : ""}
           ${captchaOn ? `<div><dt>Cloudflare Turnstile (Cloudflare, Inc., Estados Unidos)</dt><dd>Ao clicar em Participar ou pedir o link de entrada por e-mail, uma verificação contra robôs roda no seu navegador. A Cloudflare recebe dados técnicos do aparelho e do navegador para decidir se o acesso é automatizado.</dd></div>` : ""}
         </dl>
@@ -110,6 +116,14 @@
         </dl>
         <p>Guardamos os dados da participação enquanto a conta existir. Ainda não há prazo para apagar sozinhas as contas sem uso.</p>
       </section>` : ""}
+
+      <section class="privacy-section" aria-labelledby="privacy-basis">
+        <h2 id="privacy-basis">Base legal (LGPD)</h2>
+        <dl class="privacy-list">
+          <div><dt>Usar o site</dt><dd>Os dados técnicos de acesso (endereço IP, navegador e horário) que os serviços de hospedagem e de placares recebem são tratados por legítimo interesse (art. 7º, IX), só para entregar as páginas e os placares, sem perfil nem publicidade.</dd></div>
+          ${serverOn ? `<div><dt>Participar do Simulador</dt><dd>Consentimento (art. 7º, I), dado ao clicar em Participar, incluindo a transferência internacional (art. 33, VIII). Você revoga a qualquer momento com <strong>Apagar minha participação</strong>.</dd></div>` : ""}
+        </dl>
+      </section>
 
       <section class="privacy-section" aria-labelledby="privacy-controller">
         <h2 id="privacy-controller">Quem é o responsável</h2>
