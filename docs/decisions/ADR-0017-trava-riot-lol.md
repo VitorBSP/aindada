@@ -1,6 +1,6 @@
 # ADR-0017 — Trava Riot: Mundial de LoL isolado antes de monetizar o domínio principal
 
-- Status: **proposto** (2026-12-05). Card `VitorBSP/cerebro-operacao#8` (P0, `onda:dezembro`). Decisão final do
+- Status: **proposto** (2026-12-05); parecer jurídico declarado pelo dono no adendo de 2026-12-07. Card `VitorBSP/cerebro-operacao#8` (P0, `onda:dezembro`). Decisão final do
   dono do produto; revisão dos Agentes 00 e 06 pendente (AGENTS.md).
 - Responsáveis: 00 (decisão), 07 (publicação), 05 (página do LoL), 06 (validação), 08 (textos e marca).
 - Complementa o ADR-0013 (Decisão 1, política "Legal Jibber Jabber") e o ADR-0014 (item 7, logos dos times).
@@ -64,3 +64,25 @@ Auditoria (2026-12-05, `main` em `98238f0`):
   leitura "estritamente não comercial" vem do card #8 e do ADR-0013; o dono confirma antes de monetizar.
 - A lista de marcas comerciais pega as redes mais comuns, não todas; a CSP é a trava principal.
 - Não é parecer jurídico.
+
+## Adendo de 2026-12-07 — Parecer jurídico da Riot (2026-12-06)
+
+- **Fonte**: o dono do produto declara ter recebido, em 2026-12-06, um parecer jurídico sobre a Riot. O documento
+  **não está no repositório**, e o texto da política da Riot continua `[não lido]` neste ambiente. O que segue é o
+  conteúdo **declarado** pelo dono, não uma leitura verificada.
+- **Conteúdo declarado**:
+  1. A rota de menor risco é a da Decisão 2: `MONETIZATION_ENABLED=true` tira `/mundial-lol/` do domínio comercial
+     antes de qualquer monetização. Nenhuma mudança de código é necessária.
+  2. O widget embarcável (`/embed/`, card #13) e o pacote editorial/B2B de futebol (#86) ficam **fora do escopo da
+     Riot**: não usam nome, marca nem dados de LoL. O widget já não inclui o LoL (`docs/architecture/embed.md`).
+  3. Manter o LoL depois de monetizar exige **projeto separado**, sem a marca monetizada, e registro do projeto no
+     Riot Developer Portal. É decisão futura do dono, fora deste card.
+  4. Ainda segundo o parecer declarado, o *Legal Jibber Jabber* admite publicidade passiva apropriada. O que cria
+     ambiguidade é dividir cabeçalho e marca com uma área PRO, patrocínio ou funil comercial. A documentação atual de
+     LoL exige registro no Developer Portal para produto voltado a jogadores, mesmo sem uso da API oficial.
+- **Política lida?** Não. As quatro camadas citadas no parecer (*Legal Jibber Jabber*, Termos de Serviço Brasil,
+  *Developer Portal General Policies* e documentação de LoL) seguem `[não lido]` neste ambiente.
+- **Consequência**: nenhuma mudança de código. O status continua **proposto**: aceitar o ADR é decisão do dono, e a
+  revisão dos Agentes 00 e 06 segue pendente (AGENTS.md). O dono confirma a política vigente da Riot antes de
+  monetizar.
+
