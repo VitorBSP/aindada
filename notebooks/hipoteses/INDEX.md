@@ -84,6 +84,59 @@ pesquisa não entram nos notebooks (decisão B1).
 | H005 | Médias com decaimento de `SHOT`/`SOG` feitas e sofridas (soma por atleta da ESPN, até a véspera) no modelo de gols | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **REJEITADA** pela regra pré-registrada (desempate levou à variante sem ganho); sinal informativo forte em SOG com meia-vida 5 (teste 1X2 −0,0024, IC inteiro abaixo de 0) → propõe H005b | [`H005_xg_proxy_shot_sog.ipynb`](H005_xg_proxy_shot_sog.ipynb) |
 | H005b | `SOG` feito e sofrido (soma por atleta da ESPN, meias-vidas próprias) no modelo de gols, medido em 1X2, placar, clean sheet e xG para os priors do Cartola | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **APROVADA** (`h_for` = 3, `h_against` = 8; teste 1X2 −0,0024 com IC abaixo de 0; SG casa e fora melhores). Diagnóstico: SG em casa ainda 1,9 p.p. acima do observado no teste (precisa de ajuste). `src/` intacto até a revisão do dono | [`H005b_sog_para_cartola.ipynb`](H005b_sog_para_cartola.ipynb) |
 | H007 | Mando variável por período (médias da liga com decaimento), por clube (com encolhimento) e no Elo (20/35), sobre o modelo com SOG (3, 8), para corrigir o SG do mandante | [cerebro-operacao#92](https://github.com/VitorBSP/cerebro-operacao/issues/92) | **REJEITADA**: nenhuma das 21 variantes ganhou mais de 0,001 na soma do log loss do SG na validação (melhor −0,0002); no teste, o viés do SG do mandante cai no máximo 0,5 p.p. | [`H007_mando_variavel_sg.ipynb`](H007_mando_variavel_sg.ipynb) |
+| H009 | Sondagem: o `summary` da ESPN (`bra.1`) traz o tipo e o local de cada finalização, com cobertura em 2018–2026, para um xG próprio acima do `SOG` | sem card (pedido direto do dono, 2026-12-07) | **VIÁVEL**: 80 jogos (20 por temporada em 2018, 2022, 2024 e 2026), todos com finalizações no `commentary`; commentary ÷ boxscore de 0,943 a 0,991; dentro ou fora da área pelo texto em ≥ 99,6%; parte do corpo em ≥ 99,3%. As coordenadas mudam de escala no meio de 2026 | [`H009_sondagem_xg_proprio_espn.ipynb`](H009_sondagem_xg_proprio_espn.ipynb) |
+
+## H009 — Sondagem de dados de finalização na ESPN para xG próprio (2026-12-07)
+
+- **Pergunta**: o `summary` da ESPN (`bra.1`) tem dados por finalização (tipo, zona, parte do corpo, pênalti,
+  coordenadas) com cobertura em 2018–2026?
+- **Amostra**: 20 jogos encerrados por temporada (2018, 2022, 2024 e 2026), sorteados com semente 2027.
+  - 2022, 2024 e 2026 vieram do cache do H004b.
+  - 2018 exigiu 20 requisições novas, todas com HTTP 200.
+  - O hash combinado dos 80 JSON está no notebook. Nada de `src/` mudou.
+- **Onde estão os dados**: em `commentary[].play`, no texto da Opta, por exemplo "right footed shot from the centre
+  of the box is saved… Assisted by…". `plays` e `shots` não existem no JSON. `keyEvents` só traz gols, cartões e
+  substituições.
+  - O tipo do lance distingue: chute para fora, no alvo, bloqueado, na trave, gol, gol de cabeça, gol de voleio, gol
+    de falta e pênalti (convertido, perdido ou defendido).
+  - O texto dá:
+    - a zona: pequena área; centro, esquerda ou direita da área; muito perto; ângulo difícil; fora da área; mais de
+      N jardas;
+    - a parte do corpo: pé direito, pé esquerdo ou cabeça;
+    - a origem: escanteio, falta ou contra-ataque;
+    - se houve assistência.
+  - `fieldPositionX/Y` trazem coordenadas em 94% a 100% das finalizações.
+- **Resultado** (critério fixado antes das tabelas, depois de uma olhada exploratória):
+
+| Temporada | Finalizações/jogo | Commentary ÷ boxscore | Dentro/fora da área | Parte do corpo | Cabeçadas | Pênaltis | Com coordenadas |
+|---|---|---|---|---|---|---|---|
+| 2018 | 23,8 | 0,943 | 99,8% | 99,8% | 89 | 6 | 93,9% |
+| 2022 | 25,4 | 0,973 | 100,0% | 99,8% | 100 | 6 | 96,3% |
+| 2024 | 27,4 | 0,979 | 99,8% | 99,5% | 110 | 1 | 96,7% |
+| 2026 | 27,4 | 0,991 | 99,6% | 99,3% | 104 | 3 | 99,6% |
+
+- **Veredito**: **VIÁVEL** para abrir a hipótese de xG próprio. Os 4 critérios passaram nas 4 temporadas.
+- **Ressalvas para a hipótese**:
+  1. As coordenadas trocam de escala em 2026. Até 24/05 vêm em 0–1 (x parece a distância à linha de fundo atacada
+     sobre meio campo). De 09/08 em diante vêm em 0–100, no padrão Opta. Pelas medianas por zona, a conversão parece
+     ser `x_0–1 ≈ (100 − x_0–100)/50` e `y_0–1 ≈ y_0–100/100`, mas isso é inferido, não documentado. Um modelo com
+     coordenadas precisa normalizar e validar essa conversão. Um modelo só com a zona do texto não depende dela.
+  2. Em 2018 o `commentary` tem 5,7% menos finalizações que o boxscore (0,943). O xG por jogo ficaria um pouco
+     abaixo nessa temporada, e a hipótese deve medir e corrigir isso.
+  3. O alvo do treino (gol ou não) está no próprio lance. O xG só pode ser usado como feature pré-jogo
+     (média móvel dos jogos anteriores), nunca do jogo previsto.
+- **O que assumi**:
+  - que 20 jogos por temporada representam a temporada inteira. O padrão foi uniforme nas 80 partidas;
+  - que o texto da Opta mantém o mesmo vocabulário em todos os anos (as zonas classificadas passam de 99% em todos);
+  - que a soma por atleta do boxscore (H004b) é a referência certa de finalizações;
+  - que os termos da ESPN permitem esse uso interno. Eles estão `[não lido]`; vale a decisão do dono de 2026-12-07.
+- **O que não chequei**:
+  - as temporadas 2019–2021, 2023 e 2025, e jogos fora da amostra;
+  - se o `commentary` vem completo em todos os jogos: só o total por jogo foi comparado ao boxscore, não lance a
+    lance;
+  - a conversão entre as duas escalas de coordenadas, nem o lado do campo (se x muda com o tempo de jogo);
+  - a qualidade de um xG treinado com esses dados contra o `SOG (3, 8)` atual: isso é a próxima hipótese;
+  - o custo de coletar as 380 partidas por temporada de 2018 a 2026 (cerca de 3.400 requisições espaçadas).
 
 ## H002 — Elo unificado Série A + Série B (2026-12-05)
 
