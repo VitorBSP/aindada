@@ -4742,3 +4742,37 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   `publish-site`. GitHub Pages não restringe quem embute (sem `frame-ancestors`). Licenças das fontes para uso comercial
   ainda precisam de revisão antes de um acordo pago.
 - **Próximo responsável**: 06 (revisão), 08 (marca e textos), 00 (decisão de merge e conversa com a FUTEZ).
+
+## /conhecer/ no Mockup B, "Impacto por jogo da rodada" (decisão do dono, 2026-12-07)
+
+- **O que mudou:**
+  - `apps/web/conhecer/index.html`, `apps/web/assets/visual-landing.css` e `apps/web/assets/visual-landing.js` foram reescritos.
+  - `tests/js/conhecer.test.js` é novo.
+  - Saiu o padrão antigo: manchete gigante, rótulos numerados em caixa alta, gráfico decorativo, laboratório de efeitos e "amostra fictícia".
+  - **Topo:** assinatura SVG oficial (compacta reversa no escuro, compacta no claro), botão "Ver probabilidades" e o seletor de tema do `theme.js`.
+  - **Card "Ainda dá para o seu time?":**
+    - Destaque com 1 número da edição publicada (`predictions.json`).
+    - Com a temporada em andamento: probabilidade da disputa mais aberta do clube (mesma regra do app) e os 2 jogos da rodada com maior amplitude, com os 3 desfechos em p.p.
+    - O cálculo condicional roda no navegador com o motor da Home e do Ao vivo (`LiveRound.simulate`, ADR-0016). O motor é carregado só quando há jogos; `live-round.js` não foi alterado.
+    - Na entressafra: campeão e pontos, G4 e rebaixados, só com os clubes que a edição final registra com probabilidade 1.
+  - **Faixa de competições:** Série A, Série B, Premier League, LaLiga e Champions, com os CTAs "Abrir Ao vivo" e "Tabela completa".
+  - **Rodapé:** atribuições completas e a nota "Probabilidade não é certeza · 0% e 100% são estimativas".
+  - `embed/`, `live-round.js` e `previews/visual-evolution/` (o laboratório que o visual-lab testa) não foram tocados.
+- **Evidência:**
+  - `node --test tests/js/*.test.js`: 231 passaram, sendo 31 novos.
+  - `pytest`: 1195 passaram e 6 foram pulados.
+  - Playwright em 320, 390 e 1280 px, temas claro e escuro, em 3 estados, totalizando 18 combinações. Todas tiveram 0 overflow, 0 erro de JS e nenhum "chance", "Carregando", "undefined" ou "NaN", com botões de pelo menos 44 px.
+    - Edição real publicada (temporada encerrada).
+    - Export sintético da suíte de homologação com rodada em aberto, só no staging local: o cálculo terminou em cerca de 1,2 s.
+    - Falha do `predictions.json` com 404 simulado: a mensagem honesta aparece em menos de 0,1 s. O único erro de console é o próprio 404 provocado.
+- **Premissas:**
+  - O clube padrão é o salvo como "meu time" no app; sem ele, é o líder.
+  - A disputa mostrada é a mais aberta para o clube.
+  - O `noindex` da página foi mantido.
+- **Limitações:**
+  - O impacto por jogo usa 20 mil simulações no navegador, então diferenças de até cerca de 1 p.p. são ruído (está dito na página).
+  - A temporada está fixa em 2026, como no app.
+- **Próximo responsável:**
+  - 06: revisar.
+  - 08: revisar os textos.
+  - 00: decidir o merge.

@@ -1,550 +1,285 @@
+/* /conhecer/ — Mockup B, "Impacto por jogo da rodada" (decisão do dono, 2026-12-07).
+   Mostra 1 número real da edição publicada (predictions.json) e, com a temporada em andamento, quanto cada resultado
+   de 2 jogos da rodada mexe na probabilidade do clube escolhido, em p.p. O cálculo condicional roda no navegador com
+   o mesmo motor da Home e do Ao vivo (LiveRound.simulate, exceção do ADR-0016), carregado só quando há jogos.
+   Na entressafra, mostra como a edição final registrou título, G4 e rebaixamento, sem inventar cenário. */
 (function landing(root) {
   "use strict";
-  const names = ["card", "ticket", "scenario", "hero"];
-  const $ = (id) => document.getElementById(id);
-  const visual = root.AIndaDaVisual;
-  const metrics = { title: "Título", top4: "G4", relegation: "Rebaixamento" };
-  const colors = ["--libertadores", "--signal", "--sudamericana", "--series-4"];
-  const dashes = ["", "8 4", "2 4", "9 3 2 3"];
+
+  const SEASON = 2026;
+  const FAVORITE_KEY = "ainda-da:meu-time:serie-a";
+  const POSTPONED_AFTER_DAYS = 7;
+  const MIN_SAMPLES = 300;
+  const MIN_SWING = 0.01;
+  const SHOWN = 2;
+  const FETCH_TIMEOUT_MS = 12000;
+  const ENGINE = ["../assets/simulator-logic.js", "../assets/simulator.js", "../assets/live-round.js"];
+  const RACES = {
+    title: { noun: "título", favorable: 1 },
+    top4: { noun: "G4", favorable: 1 },
+    relegation: { noun: "rebaixamento", favorable: -1 },
+  };
+  const ORDER = ["title", "top4", "relegation"];
+
   const esc = (value) =>
-    String(value ?? "").replace(
-      /[&<>"']/g,
-      (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char],
+    String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  const isProbability = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+
+  /* Mesma regra do pct do app (app.js). */
+  function pct(value) {
+    if (value === null || value === undefined) return "–";
+    if (value === 0) return "0%";
+    if (value < 0.001) return "<0,1%";
+    if (value < 0.01) return (value * 100).toFixed(1).replace(".", ",") + "%";
+    if (value > 0.999 && value < 1) return ">99,9%";
+    if (value > 0.99 && value < 1) return (value * 100).toFixed(1).replace(".", ",") + "%";
+    return Math.round(value * 100) + "%";
+  }
+
+  /* Diferença de probabilidades em pontos percentuais, inteira e com sinal (− tipográfico). */
+  function formatPp(delta) {
+    const points = Math.round(delta * 100);
+    if (points === 0) return "0 p.p.";
+    return `${points > 0 ? "+" : "−"}${Math.abs(points)} p.p.`;
+  }
+
+  /* A disputa mais aberta do clube, com a regra do app (openRaceFor): maior p·(1−p); empate fica com a primeira. */
+  function openRace(team) {
+    const spread = (key) => (isProbability(team[key]) ? team[key] * (1 - team[key]) : -1);
+    return ORDER.reduce((best, key) => (spread(key) > spread(best) + 1e-9 ? key : best), ORDER[0]);
+  }
+
+  const daysBetween = (from, to) => (new Date(to + "T12:00:00") - new Date(from + "T12:00:00")) / 86400000;
+
+  /* A rodada em aberto: a menor com jogo agendado que não esteja adiado (mesma regra de adiamento do app). */
+  function currentRound(snapshot) {
+    const pending = (snapshot.matches || []).filter(
+      (match) =>
+        match.status === "scheduled" &&
+        Number.isInteger(match.round) &&
+        !(typeof match.match_date === "string" && daysBetween(match.match_date, snapshot.reference_date) > POSTPONED_AFTER_DAYS),
     );
-  const pct = visual.formatProbability;
-  const range = (value) =>
-    visual.probability(value)
-      ? pct(value)
-      : visual.probability(value?.min) && visual.probability(value?.max) && value.min <= value.max
-        ? value.min === value.max
-          ? pct(value.min)
-          : `${pct(value.min)} – ${pct(value.max)}`
-        : "–";
-  const params = new URLSearchParams(root.location.search);
-  const fixture = root.AINDA_DA_VISUAL_FIXTURE;
-  const experiments = Boolean(fixture) || params.get("experimentos") === "1";
-  function effectSet(value) {
-    const parts = (value || "").split(",");
-    return new Set(parts.includes("todos") ? names : names.filter((name) => parts.includes(name)));
+    if (!pending.length) return null;
+    const number = Math.min(...pending.map((match) => match.round));
+    return { number, matches: pending.filter((match) => match.round === number) };
   }
-  let activeEffects = experiments ? effectSet(params.get("efeitos")) : new Set();
-  let data = null,
-    clubId = "",
-    metric = "title",
-    selected = [],
-    roundIndex = 0,
-    lastValue = null,
-    lastScenario = null,
-    pointer = null,
-    touchStart = null,
-    chartWidth = 0;
-  let chartGeometry = { width: 640, left: 44, right: 20 };
-  function effects(next) {
-    activeEffects = new Set(next);
-    for (const name of names) {
-      document.body.classList.toggle("effect-" + name, activeEffects.has(name));
-      const control = document.querySelector(`[data-effect="${name}"]`);
-      if (control) control.checked = activeEffects.has(name);
-    }
-    $("variant-a").setAttribute("aria-pressed", String(activeEffects.size === 0));
-    $("variant-b").setAttribute("aria-pressed", String(activeEffects.size === names.length));
-    $("variant-status").textContent =
-      activeEffects.size === 0
-        ? "A · sem profundidade"
-        : activeEffects.size === names.length
-          ? "B · quatro efeitos"
-          : "Experimento · " + activeEffects.size + " efeito(s)";
-    if (experiments && !fixture) {
-      try {
-        const url = new URL(location.href);
-        url.searchParams.set("efeitos", [...activeEffects].join(",") || "nenhum");
-        history.replaceState(null, "", url);
-      } catch (error) {}
-    }
+
+  function defaultClub(snapshot, favorite) {
+    const teams = snapshot.teams || [];
+    if (favorite && teams.some((team) => team.club_id === favorite)) return favorite;
+    const leader = [...teams].sort((left, right) => left.current_position - right.current_position)[0];
+    return leader ? leader.club_id : "";
   }
-  /* A revisão por rodada roda com menos simulações que a edição. Na rodada da edição publicada, o gráfico mostra o
-     mesmo número do destaque (decisão do dono, 2026-12-02), e não um segundo valor para a mesma data. */
-  function withEditionValues(row, referenceDate, lookup) {
-    if (row.reference_date !== referenceDate) return row;
-    const teams = Object.fromEntries(
-      Object.entries(row.teams).map(([clubId, values]) => {
-        const edition = lookup.get(clubId);
-        if (!edition) return [clubId, values];
-        const metricValues = Object.fromEntries(
-          Object.keys(metrics)
-            .filter((key) => visual.probability(edition[key]))
-            .map((key) => [key, edition[key]]),
-        );
-        return [clubId, { ...values, ...metricValues }];
-      }),
-    );
-    return { ...row, teams };
+
+  /* Para cada jogo acompanhado: a diferença entre a probabilidade condicionada a cada resultado e a probabilidade da
+     mesma simulação sem condição. Só entram jogos com os três resultados amostrados o bastante. */
+  function impactRows(track, matchesById, baseline, key) {
+    if (!isProbability(baseline)) return [];
+    return (track || [])
+      .map((entry) => {
+        const match = matchesById.get(entry.match_id);
+        const outcomes = ["H", "D", "A"].map((code) => ({ code, bucket: entry.outcomes ? entry.outcomes[code] : null }));
+        if (!match || outcomes.some(({ bucket }) => !bucket || bucket.n < MIN_SAMPLES || !isProbability(bucket[key]))) return null;
+        const values = outcomes.map(({ code, bucket }) => ({ code, value: bucket[key], delta: bucket[key] - baseline }));
+        const swing = Math.max(...values.map((item) => item.value)) - Math.min(...values.map((item) => item.value));
+        return { match, outcomes: values, swing };
+      })
+      .filter((row) => row && row.swing >= MIN_SWING)
+      .sort((left, right) => right.swing - left.swing)
+      .slice(0, SHOWN);
   }
-  function normalize(snapshot, review) {
-    if (
-      !snapshot ||
-      !Array.isArray(snapshot.teams) ||
-      !snapshot.teams.length ||
-      !snapshot.model?.model_version ||
-      !snapshot.reference_date
-    )
-      return null;
-    const teams = snapshot.teams
-      .filter((team) => typeof team.club_id === "string" && typeof team.name === "string")
-      .map((team) => ({ ...team, libertadores: team.libertadores_total }));
-    if (!teams.length) return null;
-    const lookup = new Map(teams.map((team) => [team.club_id, team]));
-    const compatible =
-      review?.model_version === snapshot.model.model_version &&
-      review?.data_until === snapshot.reference_date &&
-      (!review.data_version || !snapshot.data_version || review.data_version === snapshot.data_version);
+
+  /* Como a edição final registrou as disputas: só clubes com probabilidade exatamente 1 no arquivo publicado. */
+  function finalSummary(snapshot) {
+    const byPosition = [...(snapshot.teams || [])].sort((left, right) => left.current_position - right.current_position);
     return {
-      synthetic: false,
-      season: snapshot.season,
-      model_version: snapshot.model.model_version,
-      reference: snapshot.reference_date,
-      simulations: snapshot.n_simulations,
-      teams,
-      rounds:
-        compatible && Array.isArray(review.rounds)
-          ? review.rounds
-              .filter((row) => Number.isInteger(row.round_number) && row.teams)
-              .sort((a, b) => a.round_number - b.round_number)
-              .map((row) => withEditionValues(row, snapshot.reference_date, lookup))
-          : [],
-      matches: (snapshot.matches || [])
-        .filter((match) => match.status === "scheduled")
-        .map((match) => ({
-          ...match,
-          home_name: lookup.get(match.home_id)?.name || match.home_id,
-          away_name: lookup.get(match.away_id)?.name || match.away_id,
-          H: match.p_home,
-          D: match.p_draw,
-          A: match.p_away,
-        })),
+      champion: byPosition.find((team) => team.title === 1) || null,
+      top4: byPosition.filter((team) => team.top4 === 1),
+      relegated: byPosition.filter((team) => team.relegation === 1),
     };
   }
-  function team() {
-    return data.teams.find((team) => team.club_id === clubId);
+
+  function longDate(iso) {
+    if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+    const [year, month, day] = iso.split("-").map(Number);
+    return `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
   }
-  function getRound() {
-    return data.rounds[roundIndex];
+
+  const api = { pct, formatPp, openRace, currentRound, defaultClub, impactRows, finalSummary, longDate, MIN_SAMPLES, MIN_SWING };
+  root.AIndaDaLanding = api;
+  if (typeof document === "undefined") return;
+
+  const $ = (id) => document.getElementById(id);
+  let snapshot = null;
+  let engine = null;
+  let request = 0;
+
+  const nameOf = (clubId) => (snapshot.teams.find((team) => team.club_id === clubId) || {}).name || clubId;
+  const thousands = (value) => Number(value).toLocaleString("pt-BR");
+
+  function failed(message) {
+    $("cx-status").hidden = false;
+    $("cx-status").innerHTML = message;
+    $("cx-content").hidden = true;
   }
-  function match() {
-    return data.matches.find((match) => [match.home_id, match.away_id].includes(clubId));
-  }
-  function updateHero(animate = true) {
-    const current = team(),
-      value = current[metric];
-    $("edition").textContent = data.synthetic
-      ? "DEMONSTRAÇÃO · TEMPORADA FICTÍCIA 2099"
-      : `SÉRIE A · EDIÇÃO ${data.reference}`;
-    $("hero-team").textContent = current.name;
-    $("hero-metric").textContent = metrics[metric];
-    visual.animate($("hero-number"), visual.probability(value) ? value : null, pct, {
-      from: lastValue,
-      enabled: animate,
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("script " + src));
+      document.body.append(script);
     });
-    lastValue = visual.probability(value) ? value : null;
-    $("hero-facts").innerHTML =
-      `<div><small>Libertadores</small><strong>${range(current.libertadores)}</strong></div><div><small>Rebaixamento</small><strong>${pct(current.relegation)}</strong></div><div><small>Posição projetada</small><strong>${Number.isFinite(current.expected_position) ? current.expected_position.toFixed(1).replace(".", ",") + "º" : "–"}</strong></div>`;
-    $("hero-position").textContent = Number.isInteger(current.current_position)
-      ? `${current.current_position}º lugar · ${current.current_points ?? "–"} pontos`
-      : "Classificação indisponível";
-    $("data-note").textContent =
-      `${data.synthetic ? "Amostra fictícia · " : ""}Modelo ${data.model_version} · ${Number.isFinite(data.simulations) ? data.simulations.toLocaleString("pt-BR") + " simulações" : "Simulações não informadas"} · ${data.reference}`;
-    const next = match();
-    $("match-name").textContent = next ? `${next.home_name} × ${next.away_name}` : "Nenhuma partida disponível";
-    $("match-open").disabled = !next;
-    $("match-status").textContent = next
-      ? data.synthetic
-        ? "R38 fictícia · A jogar"
-        : `Rodada ${next.round ?? "–"} · A jogar`
-      : "Sem jogos em aberto";
-    $("scenario-panel").hidden = !data.synthetic;
-    $("scenario-real").hidden = data.synthetic;
-    $("scenario-result").textContent = "Selecione um resultado e confirme.";
-    lastScenario = null;
-    if (next) {
-      $("scenario-choice").innerHTML =
-        `<option value="H">${esc(next.home_name)} vence</option><option value="D">Empate</option><option value="A">${esc(next.away_name)} vence</option>`;
+  }
+
+  function loadEngine() {
+    if (!engine) {
+      engine = ENGINE.reduce((chain, src) => chain.then(() => loadScript(src)), Promise.resolve()).then(() => {
+        if (!root.LiveRound || typeof root.LiveRound.simulate !== "function") throw new Error("motor indisponível");
+        return root.LiveRound;
+      });
     }
-    $("scenario-run").disabled = !next || !data.scenarios?.[clubId];
+    return engine;
   }
-  function renderComparison() {
-    $("comparison-options").innerHTML = data.teams
-      .map(
-        (current) =>
-          `<label><input type="checkbox" data-club="${esc(current.club_id)}" ${selected.includes(current.club_id) ? "checked" : ""} ${current.club_id === clubId ? "disabled" : ""}>${esc(current.name)}</label>`,
-      )
-      .join("");
-    $("compare-count").textContent = `${selected.length}/4 clubes`;
-    $("comparison-options")
-      .querySelectorAll("input")
-      .forEach((control) =>
-        control.addEventListener("change", () => {
-          if (control.checked && selected.length === 4) {
-            control.checked = false;
-            $("compare-count").textContent = "Limite de quatro clubes";
-            return;
-          }
-          const focused = control.dataset.club;
-          selected = control.checked ? [...selected, focused] : selected.filter((id) => id !== focused);
-          renderComparison();
-          [...$("comparison-options").querySelectorAll("input")]
-            .find((input) => input.dataset.club === focused)
-            ?.focus({ preventScroll: true });
-          drawChart();
-        }),
-      );
+
+  function highlight(team, key) {
+    const race = RACES[key];
+    $("cx-highlight").innerHTML = `
+      <p class="cx-hl-label">Probabilidade de ${esc(race.noun)} do ${esc(team.name)}</p>
+      <p class="cx-hl-value">${esc(pct(team[key]))}</p>
+      <p class="cx-hl-meta">${esc(team.current_position)}º lugar, ${esc(team.current_points)} pontos · edição de
+        ${esc(longDate(snapshot.reference_date))}, ${esc(thousands(snapshot.n_simulations))} simulações</p>`;
   }
-  function series() {
-    return selected.map((id, index) => ({
-      id,
-      index,
-      name: data.teams.find((team) => team.club_id === id)?.name || id,
-      values: data.rounds.map((row) => (visual.probability(row.teams?.[id]?.[metric]) ? row.teams[id][metric] : null)),
-    }));
+
+  function outcomeLabel(match, code) {
+    if (code === "D") return "Empate";
+    return `Vitória do ${nameOf(code === "H" ? match.home_id : match.away_id)}`;
   }
-  function drawChart(animate = false) {
-    const rows = data.rounds,
-      svg = $("history-chart");
-    if (!rows.length) {
-      $("history-empty").hidden = false;
-      $("history-content").hidden = true;
-      return;
-    }
-    $("history-empty").hidden = true;
-    $("history-content").hidden = false;
-    const w = Math.max(240, Math.round(svg.clientWidth || 640)),
-      h = w < 480 ? 190 : 240,
-      left = w < 480 ? 36 : 44,
-      right = 18,
-      top = 16,
-      bottom = 28;
-    chartWidth = w;
-    chartGeometry = { width: w, left, right };
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const x = (index) => left + (w - left - right) * (rows.length === 1 ? 0.5 : index / (rows.length - 1)),
-      y = (value) => top + (1 - value) * (h - top - bottom);
-    const lines = series(),
-      current = getRound(),
-      previous = rows[roundIndex - 1];
-    const previousValues = [...$("chart-values").querySelectorAll("[data-series]")].map((node) => [
-        node.dataset.series,
-        node.dataset.value === "" ? null : Number(node.dataset.value),
-      ]),
-      before = new Map(previousValues);
-    $("chart-round").textContent =
-      `Rodada ${current.round_number}${data.synthetic ? " · fictícia" : current.reference_date ? " · " + current.reference_date : ""}`;
-    $("chart-values").innerHTML = lines
-      .map((line) => {
-        const value = line.values[roundIndex],
-          prior = previous ? line.values[roundIndex - 1] : null;
-        const delta = previous
-          ? visual.comparableDelta(
-              value,
-              prior,
-              current.model_version || data.model_version,
-              previous.model_version || data.model_version,
-              current.round_number,
-              previous.round_number,
-            )
-          : null;
-        const swatch = `<svg width="24" height="12" aria-hidden="true"><path d="M1 6H23" stroke="var(${colors[line.index]})" stroke-width="3" stroke-dasharray="${dashes[line.index]}"/></svg>`;
-        const deltaText =
-          delta === null
-            ? "Sem comparação válida"
-            : `${delta > 0 ? "+" : ""}${delta.toFixed(1).replace(".", ",")} p.p. vs R${previous.round_number}`;
-        return [
-          `<div class="landing-reading"><span>${swatch}${esc(line.name)}</span>`,
-          `<strong data-series="${esc(line.id)}" data-value="${value ?? ""}">`,
-          `<span aria-hidden="true" data-metric-visible>${pct(value)}</span>`,
-          `<span class="visually-hidden" data-metric-final>${pct(value)}</span>`,
-          `</strong><small>${deltaText}</small></div>`,
-        ].join("");
+
+  function impactList(rows, key) {
+    const favorable = RACES[key].favorable;
+    return rows
+      .map((row) => {
+        const items = row.outcomes
+          .map((item) => {
+            const points = Math.round(item.delta * 100);
+            const tone = points === 0 ? "" : points * favorable > 0 ? " is-good" : " is-bad";
+            return `<li><span>${esc(outcomeLabel(row.match, item.code))}</span><strong class="cx-delta${tone}">${esc(formatPp(item.delta))}</strong></li>`;
+          })
+          .join("");
+        return `<article class="cx-match">
+          <div class="cx-match-head"><h3>${esc(nameOf(row.match.home_id))} × ${esc(nameOf(row.match.away_id))}</h3>
+            <span class="cx-swing">Amplitude <strong>${esc(Math.round(row.swing * 100))} p.p.</strong></span></div>
+          <ul class="cx-outcomes">${items}</ul>
+        </article>`;
       })
       .join("");
-    if (animate)
-      $("chart-values")
-        .querySelectorAll("[data-series]")
-        .forEach((el) => {
-          const line = lines.find((line) => line.id === el.dataset.series);
-          const value = line.values[roundIndex];
-          if (Number.isFinite(before.get(line.id))) visual.animate(el, value, pct, { from: before.get(line.id) });
-        });
-    const grid = [0, 0.25, 0.5, 0.75, 1]
-      .map(
-        (v) =>
-          `<line x1="${left}" x2="${w - right}" y1="${y(v)}" y2="${y(v)}" class="landing-axis"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`,
-      )
-      .join("");
-    const paths = lines
-      .map((line) =>
-        visual
-          .split(line.values)
-          .map((segment) =>
-            segment.length === 1
-              ? `<circle cx="${x(segment[0].index)}" cy="${y(segment[0].value)}" r="3" fill="var(${colors[line.index]})"/>`
-              : `<polyline points="${segment.map((p) => `${x(p.index)},${y(p.value)}`).join(" ")}" fill="none" stroke="var(${colors[line.index]})" stroke-width="3" stroke-dasharray="${dashes[line.index]}" stroke-linejoin="round"/>`,
-          )
-          .join(""),
-      )
-      .join("");
-    const tickStep = Math.max(1, Math.ceil((rows.length - 1) / (w < 360 ? 4 : w < 480 ? 5 : 7)));
-    const ticks = rows
-      .map((row, i) =>
-        i === 0 || i === rows.length - 1 || (i % tickStep === 0 && rows.length - 1 - i >= tickStep * 0.65)
-          ? `<text x="${x(i)}" y="${h - 9}" text-anchor="middle">R${row.round_number}</text>`
-          : "",
-      )
-      .join("");
-    const dots = lines
-      .map((line) =>
-        visual.probability(line.values[roundIndex])
-          ? `<circle cx="${x(roundIndex)}" cy="${y(line.values[roundIndex])}" r="5" stroke="var(${colors[line.index]})" stroke-width="3" fill="var(--surface)"/>`
-          : "",
-      )
-      .join("");
-    svg.innerHTML =
-      grid +
-      ticks +
-      paths +
-      `<line x1="${x(roundIndex)}" x2="${x(roundIndex)}" y1="${top}" y2="${h - bottom}" class="landing-cross"/>` +
-      dots;
-    const description = `Rodada ${current.round_number} · ${lines.map((line) => `${line.name}: ${pct(line.values[roundIndex])}`).join(" · ")}`;
-    svg.setAttribute("aria-valuemax", String(rows.length - 1));
-    svg.setAttribute("aria-valuenow", String(roundIndex));
-    svg.setAttribute("aria-valuetext", description);
-    $("round-range").max = String(rows.length - 1);
-    $("round-range").value = String(roundIndex);
-    $("round-range").setAttribute("aria-valuetext", description);
   }
-  function chooseRound(index, animate = false) {
-    const next = Math.max(0, Math.min(data.rounds.length - 1, index));
-    if (next === roundIndex) return;
-    roundIndex = next;
-    drawChart(animate);
+
+  async function renderSeason(clubId) {
+    const ticket = ++request;
+    const team = snapshot.teams.find((item) => item.club_id === clubId);
+    const key = openRace(team);
+    const round = currentRound(snapshot);
+    highlight(team, key);
+    $("cx-impact-title").textContent = `Rodada ${round.number}: quanto cada jogo mexe na probabilidade de ${RACES[key].noun} do ${team.name}`;
+    $("cx-impact-body").innerHTML = `<p class="cx-note" role="status">Calculando no seu navegador os três resultados de cada jogo…</p>`;
+    try {
+      const live = await loadEngine();
+      const model = live.prepare(snapshot, []);
+      const result = await live.simulate(model, { track: { clubId, matchIds: round.matches.map((match) => match.match_id) } });
+      if (ticket !== request) return;
+      const baseline = result.clubs.get(clubId) ? result.clubs.get(clubId)[key] : null;
+      const byId = new Map(snapshot.matches.map((match) => [match.match_id, match]));
+      const rows = impactRows(result.track, byId, baseline, key);
+      const explain = `<p class="cx-note">Diferença para a probabilidade sem condição, se o jogo terminar em cada resultado.
+        Amplitude = melhor menos pior resultado. Calculado no seu navegador com ${esc(thousands(result.simulations))}
+        simulações do restante do campeonato, com o mesmo motor do Ao vivo; diferenças de até 1 p.p. ficam dentro do
+        ruído das simulações.</p>`;
+      $("cx-impact-body").innerHTML = rows.length
+        ? `<div class="cx-matches">${impactList(rows, key)}</div>${explain}`
+        : `<p class="cx-note">Nenhum jogo da rodada ${esc(round.number)} muda a probabilidade de ${esc(RACES[key].noun)} do
+            ${esc(team.name)} em 1 p.p. ou mais.</p>`;
+    } catch (error) {
+      if (ticket !== request) return;
+      $("cx-impact-body").innerHTML = `<p class="cx-note">Não foi possível calcular o impacto dos jogos neste navegador.
+        A probabilidade acima é a da edição publicada; a rodada completa está em <a href="../#/jogos">Jogos</a>.</p>`;
+    }
   }
-  function choosePointer(event) {
-    const svg = $("history-chart");
-    const bounds = svg.getBoundingClientRect();
-    const { width, left, right } = chartGeometry;
-    if (bounds.width)
-      chooseRound(
-        Math.round(
-          ((((event.clientX - bounds.left) / bounds.width) * width - left) / (width - left - right)) *
-            (data.rounds.length - 1),
-        ),
+
+  function renderOffseason() {
+    const summary = finalSummary(snapshot);
+    const champion = summary.champion;
+    $("cx-highlight").innerHTML = champion
+      ? `<p class="cx-hl-label">Temporada ${esc(snapshot.season)} encerrada · ${esc(champion.name)} campeão com</p>
+         <p class="cx-hl-value">${esc(champion.current_points)} <span>pontos</span></p>
+         <p class="cx-hl-meta">Edição final de ${esc(longDate(snapshot.reference_date))}</p>`
+      : `<p class="cx-hl-label">Temporada ${esc(snapshot.season)} sem jogos pendentes</p>
+         <p class="cx-hl-meta">Edição de ${esc(longDate(snapshot.reference_date))}</p>`;
+    const line = (label, teams) =>
+      teams.length ? `<div><dt>${label}</dt><dd>${teams.map((team) => esc(team.name)).join(", ")}</dd></div>` : "";
+    $("cx-impact-title").textContent = "Como terminaram as disputas";
+    $("cx-impact-body").innerHTML = `<dl class="cx-final">
+        ${champion ? line("Título", [champion]) : ""}${line("G4", summary.top4)}${line("Rebaixados", summary.relegated)}
+      </dl>
+      <p class="cx-note">Sem jogos restantes, não há impacto por jogo a mostrar. Quando a próxima temporada começar, este
+        bloco volta a mostrar quanto cada resultado da rodada mexe na probabilidade do seu time.</p>`;
+  }
+
+  function start(data) {
+    snapshot = data;
+    $("cx-status").hidden = true;
+    $("cx-content").hidden = false;
+    if (!currentRound(snapshot)) {
+      renderOffseason();
+      return;
+    }
+    let favorite = "";
+    try {
+      favorite = root.localStorage.getItem(FAVORITE_KEY) || "";
+    } catch (error) {
+      favorite = "";
+    }
+    const select = $("cx-club");
+    const sorted = [...snapshot.teams].sort((left, right) => left.name.localeCompare(right.name, "pt-BR"));
+    select.innerHTML = sorted.map((team) => `<option value="${esc(team.club_id)}">${esc(team.name)}</option>`).join("");
+    select.value = defaultClub(snapshot, favorite);
+    select.addEventListener("change", () => renderSeason(select.value));
+    $("cx-club-field").hidden = false;
+    renderSeason(select.value);
+  }
+
+  function valid(data) {
+    return (
+      data &&
+      data.is_synthetic !== true &&
+      Array.isArray(data.teams) &&
+      data.teams.length > 0 &&
+      Array.isArray(data.matches) &&
+      typeof data.reference_date === "string"
+    );
+  }
+
+  async function load() {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
+    try {
+      const response = await fetch(`../data/api/seasons/${SEASON}/predictions.json`, {
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined,
+      });
+      const data = response.ok ? await response.json() : null;
+      if (!valid(data)) throw new Error("edição indisponível");
+      start(data);
+    } catch (error) {
+      failed(
+        'Não conseguimos carregar a edição publicada agora. As probabilidades continuam no <a href="../#/classificacao">app</a>.',
       );
-  }
-  function init(dataset) {
-    data = dataset;
-    clubId = data.teams[0].club_id;
-    selected = [clubId];
-    roundIndex = Math.max(0, data.rounds.length - 1);
-    $("loading").hidden = true;
-    $("demo").hidden = false;
-    $("club-select").innerHTML = data.teams
-      .map((current) => `<option value="${esc(current.club_id)}">${esc(current.name)}</option>`)
-      .join("");
-    $("club-select").addEventListener("change", () => {
-      clubId = $("club-select").value;
-      selected = [clubId, ...selected.filter((id) => id !== clubId)].slice(0, 4);
-      updateHero();
-      renderComparison();
-      drawChart();
-    });
-    $("metric-select").addEventListener("change", () => {
-      metric = $("metric-select").value;
-      lastValue = null;
-      updateHero(false);
-      drawChart();
-    });
-    const svg = $("history-chart");
-    svg.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      pointer = event.pointerId;
-      if (event.pointerType === "touch") {
-        touchStart = { x: event.clientX, y: event.clientY, dragging: false };
-        return;
-      }
-      svg.setPointerCapture?.(pointer);
-      choosePointer(event);
-    });
-    svg.addEventListener("pointermove", (event) => {
-      if (event.pointerType === "mouse") {
-        choosePointer(event);
-        return;
-      }
-      if (event.pointerId !== pointer) return;
-      if (touchStart && !touchStart.dragging) {
-        const dx = Math.abs(event.clientX - touchStart.x);
-        if (dx < 8 || dx < Math.abs(event.clientY - touchStart.y)) return;
-        touchStart.dragging = true;
-        svg.setPointerCapture?.(pointer);
-      }
-      choosePointer(event);
-    });
-    svg.addEventListener("pointerup", (event) => {
-      if (
-        touchStart &&
-        !touchStart.dragging &&
-        event.pointerId === pointer &&
-        Math.abs(event.clientX - touchStart.x) < 8 &&
-        Math.abs(event.clientY - touchStart.y) < 8
-      )
-        choosePointer(event);
-    });
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
-      svg.addEventListener(type, () => {
-        pointer = null;
-        touchStart = null;
-      });
-    svg.addEventListener("keydown", (event) => {
-      const next = {
-        ArrowLeft: roundIndex - 1,
-        ArrowDown: roundIndex - 1,
-        ArrowRight: roundIndex + 1,
-        ArrowUp: roundIndex + 1,
-        Home: 0,
-        End: data.rounds.length - 1,
-      }[event.key];
-      if (next !== undefined) {
-        event.preventDefault();
-        chooseRound(next, true);
-      }
-    });
-    $("round-range").addEventListener("input", () => chooseRound(Number($("round-range").value), true));
-    $("match-open").addEventListener("click", () => {
-      const next = match();
-      if (!next) return;
-      $("match-dialog-title").textContent = `${next.home_name} × ${next.away_name}`;
-      $("match-dialog-values").innerHTML = [
-        ["H", "Mandante vence"],
-        ["D", "Empate"],
-        ["A", "Visitante vence"],
-      ]
-        .map(
-          ([key, label]) =>
-            `<div class="landing-reading"><span>${label}</span><strong>${pct(next[key])}</strong></div>`,
-        )
-        .join("");
-      $("match-dialog").showModal();
-    });
-    $("match-close").addEventListener("click", () => $("match-dialog").close());
-    $("match-dialog").addEventListener("close", () => $("match-open").focus({ preventScroll: true }));
-    $("match-dialog").addEventListener("click", (event) => {
-      if (event.target !== $("match-dialog")) return;
-      const box = event.target.getBoundingClientRect();
-      if (
-        event.clientX < box.left ||
-        event.clientX > box.right ||
-        event.clientY < box.top ||
-        event.clientY > box.bottom
-      )
-        event.target.close();
-    });
-    $("scenario-run").addEventListener("click", () => {
-      const value = data.scenarios?.[clubId]?.[$("scenario-choice").value]?.[metric];
-      $("scenario-result").innerHTML =
-        `<small>Probabilidade de ${metrics[metric].toLowerCase()} no cenário fictício</small><strong id="scenario-number"><span aria-hidden="true" data-metric-visible>${range(value)}</span><span class="visually-hidden" data-metric-final>${range(value)}</span></strong><span>Referência: ${pct(team()[metric])} · hipótese, não previsão oficial.</span>`;
-      if (visual.probability(value))
-        visual.animate($("scenario-number"), value, pct, { from: lastScenario ?? team()[metric] });
-      lastScenario = visual.probability(value) ? value : null;
-      $("scenario-result").classList.remove("is-revealing");
-      if (activeEffects.has("scenario") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        requestAnimationFrame(() => requestAnimationFrame(() => $("scenario-result").classList.add("is-revealing")));
-      }
-    });
-    $("scenario-choice").addEventListener("change", () => {
-      $("scenario-result").textContent = "Confirme a hipótese para ver o resultado.";
-    });
-    const card = $("match-open");
-    card.addEventListener("pointermove", (event) => {
-      if (
-        !activeEffects.has("card") ||
-        event.pointerType !== "mouse" ||
-        !matchMedia("(hover: hover) and (min-width: 721px) and (prefers-reduced-motion: no-preference)").matches
-      )
-        return;
-      const box = card.getBoundingClientRect();
-      card.style.setProperty("--tilt-x", `${((event.clientY - box.top - box.height / 2) / box.height) * -6}deg`);
-      card.style.setProperty("--tilt-y", `${((event.clientX - box.left - box.width / 2) / box.width) * 6}deg`);
-    });
-    card.addEventListener("pointerleave", () => {
-      card.style.removeProperty("--tilt-x");
-      card.style.removeProperty("--tilt-y");
-    });
-    updateHero();
-    renderComparison();
-    drawChart();
-    if (root.ResizeObserver) {
-      const observer = new ResizeObserver(() => {
-        const width = Math.round(svg.clientWidth);
-        if (width >= 240 && width !== chartWidth && data.rounds.length) drawChart();
-      });
-      observer.observe(svg);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
-  $("effect-toolbar").hidden = !experiments;
-  $("variant-a").addEventListener("click", () => effects([]));
-  $("variant-b").addEventListener("click", () => effects(names));
-  document
-    .querySelectorAll("[data-effect]")
-    .forEach((control) =>
-      control.addEventListener("change", () =>
-        effects(
-          control.checked
-            ? [...activeEffects, control.dataset.effect]
-            : [...activeEffects].filter((name) => name !== control.dataset.effect),
-        ),
-      ),
-    );
-  function theme(value) {
-    document.documentElement.dataset.theme = value;
-    $("landing-theme").setAttribute("aria-pressed", String(value === "light"));
-    $("landing-theme").textContent = value === "light" ? "Tema escuro" : "Tema claro";
-  }
-  try {
-    theme(root.localStorage.getItem("ainda-da:tema") === "light" ? "light" : "dark");
-  } catch (error) {
-    theme("dark");
-  }
-  $("landing-theme").addEventListener("click", () => {
-    const value = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    theme(value);
-    if (!fixture) {
-      try {
-        root.localStorage.setItem("ainda-da:tema", value);
-      } catch (error) {}
-    }
-  });
-  effects(activeEffects);
-  if (fixture?.synthetic === true) init(fixture);
-  else {
-    const read = async (path) => {
-      try {
-        const response = await fetch(path, { cache: "no-store" });
-        return response.ok ? await response.json() : null;
-      } catch (error) {
-        return null;
-      }
-    };
-    Promise.all([read("../data/api/seasons/2026/predictions.json"), read("../data/api/seasons/2026/rounds.json")]).then(
-      ([snapshot, review]) => {
-        const normalized = normalize(snapshot, review);
-        if (normalized) init(normalized);
-        else {
-          $("loading").textContent =
-            "Não conseguimos carregar a edição agora. As probabilidades continuam disponíveis no app.";
-          const explore = document.querySelector('a[href="#explorar"]');
-          explore.href = "../#/classificacao";
-          explore.textContent = "Abrir as probabilidades ›";
-          $("match-name").textContent = "Edição indisponível";
-          $("match-open").disabled = true;
-        }
-      },
-    );
-  }
-})(window);
+
+  load();
+})(typeof window !== "undefined" ? window : globalThis);
