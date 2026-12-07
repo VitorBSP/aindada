@@ -778,3 +778,19 @@ pesquisa e cálculo interno) como variáveis do modelo de gols. Pré-registro an
   inteiro abaixo de 0) e placar 2,73443 → 2,73189 (IC cruza 0).
 - Não repetir: desempate por simplicidade combinado com a parcimônia sobre o desempatado. Proposta H005b: meias-vidas
   curtas (2–8), desempate pelo menor log loss e teste novo (origem móvel 2022–2026).
+
+## H005b: SOG da ESPN para os priors do Cartola (card cerebro-operacao#93, 2026-12-07) — aprovada (pesquisa)
+
+Notebook `notebooks/hipoteses/H005b_sog_para_cartola.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`. Correção do
+H005: todas as meias-vidas têm a mesma complexidade e a parcimônia vale só contra a linha de base. Pré-registro no commit
+`06cb5d2`.
+
+- Escolhido na validação 2013–2018: `SOG` feito com meia-vida 3 e sofrido com meia-vida 8.
+- Teste 2019–2025 contra a produção: 1X2 1,02093 → 1,01855 (IC 95% pareado −0,0041 a −0,0007), placar 2,73443 →
+  2,73205, log loss do clean sheet em casa 0,64797 → 0,64750 e fora 0,52711 → 0,52591. 2026: 1X2 −0,0027, placar
+  −0,0030. **Aprovada.** O teste não é cego (já visto no H005 para h = 5).
+- Clean sheet em casa ainda 1,9 p.p. acima do observado no teste. A causa é o gol do visitante subestimado em 2019–2025
+  (0,953 previsto × 1,003 observado), não a dispersão (o Poisson puro piora). Fica como hipótese nova (mando de campo
+  que muda com o tempo).
+- `src/` não mudou. Desenho de integração em `docs/methodology/h005b-integracao-proposta.md`, à espera da revisão do
+  dono e de decisão sobre o uso das finalizações da ESPN em probabilidades publicadas.
