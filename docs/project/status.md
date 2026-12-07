@@ -4727,3 +4727,41 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   "legítimo interesse" para os dados técnicos é leitura técnica, não parecer jurídico; WebKit não rodou aqui.
 - **Próximo responsável**: dono do produto (confirmar a leitura da política da Riot e a base legal); 00 e 06
   (revisão); 07 (CI no PR).
+## Final da Copa do Brasil 2026 ao vivo: Palmeiras × Grêmio (2026-12-06)
+
+- **O que mudou**: `apps/web/copa-do-brasil/` (nova página: `index.html`, `final.js` com a matemática, `page.js` com a
+  interface, `final.css` só com tokens de `styles.css`); link discreto "Final da Copa do Brasil" na barra de
+  competições da Home (`apps/web/index.html`); `tests/js/copa-final.test.js`. Sem mudança em `live-round.js` (só é
+  carregado para reaproveitar `allocateSlots`), em `/conhecer/` nem no banco.
+- **Modelo**: gols esperados em campo neutro (média das duas ordens de mando; Palmeiras 1,7283, Grêmio 0,8259); pré-jogo
+  oficial 59,09/23,02/17,89% nos 90' e título 70,60/29,40%. Ao vivo: Poisson independente com λ × tempo restante/95;
+  empate aos 90' → pênaltis 50/50. No minuto 0 o Poisson dá 70,58% (0,02 p.p. do oficial).
+- **Fonte ao vivo**: ESPN `bra.copa_do_brazil/scoreboard?dates=20261206`, evento 401913106 ("Palmeiras at Grêmio",
+  19:00 UTC, Arena BRB Mané Garrincha), lido no navegador a cada 30 s (CORS `*` conferido no Actions); lados pelo nome
+  do clube (a ESPN lista o Grêmio como mandante); antes do início não mostra 0 × 0; falha mantém o último válido.
+- **Evidência**: `node --test tests/js/*.test.js` 169 passaram (17 novos); Playwright 320, 390 e 1280 px, claro e
+  escuro, estados a jogar / ao vivo / intervalo / encerrado nos pênaltis: sem rolagem horizontal, sem erro de console;
+  `pytest -q` 1186 passaram, 1 falhou (`test_match_priors`, igual na `main` neste ambiente).
+- **Limitações**: campeão da Libertadores 2026 ainda em aberto no `serie_a_2026.toml`, então o bloco de vagas usa os
+  cenários do snapshot; a página não grava nada no Supabase (sem histórico central do jogo).
+- **Ajuste (2026-12-06)**: removido o controle manual de placar e minuto, a pedido do dono.
+
+## Widget embarcável `/embed/` para parceiros B2B (card #13, 2026-12-06)
+
+- **O que mudou**: `apps/web/embed/` (novo: `index.html`, `embed.js`, `embed.css`) e `docs/architecture/embed.md`.
+  - O widget lê só os arquivos já publicados: `predictions.json` da Série A, `forecast.json` da Série B e os manifestos
+    de escudos.
+  - Parâmetros: `comp` (`serie-a`/`serie-b`), `clube`, `tema`, `compact`. Mostra o cartão do clube, a tabela com
+    posição, pontos e Título/G4 (ou Acesso)/Rebaixamento, ou as maiores probabilidades de título e queda.
+  - Assinatura com link de volta, nota "Probabilidade não é certeza", créditos das fontes e marcador neutro sem escudo.
+  - CSP `default-src 'self'` sem estilo inline. Sem cookie nem armazenamento; altura enviada ao site parceiro por
+    `postMessage`.
+  - Sem mudança em `/conhecer/`, `live-round.js`, contratos JSON, modelo ou simulação.
+- **Evidência**: `node --test tests/js/*.test.js` 200/200 (31 novos em `tests/js/embed.test.js`); `pytest` 1170 passed.
+  Chromium com os arquivos publicados: 56 combinações (300/320/390/720 px × claro/escuro × 7 variantes de parâmetros),
+  com 0 overflow, 0 erro de console, 0 requisição fora da própria origem, 0 número cortado, nenhuma "chance" e a nota
+  presente. Página de parceiro em outra origem com o `<iframe>` recebe a altura (1037 px).
+- **Premissas e limitações**: só Série A e Série B; faixas continentais e LoL fora. Dados mudam no ritmo do
+  `publish-site`. GitHub Pages não restringe quem embute (sem `frame-ancestors`). Licenças das fontes para uso comercial
+  ainda precisam de revisão antes de um acordo pago.
+- **Próximo responsável**: 06 (revisão), 08 (marca e textos), 00 (decisão de merge e conversa com a FUTEZ).
