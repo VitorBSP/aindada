@@ -1,6 +1,7 @@
 """H005 — proxy de xG por finalizações (SHOT/SOG da ESPN pela soma de atletas), card #93. Código de PESQUISA.
 
-Termos da ESPN `[não lido]`: dados só em `data/raw/espn_shots/` (fora do Git), nada vai para produção.
+Uso da ESPN autorizado pelo dono (2026-12-07) só para pesquisa e cálculo interno do modelo; dados brutos em
+`data/raw/espn_shots/` (fora do Git).
 
 Features (por time, antes de cada jogo): média com decaimento exponencial (meia-vida `h` jogos) das finalizações e
 finalizações no alvo feitas e sofridas nos jogos **de datas anteriores** (lote por data, estado da véspera). Jogo
