@@ -722,7 +722,7 @@ Critério pré-registrado (commit `8236996`): cobertura em 88–92% no geral e n
   posição 2,1780 → 2,1464 (−0,032), Brier de título, G4 e rebaixamento melhores. 2026: cobertura 82,8% → 86,9%.
 - **Precisa de refino**: a cobertura do teste fica logo abaixo das faixas pré-registradas (geral 88%; fase inicial
   85%). Melhor que a produção e que o H003 em todas as métricas do teste. Adotar fora da faixa é decisão do dono, a
-  registrar como tal, com confirmação prospectiva (ADR-0017).
+  registrar como tal, com confirmação prospectiva (ADR-0018, registro prospectivo; o número 0017 ficou com a trava Riot).
 ## H003: incerteza de força por clube com variância tipo Kalman (card cerebro-operacao#87, 2026-12-06) — precisa de refino
 
 Notebook `notebooks/hipoteses/H003_incerteza_elo_kalman.ipynb`; resumo, premissas e o que não foi checado em

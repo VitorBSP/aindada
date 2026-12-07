@@ -171,7 +171,7 @@ pesquisa não entram nos notebooks (decisão B1).
 - **Caminhos** (decisão do dono, com critério pré-registrado):
   - adotar o H003b como melhoria mesmo fora da faixa, porque ele é estritamente melhor que a produção em todas as
     métricas do teste. Seria uma decisão registrada como tal, com confirmação prospectiva em 2027 pelo registro
-    do ADR-0017;
+    do ADR-0018 (registro prospectivo, renumerado de 0017);
   - ou um H003c com validação mais recente (por exemplo 2016–2021, teste 2022–2026), aceitando menos temporadas de
     teste.
 - **O que assumi**: o mesmo do H003 (base de pesquisa equivalente à de publicação; força latente na escala log dos
