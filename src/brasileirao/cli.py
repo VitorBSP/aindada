@@ -6,6 +6,7 @@ import argparse
 import json
 import logging
 import os
+import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -268,6 +269,14 @@ def command_export_web(arguments: argparse.Namespace) -> None:
     _export_elo_examples(store, arguments.season)
 
 
+def command_seo_pages(arguments: argparse.Namespace) -> None:
+    """Card #132: páginas estáticas de disputas e da rodada atual a partir do predictions.json publicado."""
+    from brasileirao.web_seo import write_pages  # noqa: PLC0415 - só este comando gera as páginas
+
+    for path in write_pages(Path(arguments.predictions), Path(arguments.site_dir), arguments.base_url):
+        print(f"página: {path}")
+
+
 def _export_elo_examples(store: SnapshotStore, season: int) -> None:
     """Exemplos do Elo ("Como calculamos") com a data de referência e as versões do snapshot exportado."""
     snapshot = store.latest(season)
@@ -421,6 +430,77 @@ def command_simulator_notifications(arguments: argparse.Namespace) -> None:
         print(f"lista gravada em {arguments.out} (contém e-mails: não versione nem compartilhe)")
 
 
+def command_export_evidence_package(arguments: argparse.Namespace) -> int:
+    """Card #139: gera o pacote versionado `match_priors` da ponte e, com --reference, compara por tolerância."""
+    from brasileirao.exports.bridge_package import BridgeInputs, generate_match_priors_package  # noqa: PLC0415
+    from brasileirao.exports.evidence import EvidenceError  # noqa: PLC0415
+    from brasileirao.exports.match_priors import ExportError  # noqa: PLC0415
+
+    seasons = sorted({int(item) for item in str(arguments.seasons).split(",") if item.strip()})
+    gold_path = PATHS.gold / "matches_model.csv"
+    try:
+        if not gold_path.exists():
+            raise ProvenanceError(f"{gold_path} ausente: rode `brasileirao ingest` antes")
+        inputs = BridgeInputs(
+            read_matches(gold_path),
+            load_club_registry(),
+            load_model_config(),
+            gold_path,
+            PATHS.gold / "model_config.json",
+            PATHS.silver,
+        )
+        package_dir, manifest = generate_match_priors_package(
+            Path(arguments.root),
+            arguments.competition,
+            seasons,
+            arguments.scope,
+            inputs,
+            reference=Path(arguments.reference) if arguments.reference else None,
+            expected_per_season=arguments.expected_matches_per_season or None,
+            package_id=arguments.package_id,
+            noise_tolerance=arguments.noise_tolerance,
+            command=" ".join(sys.argv),
+        )
+    except (ExportError, ProvenanceError, EvidenceError, FileExistsError) as error:
+        print(f"export-evidence-package falhou: {error}")
+        return 1
+    print(f"pacote: {package_dir.resolve()}")
+    comparison = manifest["comparison_with_reference"]
+    if comparison is not None:
+        print(json.dumps(comparison, ensure_ascii=False, indent=2))
+        if comparison["status"] in ("drift", "structural"):
+            return 2
+    return 0
+
+
+def command_compare_evidence(arguments: argparse.Namespace) -> int:
+    """Compara dois pacotes: 0 = idênticos ou só ruído numérico; 2 = drift ou mudança estrutural."""
+    from brasileirao.exports.evidence import EvidenceError, compare_packages  # noqa: PLC0415
+
+    try:
+        report = compare_packages(Path(arguments.reference), Path(arguments.candidate), arguments.noise_tolerance)
+    except EvidenceError as error:
+        print(f"compare-evidence falhou: {error}")
+        return 1
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 2 if report["status"] in ("drift", "structural") else 0
+
+
+def command_verify_evidence(arguments: argparse.Namespace) -> int:
+    """Confere SHA-256 e contagem de linhas de um pacote contra o próprio manifesto."""
+    from brasileirao.exports.evidence import EvidenceError, verify_package  # noqa: PLC0415
+
+    try:
+        problems = verify_package(Path(arguments.package))
+    except EvidenceError as error:
+        print(f"verify-evidence falhou: {error}")
+        return 1
+    for problem in problems:
+        print(problem)
+    print("íntegro" if not problems else f"{len(problems)} problema(s)")
+    return 1 if problems else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="brasileirao", description="Previsões da Série A")
     parser.add_argument("--verbose", action="store_true")
@@ -504,6 +584,12 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--season", type=int, default=2026)
     export.set_defaults(handler=command_export_web)
 
+    seo = commands.add_parser("seo-pages", help="páginas estáticas indexáveis (disputas e rodada atual)")
+    seo.add_argument("--predictions", required=True, help="predictions.json da edição publicada")
+    seo.add_argument("--site-dir", required=True, help="raiz do artefato do site (ex.: _site)")
+    seo.add_argument("--base-url", default="https://vitorbsp.github.io/aindada/", help="endereço público do site")
+    seo.set_defaults(handler=command_seo_pages)
+
     priors = commands.add_parser(
         "export-match-priors",
         help="exporta probabilidades pré-jogo por partida (point-in-time) em parquet + manifesto, somente leitura",
@@ -519,6 +605,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="falha se alguma temporada tiver outra contagem de partidas (0 desliga a checagem)",
     )
     priors.set_defaults(handler=command_export_match_priors)
+
+    evidence = commands.add_parser(
+        "export-evidence-package",
+        help="card #139: pacote versionado e imutável do match_priors da ponte, com comparação por tolerância",
+    )
+    evidence.add_argument("--competition", default="serie_a", help="competição (hoje: serie_a)")
+    evidence.add_argument("--seasons", required=True, help="temporadas separadas por vírgula, ex.: 2024,2025,2026")
+    evidence.add_argument("--root", required=True, help="raiz da ponte; o pacote vai para <root>/packages/<package_id>")
+    evidence.add_argument("--scope", required=True, help="escopo no package_id, ex.: r38 ou full")
+    evidence.add_argument("--package-id", default=None, help="package_id explícito (padrão: contrato da ponte, v0)")
+    evidence.add_argument("--reference", default=None, help="pacote anterior para comparar por tolerância")
+    evidence.add_argument("--noise-tolerance", type=float, default=1e-11, help="maior diferença tratada como ruído")
+    evidence.add_argument("--expected-matches-per-season", type=int, default=380, help="0 desliga a checagem")
+    evidence.set_defaults(handler=command_export_evidence_package)
+
+    compare = commands.add_parser("compare-evidence", help="compara dois pacotes da ponte por tolerância numérica")
+    compare.add_argument("--reference", required=True, help="pasta do pacote de referência")
+    compare.add_argument("--candidate", required=True, help="pasta do pacote candidato")
+    compare.add_argument("--noise-tolerance", type=float, default=1e-11, help="maior diferença tratada como ruído")
+    compare.set_defaults(handler=command_compare_evidence)
+
+    verify = commands.add_parser("verify-evidence", help="confere SHA-256 e linhas de um pacote contra o manifesto")
+    verify.add_argument("--package", required=True, help="pasta do pacote")
+    verify.set_defaults(handler=command_verify_evidence)
 
     insights_generate = commands.add_parser(
         "insights-generate", help="08A: gera candidatos a insight do snapshot atual"

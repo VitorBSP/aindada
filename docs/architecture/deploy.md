@@ -154,9 +154,9 @@ tornar o repositório público, escolher "GitHub Actions" como fonte do Pages e 
 
 - Em repositório público, o GitHub desativa workflows agendados após 60 dias sem atividade no
   repositório (a verificar). Execuções agendadas não contam como atividade; um commit conta. Se o
-  agendamento parar, o GitHub avisa por e-mail (a verificar) e basta reativar em Actions. Risco
-  aceito pelo 00 sem keepalive (R11), porque um keepalive exigiria `contents: write` ou
-  `actions: write` no workflow que usa o segredo.
+  agendamento parar, o GitHub avisa por e-mail (a verificar) e basta reativar em Actions. Desde
+  2026-12-06, a proteção de entressafra (R11) roda num workflow separado, sem segredo (seção
+  "Proteção de entressafra").
 - Dependências Python não estão travadas com hashes: `pip install -e ".[sources,dev]"` resolve as
   versões do `pyproject.toml` a cada execução, e uma versão nova pode mudar o resultado ou quebrar o
   passo. Pendência do 07: um arquivo de lock com hashes (`pip-compile --generate-hashes` ou
@@ -245,6 +245,49 @@ do ensaio e dos pareceres do 06 e do 00 (ADR-0009, "Ligar").
 
 Um dia com jogos à tarde e à noite: até ~12 h de runner (gratuito em repositório público), mais uma
 publicação de ~20–45 min por grupo de jogos com `on`. Dia sem jogo: segundos.
+
+## Proteção de entressafra (R11, card #40) — runbook
+
+`entressafra-keepalive.yml` roda às segundas e quintas, às 11:23 UTC (08:23 em Brasília), e também por
+`workflow_dispatch`. O maior intervalo entre duas execuções é de 4 dias.
+
+O que ele faz, em ordem:
+
+1. **Supabase**: `GET <SUPABASE_URL>/rest/v1/sim_seasons?select=season&limit=1` com a chave `anon`. É uma
+   leitura de uma linha pública e o resumo registra só o código HTTP. Sem `SUPABASE_URL` ou sem
+   `SUPABASE_ANON_KEY`, o passo é registrado como pulado.
+2. **Agendamentos**: lê os workflows com `schedule:` no checkout e o `state` de cada um pela API.
+
+   | `state` | Ação |
+   |---|---|
+   | `active` | `PUT …/enable` |
+   | `disabled_inactivity` | reativa |
+   | `disabled_manually` ou outro | não mexe, só registra |
+
+3. **Alarme**: a partir de 45 dias sem commit na `main`, o job falha. O resumo diz até quando fazer um commit
+   (último commit + 60 dias).
+
+Permissões: `permissions: {}` no workflow; `contents: read` e `actions: write` só no job. Nenhum segredo,
+`persist-credentials: false` e nenhum `git push`. O script é `infrastructure/scripts/offseason_keepalive.py`,
+roda com `python3 -I` e usa só a biblioteca padrão.
+
+| Variável | Valor | Efeito |
+|---|---|---|
+| `OFFSEASON_KEEPALIVE` | ausente, `dry-run` ou valor desconhecido | faz as leituras (Supabase incluído) e registra o que faria; não chama `enable` |
+| `OFFSEASON_KEEPALIVE` | `on` | também chama `enable` |
+| `OFFSEASON_KEEPALIVE` | `off` | o job nem começa |
+| `SUPABASE_ANON_KEY` | a chave `anon` (pública, a mesma de `apps/web/assets/simulator-config.js`) | habilita a leitura do Supabase |
+
+Para ligar: criar `SUPABASE_ANON_KEY` em Settings → Secrets and variables → Actions → Variables. Ela não é
+segredo. Deixar uma execução em `dry-run`, conferir o resumo e então pôr `OFFSEASON_KEEPALIVE = on`.
+
+Não verificado:
+
+- se `enable` num workflow já ativo renova o prazo de 60 dias (`docs.github.com` recusado em 2026-12-06,
+  `[não lido]`); o alarme dos 45 dias cobre esse caso;
+- se a leitura com a chave `anon` conta como uso para o Supabase (`supabase.com` recusado em 2026-12-06,
+  `[não lido]`);
+- quem recebe o e-mail de falha de um workflow agendado (`[não lido]`).
 
 ## Proposta: deploy gratuito (histórico, 2026-10-26)
 
