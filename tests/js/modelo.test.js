@@ -1,0 +1,87 @@
+"use strict";
+
+/* /modelo/ ("Por dentro do modelo"). Entradas ilustrativas, sem dados reais; a paridade numérica com o Python fica em
+   tests/unit/test_modelo_page.py. */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+require("../../apps/web/assets/modelo.js");
+
+const modelo = globalThis.AIndaDaModelo;
+const html = fs.readFileSync(path.join(__dirname, "../../apps/web/modelo/index.html"), "utf8");
+const script = fs.readFileSync(path.join(__dirname, "../../apps/web/assets/modelo.js"), "utf8");
+const css = fs.readFileSync(path.join(__dirname, "../../apps/web/assets/modelo.css"), "utf8");
+const close = (left, right, tolerance = 1e-9) => Math.abs(left - right) < tolerance;
+const total = (matrix) => matrix.flat().reduce((sum, value) => sum + value, 0);
+
+test("score matrix covers 0 to 10 goals per side", () => assert.equal(modelo.scoreMatrix(1.5, 1.0).length, 11));
+test("score matrix sums to one", () => assert.ok(close(total(modelo.scoreMatrix(1.5, 1.0, 0.02, 1.17)), 1)));
+test("dispersion keeps the expected goals", () => {
+  const summary = modelo.summarize(modelo.scoreMatrix(1.5, 1.0, 0, 1.17));
+  assert.ok(close(summary.homeGoals, 1.5, 1e-3));
+});
+test("dispersion lowers the probability of 0x0", () =>
+  assert.ok(modelo.scoreMatrix(1.5, 1.0, 0, 1.17)[0][0] < modelo.scoreMatrix(1.5, 1.0, 0, 1)[0][0]));
+test("1X2 probabilities add up to one", () => {
+  const summary = modelo.summarize(modelo.scoreMatrix(1.4, 1.1, 0.02, 1.17));
+  assert.ok(close(summary.home + summary.draw + summary.away, 1));
+});
+test("a stronger home side wins more often", () => {
+  const summary = modelo.summarize(modelo.scoreMatrix(2.0, 0.8));
+  assert.ok(summary.home > summary.away);
+});
+test("over and under 2.5 are complementary", () => {
+  const summary = modelo.summarize(modelo.scoreMatrix(1.3, 1.2));
+  assert.ok(close(summary.over25 + summary.under25, 1));
+});
+test("home clean sheet is the column of zero away goals", () => {
+  const matrix = modelo.scoreMatrix(1.3, 1.2);
+  assert.ok(close(modelo.summarize(matrix).homeCleanSheet, matrix.reduce((sum, row) => sum + row[0], 0)));
+});
+
+test("offseason grows the doubt", () => {
+  const [start, end] = modelo.kalmanSd([0, 38]);
+  assert.ok(start > end);
+});
+test("each match shrinks the doubt", () => {
+  const values = modelo.kalmanSd([0, 1, 5, 10, 19, 38]);
+  assert.ok(values.every((value, index) => index === 0 || value < values[index - 1]));
+});
+test("one match follows the Kalman update", () =>
+  assert.ok(close(modelo.afterMatches(0.01, 1), (0.01 * 0.25) / (0.01 + 0.25) + 0.0001)));
+test("zero matches keep the variance", () => assert.equal(modelo.afterMatches(0.02, 0), 0.02));
+
+test("half-life 3 gives alpha near 0.206", () => assert.ok(close(modelo.smoothingAlpha(3), 0.2063, 1e-4)));
+test("half-life 8 gives alpha near 0.083", () => assert.ok(close(modelo.smoothingAlpha(8), 0.0830, 1e-4)));
+test("equal Elo at home expects 57.2%", () => assert.ok(close(modelo.eloExpected(0), 0.5715, 1e-4)));
+test("goal margin multiplier follows the engine", () =>
+  assert.deepEqual([1, 2, 3, 5].map(modelo.goalMultiplier), [1, 1.5, 1.75, 2]));
+
+test("tiny shares are not rounded to zero", () => assert.equal(modelo.share(0.0004), "<0,1%"));
+test("near certainty is not rounded to 100", () => assert.equal(modelo.share(0.9995), ">99,9%"));
+
+test("page explains every production variable by its code name", () => {
+  const names = ["elo_diff", "ad_log_home", "ad_log_away", "log_sog_for_home", "log_sog_against_away", "log_sog_for_away", "log_sog_against_home", "GoalsModel", "goal_dispersion"];
+  assert.ok(names.every((name) => html.includes(name)));
+});
+test("page lists the production parameters", () => {
+  const values = ["k_factor = 10", "home_advantage = 50", "season_regression = 0,30", "initial_rating = 1500", "learning_rate = 0,015", "season_regression = 0,15", "global_learning_rate = 0,002", "h_for = 3", "h_against = 8", "s_off = 0,08", "r = 0,5", "q_round = 0,01"];
+  assert.ok(values.every((value) => html.includes(value)));
+});
+test("page lists what entered and what was discarded", () => {
+  const ideas = ["Elo + ataque/defesa", "goal_dispersion", "Kalman H003b", "SOG H005b", "Forma recente", "Dixon-Coles", "Inflação de empates", "strength_sd", "Ratings dinâmicos", "H002", "H006b", "H007"];
+  assert.ok(ideas.every((idea) => html.includes(idea)));
+});
+test("page covers the other competitions", () =>
+  assert.ok(["Série B", "Premier League e LaLiga", "Champions League", "Mundial de LoL", "elo_only"].every((name) => html.includes(name))));
+test("illustrative example is labeled as such", () => assert.match(html, /Ilustrativo: os gols esperados abaixo são escolhidos por você/));
+test("page and script never say chance", () => assert.doesNotMatch(html + script + css, /chance/i));
+test("footer keeps the mandatory attributions", () => {
+  const required = ["Football data provided by the Football-Data.org API", "Adão Duque, Kaggle, versão 18, sob a licença GPL-2.0", "Pedir a retirada", "Probabilidade não é certeza", "0% e 100% são estimativas"];
+  assert.ok(required.every((text) => html.includes(text)));
+});
+test("stylesheet uses no gradients", () => assert.doesNotMatch(css, /gradient\(/i));
+test("stylesheet uses tokens instead of raw colors", () => assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i));
+test("negative numbers use the typographic minus", () => assert.equal(modelo.decimal(-0.075, 3), "−0,075"));

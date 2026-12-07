@@ -1,0 +1,80 @@
+/* /modelo/ — "Por dentro do modelo". Só tokens de styles.css (DESIGN.md): sem neon, sem gradiente. */
+.modelo .masthead-inner { flex-wrap: wrap; }
+.modelo .masthead nav { margin-left: auto; }
+.modelo .masthead-tools { order: 3; }
+
+.md-main { padding-top: 16px; padding-bottom: 40px; max-width: 880px; }
+.md-main h1 { margin-top: 4px; }
+.md-main h2 { scroll-margin-top: 16px; }
+.md-main code { font-family: var(--mono); font-size: 0.9em; overflow-wrap: anywhere; }
+.md-crumb { margin: 0; font-size: 13px; color: var(--ink-faint); }
+.md-crumb a { color: var(--ink-soft); }
+
+.md-summary { border: 1px solid var(--rule); border-left: 4px solid var(--signal); border-radius: var(--radius-card); background: var(--surface); padding: 4px 20px 12px; margin: 16px 0; }
+.md-summary h2 { border-top: 0; margin: 12px 0 8px; padding-top: 0; }
+.md-summary ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
+.md-toc { margin: 16px 0 8px; }
+.md-toc h2 { font-size: 15px; border-top: 0; margin: 0 0 6px; padding: 0; color: var(--ink-soft); }
+.md-toc ol { margin: 0; padding-left: 20px; columns: 2 220px; column-gap: 24px; }
+.md-toc li { padding: 3px 0; break-inside: avoid; }
+
+.md-card { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); padding: 16px 20px; margin: 16px 0; }
+.md-card h3 { margin: 0 0 8px; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.md-tag { display: inline-block; margin: 0 0 8px; font-size: 13px; font-weight: 650; color: var(--ink-soft); border: 1px solid var(--rule); border-radius: var(--radius-control); padding: 2px 8px; background: var(--surface-2); }
+.md-params { padding-left: 20px; display: grid; gap: 6px; }
+
+.md-flow { list-style: none; counter-reset: step; margin: 16px 0; padding: 0; display: grid; gap: 8px; }
+.md-flow li { counter-increment: step; display: grid; grid-template-columns: 32px 1fr; gap: 4px 12px; border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--surface); padding: 10px 12px; }
+.md-flow li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-3); color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+.md-flow li > span:last-child { color: var(--ink-soft); font-size: 14px; }
+.md-step { font-weight: 700; }
+
+.md-sliders { display: grid; gap: 12px; margin: 12px 0; }
+.md-sliders label { display: grid; gap: 4px; font-size: 14px; }
+.md-sliders input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--signal-fill); }
+.md-example-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.md-axis { margin: 0 0 6px; font-size: 13px; color: var(--ink-faint); }
+.md-matrix { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+.md-matrix th, .md-matrix td { padding: 6px 4px; text-align: center; border: 1px solid var(--rule); min-width: 44px; }
+.md-matrix thead th { position: static; background: var(--surface-2); }
+.md-matrix tbody th { background: var(--surface-2); color: var(--ink); }
+.mx-cell { background: color-mix(in srgb, var(--libertadores) var(--w, 0%), var(--surface)); color: var(--ink); }
+.mx-cell.is-peak { outline: 2px solid var(--ink); outline-offset: -2px; font-weight: 750; }
+.md-outputs { margin: 0; display: grid; gap: 6px; align-content: start; }
+.md-outputs div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--rule); padding: 4px 0; }
+.md-outputs dt { color: var(--ink-soft); }
+.md-outputs dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+
+.md-kalman caption, .md-main table caption { text-align: left; font-size: 13px; color: var(--ink-faint); padding-bottom: 6px; }
+.md-kalman td { font-variant-numeric: tabular-nums; }
+.md-main .md-kalman th[scope="row"] { text-align: left; }
+.md-kalman .bar-cell { width: 45%; }
+.bar { display: block; height: 10px; border-radius: 5px; background: var(--libertadores); }
+
+.md-timeline { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.md-timeline li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.md-chip { display: inline-block; padding: 2px 8px; border-radius: var(--radius-control); font-size: 12px; font-weight: 750; border: 1px solid var(--rule); white-space: nowrap; }
+.md-chip.is-train { background: var(--surface-2); color: var(--ink); }
+.md-chip.is-validation { background: var(--libertadores-soft); color: var(--ink); border-color: var(--libertadores); }
+.md-chip.is-test { background: var(--sudamericana-soft); color: var(--ink); border-color: var(--sudamericana); }
+.md-chip.is-apart { background: var(--surface); color: var(--ink-soft); border-style: dashed; }
+.md-chip.is-in { background: var(--libertadores-soft); color: var(--ink); border-color: var(--libertadores); }
+.md-chip.is-out { background: var(--danger-soft); color: var(--ink); border-color: var(--danger); }
+
+.md-main th[scope="row"] { position: static; background: transparent; font-weight: 600; color: var(--ink); }
+.md-decisions td, .md-compare td { min-width: 120px; }
+.md-decisions td:last-child, .md-compare td:last-child { min-width: 220px; }
+.md-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+.md-footer { display: block; }
+
+@media (min-width: 760px) {
+  .md-example-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .md-card { padding: 14px; }
+  .md-summary { padding: 4px 14px 12px; }
+  .modelo .masthead nav { margin-left: 0; width: 100%; order: 4; }
+  .md-matrix th, .md-matrix td { min-width: 40px; padding: 5px 2px; font-size: 12px; }
+}

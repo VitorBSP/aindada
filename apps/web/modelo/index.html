@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Por dentro do modelo · AInda dá?</title>
+  <meta name="description" content="Como o AInda dá? calcula as probabilidades do Brasileirão: variáveis, modelo de gols, simulação de Monte Carlo, validação walk-forward e o que foi testado e descartado.">
+  <meta name="theme-color" content="#17191c">
+  <link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+  <script src="../assets/theme.js"></script>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/modelo.css">
+</head>
+<body class="modelo">
+  <a class="visually-hidden" href="#main">Pular para o conteúdo</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="AInda dá?, página inicial">
+        <img class="logo-light" src="../assets/brand/ainda-da-assinatura-compacta.svg" alt="AInda dá?" width="188" height="36">
+        <img class="logo-dark" src="../assets/brand/ainda-da-assinatura-compacta-reversa.svg" alt="AInda dá?" width="188" height="36">
+      </a>
+      <nav aria-label="Transparência">
+        <a href="../#/metodologia">Como calculamos</a>
+        <a href="../#/desempenho">Desempenho</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap md-main">
+    <p class="md-crumb"><a href="../#/metodologia">Como calculamos</a> › Por dentro do modelo</p>
+    <h1>Por dentro do modelo</h1>
+    <p class="lede">Como o AInda dá? transforma resultados de futebol em probabilidades de título, G4 e rebaixamento: as
+      variáveis, o modelo de gols, a simulação da tabela, como testamos sem olhar o futuro e o que tentamos e
+      descartamos. Escrito para quem conhece um pouco de estatística; cada termo técnico é explicado na primeira vez.</p>
+
+    <section class="md-summary" aria-labelledby="resumo">
+      <h2 id="resumo">Em 30 segundos</h2>
+      <ol>
+        <li>Cada clube tem uma <strong>força geral (Elo)</strong> e uma <strong>força de ataque e de defesa</strong>, atualizadas jogo a jogo só com o que já aconteceu.</li>
+        <li>Duas <strong>regressões de Poisson</strong> transformam essas forças nos <strong>gols esperados</strong> do mandante e do visitante.</li>
+        <li>Dos gols esperados sai a <strong>probabilidade de cada placar</strong>, e dela as probabilidades do jogo (vitória, empate, derrota, gols, sem sofrer gol).</li>
+        <li>Uma <strong>simulação de Monte Carlo</strong> sorteia os placares de todos os jogos que faltam, muitas vezes, aplica o regulamento e conta em quantas simulações cada clube termina em cada posição.</li>
+        <li>Tudo foi escolhido em temporadas antigas e conferido em temporadas que o modelo nunca viu (<strong>validação walk-forward</strong>).</li>
+      </ol>
+    </section>
+
+    <nav class="md-toc" aria-label="Nesta página">
+      <h2>Nesta página</h2>
+      <ol>
+        <li><a href="#fluxo">O caminho de um jogo, do dado à tabela</a></li>
+        <li><a href="#variaveis">Dicionário das variáveis</a></li>
+        <li><a href="#gols">Modelo de gols</a></li>
+        <li><a href="#simulacao">Simulação e incerteza</a></li>
+        <li><a href="#validacao">Validação sem olhar o futuro</a></li>
+        <li><a href="#descartes">O que entrou e o que descartamos</a></li>
+        <li><a href="#competicoes">As outras competições</a></li>
+        <li><a href="#limites">Limites</a></li>
+      </ol>
+    </nav>
+
+    <section aria-labelledby="fluxo">
+      <h2 id="fluxo">1. O caminho de um jogo, do dado à tabela</h2>
+      <ol class="md-flow">
+        <li><span class="md-step">Dados até a véspera</span><span>Todos os jogos encerrados antes da data do jogo. Jogos do mesmo dia não se enxergam: usam o estado da véspera.</span></li>
+        <li><span class="md-step">Variáveis</span><span>Diferença de Elo, ataque/defesa esperado de cada lado e, a partir de 2027, finalizações no alvo.</span></li>
+        <li><span class="md-step">Gols esperados</span><span>λ<sub>casa</sub> e λ<sub>fora</sub>, das duas regressões de Poisson.</span></li>
+        <li><span class="md-step">Matriz de placares</span><span>Probabilidade de cada placar de 0×0 a 10×10.</span></li>
+        <li><span class="md-step">Probabilidades do jogo</span><span>Vitória, empate e derrota (1X2), sem sofrer gol, mais/menos gols, placar mais provável.</span></li>
+        <li><span class="md-step">Simulações da tabela</span><span>Placar sorteado para cada jogo restante, regulamento aplicado, contagem dos desfechos. Vagas que dependem de outros torneios viram faixas.</span></li>
+      </ol>
+
+      <div class="md-card md-example" aria-labelledby="exemplo">
+        <h3 id="exemplo">Exemplo interativo: do gol esperado à probabilidade</h3>
+        <p class="md-tag">Ilustrativo: os gols esperados abaixo são escolhidos por você, não são de um jogo real.</p>
+        <p class="note" id="edition-params">Buscando os parâmetros da edição publicada…</p>
+        <div class="md-sliders">
+          <label><span>λ<sub>casa</sub>, gols esperados do mandante: <strong id="lambda-home-out">1,50</strong></span>
+            <input id="lambda-home" type="range" min="0.3" max="3" step="0.05" value="1.5"></label>
+          <label><span>λ<sub>fora</sub>, gols esperados do visitante: <strong id="lambda-away-out">1,05</strong></span>
+            <input id="lambda-away" type="range" min="0.3" max="3" step="0.05" value="1.05"></label>
+        </div>
+        <div class="md-example-grid">
+          <div>
+            <p class="md-axis">Mandante (linhas) × visitante (colunas), de 0 a 5 gols</p>
+            <div class="table-scroll"><table id="matrix" class="md-matrix"></table></div>
+            <p class="note" id="matrix-rest"></p>
+          </div>
+          <dl id="example-outputs" class="md-outputs"></dl>
+        </div>
+        <p class="note">Tudo acima é calculado no seu navegador com a mesma conta do motor (<code>score_matrix</code> em
+          <code>prediction/goals_model.py</code>), conferida contra o Python por teste automatizado.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="variaveis">
+      <h2 id="variaveis">2. Dicionário das variáveis</h2>
+      <p>Os nomes em <code>código</code> são os do repositório. Todas são calculadas <strong>antes</strong> do jogo, só com
+        partidas anteriores. Os parâmetros são os da produção (<code>data/gold/model_config.json</code>), escolhidos na
+        validação.</p>
+
+      <article class="md-card" aria-labelledby="v-elo">
+        <h3 id="v-elo"><code>elo_diff</code> · força geral</h3>
+        <p>Elo do mandante menos Elo do visitante. O Elo é uma nota de força: quem vence ganha pontos, quem perde cede os
+          mesmos pontos, e a troca é maior quando o resultado surpreende. Entra no modelo de gols dividido por 100.</p>
+        <ul class="md-params">
+          <li><code>initial_rating = 1500</code>: nota de partida.</li>
+          <li><code>k_factor = 10</code>: tamanho máximo da troca por jogo, multiplicado pelo saldo de gols (1 até 1 gol, 1,5 com 2 gols, (11 + saldo)/8 a partir de 3).</li>
+          <li><code>home_advantage = 50</code>: pontos somados ao mandante só no cálculo do resultado esperado. Dois clubes de mesmo Elo: o mandante tem pontuação esperada de <strong id="elo-example">57,2%</strong> (vitória vale 1, empate 0,5).</li>
+          <li><code>season_regression = 0,30</code>: entre temporadas, cada nota volta 30% em direção à média.</li>
+        </ul>
+        <p class="note">Código: <code>ratings/elo.py</code> e <code>ratings/history.py</code>.</p>
+      </article>
+
+      <article class="md-card" aria-labelledby="v-ad">
+        <h3 id="v-ad"><code>ad_log_home</code> e <code>ad_log_away</code> · ataque e defesa</h3>
+        <p>Log dos gols esperados de cada lado segundo um segundo sistema de notas: <em>base da liga + mando (só para o
+          mandante) + ataque do clube − defesa do adversário</em>. Depois de cada jogo, o ataque sobe e a defesa do rival
+          desce na proporção do erro (gols feitos − gols esperados).</p>
+        <ul class="md-params">
+          <li><code>learning_rate = 0,015</code>: quanto do erro de cada jogo entra nas notas do clube.</li>
+          <li><code>global_learning_rate = 0,002</code>: quanto o erro médio ajusta a base da liga e o mando de campo.</li>
+          <li><code>season_regression = 0,15</code>: entre temporadas, ataque e defesa voltam 15% em direção à média.</li>
+        </ul>
+        <p class="note">Código: <code>ratings/attack_defense.py</code>.</p>
+      </article>
+
+      <article class="md-card" aria-labelledby="v-sog">
+        <h3 id="v-sog"><code>log_sog_for_home</code>, <code>log_sog_against_away</code>, <code>log_sog_for_away</code>, <code>log_sog_against_home</code> · finalizações no alvo</h3>
+        <p class="md-tag">Novidade da Série A em 2027 (<a href="https://github.com/VitorBSP/aindada/blob/main/docs/decisions/ADR-0022-sog-producao-2027.md">ADR-0022</a>).</p>
+        <p>Log da média com decaimento das finalizações no alvo (<abbr title="shots on goal">SOG</abbr>) feitas e sofridas
+          por cada clube, somadas por atleta a partir do resumo de cada jogo da ESPN. "Com decaimento" quer dizer que os
+          jogos recentes pesam mais: a cada jogo, a média anda uma fração α em direção ao valor novo,
+          com <span id="sog-alpha">α = 0,206 para as feitas (meia-vida 3) e 0,083 para as sofridas (meia-vida 8)</span>.</p>
+        <ul class="md-params">
+          <li><code>h_for = 3</code> e <code>h_against = 8</code>: meias-vidas em jogos. Depois de 3 jogos, uma partida antiga vale metade nas feitas.</li>
+          <li>O mandante usa as próprias feitas e as sofridas pelo visitante, e vice-versa.</li>
+          <li>Clube sem leitura (por exemplo, recém-chegado) fica com a média do treino daquela temporada. Leitura ausente nunca vira 0.</li>
+          <li>Sem leituras da ESPN no ambiente de publicação, o motor volta ao modelo sem SOG e avisa no snapshot.</li>
+        </ul>
+        <p class="note">Código: <code>ratings/shots.py</code> e <code>data_pipeline/team_shots.py</code>. Em 2026 as
+          probabilidades publicadas não usam esta variável.</p>
+      </article>
+    </section>
+
+    <section aria-labelledby="gols">
+      <h2 id="gols">3. Modelo de gols (<code>GoalsModel</code>)</h2>
+      <p>Duas regressões de Poisson, uma para os gols do mandante e outra para os do visitante:
+        λ = exp(β<sub>0</sub> + β<sub>1</sub>·x<sub>1</sub> + …). A "regressão de Poisson" é a forma padrão de prever
+        contagens: o resultado é sempre positivo, e cada variável multiplica os gols esperados por um fator.</p>
+      <ul class="md-params">
+        <li><strong>Treino:</strong> as 10 temporadas anteriores à temporada prevista (a partir de 2006), com uma penalização leve (L2, α = 0,001).</li>
+        <li><strong>Variáveis:</strong> <code>elo_diff</code> + <code>ad_log_home</code> (mandante) e <code>elo_diff</code> + <code>ad_log_away</code> (visitante); a partir de 2027, mais as quatro de SOG.</li>
+        <li><strong>Dispersão (<code>goal_dispersion = true</code>):</strong> os gols de futebol variam menos que uma Poisson supõe. Usamos a Conway-Maxwell-Poisson, com um parâmetro ν estimado no treino, que redistribui a probabilidade entre placares <em>sem mudar a média</em>.</li>
+        <li><strong>Dixon-Coles:</strong> um ajuste ρ nas células 0×0, 1×0, 0×1 e 1×1. Segue ligado no código, mas o ρ estimado é quase zero e não mudou as métricas.</li>
+        <li><strong>Matriz de placares:</strong> de 0×0 a 10×10, normalizada para somar 100%.</li>
+        <li><strong>Saídas:</strong> 1X2, placar mais provável, P(3 ou mais gols), gols esperados e, nos priors exportados, sem sofrer gol (SG, <code>clean_sheet</code>) e mais/menos de 1,5 e 2,5 gols.</li>
+      </ul>
+      <p id="coefficients" class="note">Os coeficientes da edição publicada aparecem aqui quando ela carrega.</p>
+    </section>
+
+    <section aria-labelledby="simulacao">
+      <h2 id="simulacao">4. Simulação e incerteza</h2>
+      <p><strong>Monte Carlo</strong> é sortear muitas vezes o que falta do campeonato. Em cada simulação, cada jogo
+        restante recebe um placar sorteado da sua matriz; os jogos já disputados ficam como foram. A tabela é montada com
+        os critérios de desempate do regulamento (Art. 15), e contamos em quantas simulações cada clube termina campeão,
+        no G4 ou rebaixado.</p>
+      <ul class="md-params">
+        <li>O snapshot publicado usa 100.000 simulações com semente fixa (2026); a revisão rodada a rodada e o modo Ao vivo no navegador usam 20.000. Com a mesma semente, o resultado se repete.</li>
+        <li>A força de cada clube fica fixa na data de referência durante a simulação (ratings fixos, escolhidos na validação).</li>
+        <li>Vagas que dependem de torneios ainda sem campeão (Libertadores, Sul-Americana, Copa do Brasil) viram uma faixa entre os cenários possíveis. Não damos probabilidade a cada cenário.</li>
+      </ul>
+      <p id="edition-sims" class="note"></p>
+
+      <div class="md-card" aria-labelledby="v-kalman">
+        <h3 id="v-kalman">A "nuvem de dúvida" de cada clube</h3>
+        <p class="md-tag">Novidade da Série A em 2027 (<a href="https://github.com/VitorBSP/aindada/blob/main/docs/decisions/ADR-0021-incerteza-kalman-2027.md">ADR-0021</a>).</p>
+        <p>Sem ela, o modelo trata a força de cada clube como conhecida com precisão, e no teste o intervalo de 90% dos
+          pontos finais acertou só ~83% das vezes: confiante demais. A partir de 2027, cada clube ganha uma força extra
+          sorteada uma vez por simulação, com média zero e uma variância P que funciona como um filtro de Kalman
+          simplificado:</p>
+        <ul class="md-params">
+          <li><strong>Nas férias</strong>, a dúvida cresce: P ← P + <code>s_off</code>², com <code>s_off = 0,08</code>. Elencos mudam e não sabemos quanto.</li>
+          <li><strong>A cada jogo disputado</strong>, a dúvida encolhe: P ← P·r²/(P + r²) + <code>q_round</code>², com <code>r = 0,5</code> (quanto um jogo informa) e <code>q_round = 0,01</code> (um pouco de mudança durante a temporada).</li>
+          <li>A conta usa só a <strong>quantidade</strong> de jogos encerrados, nunca os resultados. Não há como ela trazer informação do futuro.</li>
+        </ul>
+        <div class="table-scroll"><table class="md-kalman">
+          <caption>Desvio da força extra (√P, escala log dos gols) de um clube que já disputa a Série A, calculado com a fórmula acima</caption>
+          <thead><tr><th scope="col" class="left">Momento</th><th scope="col">√P</th><th scope="col" class="left"><span class="visually-hidden">Barra</span></th></tr></thead>
+          <tbody id="kalman-rows"></tbody>
+        </table></div>
+        <p class="note">Leitura: com √P = 0,11, numa simulação a um desvio-padrão do centro, os gols esperados do clube ficam
+          cerca de 12% acima (e^0,11) ou 10% abaixo (e^−0,11) do valor do modelo, durante toda a temporada simulada.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="validacao">
+      <h2 id="validacao">5. Validação sem olhar o futuro (walk-forward)</h2>
+      <p>O erro mais comum em modelos esportivos é o <strong>vazamento</strong> (<em>leakage</em>): usar, sem querer,
+        informação que não existia na hora da previsão. Por isso nada aqui usa divisão aleatória de jogos. O teste anda
+        para a frente no tempo:</p>
+      <ol class="md-timeline" aria-label="Divisão das temporadas">
+        <li><span class="md-chip is-train">Treino</span> as 10 temporadas anteriores à prevista. Para prever 2026: 2016–2025.</li>
+        <li><span class="md-chip is-validation">Validação</span> 2013–2018: onde escolhemos parâmetros e variáveis.</li>
+        <li><span class="md-chip is-test">Teste</span> 2019–2025 (2.660 jogos): só relatamos; nenhuma escolha é feita aqui.</li>
+        <li><span class="md-chip is-apart">À parte</span> 2026, relatado separado, como checagem do ano corrente.</li>
+      </ol>
+      <p><strong>Critério de parcimônia:</strong> uma ideia nova só entra se melhorar o log loss na validação em mais de
+        0,001. Empate técnico fica com o modelo mais simples. O <em>log loss</em> mede o quanto as probabilidades erram
+        (menor é melhor; 1,0986 é o de dar 1/3 para cada resultado).</p>
+      <div class="table-scroll"><table>
+        <caption class="left">Log loss 1X2 no teste 2019–2025 (menor é melhor)</caption>
+        <thead><tr><th scope="col" class="left">Modelo</th><th scope="col">Log loss</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" class="left">Taxa-base (frequências do treino)</th><td>1,0610</td></tr>
+          <tr><th scope="row" class="left">Elo</th><td>1,0220</td></tr>
+          <tr><th scope="row" class="left">Ataque/defesa</th><td>1,0228</td></tr>
+          <tr><th scope="row" class="left">Elo + ataque/defesa</th><td>1,0213</td></tr>
+          <tr><th scope="row" class="left">+ dispersão de gols (produção 2026)</th><td>1,0209</td></tr>
+          <tr><th scope="row" class="left">+ SOG (motor de 2027)</th><td>1,0186</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Fonte: <code>docs/methodology/validation.md</code> (gold de publicação; dispersão e SOG nas seções
+        próprias, 1,02093 e 1,01855). O ganho do SOG vem de um teste que já tinha sido visto numa hipótese anterior, então a
+        confirmação é prospectiva, com as previsões publicadas em 2027.</p>
+    </section>
+
+    <section aria-labelledby="descartes">
+      <h2 id="descartes">6. O que entrou e o que testamos e descartamos</h2>
+      <div class="table-scroll"><table class="md-decisions">
+        <thead><tr><th scope="col" class="left">Ideia</th><th scope="col" class="left">Situação</th><th scope="col" class="left">Por quê, em uma frase</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" class="left">Elo + ataque/defesa</th><td class="left"><span class="md-chip is-in">Entrou</span></td><td class="left">Melhor log loss que cada sistema sozinho e 3,7% melhor que a taxa-base no teste.</td></tr>
+          <tr><th scope="row" class="left"><code>goal_dispersion</code> (Conway-Maxwell-Poisson)</th><td class="left"><span class="md-chip is-in">Entrou</span></td><td class="left">Melhorou o placar exato na validação (mais de 0,001) sem piorar o 1X2 nem a tabela.</td></tr>
+          <tr><th scope="row" class="left">Kalman H003b (incerteza por clube)</th><td class="left"><span class="md-chip is-in">Entra em 2027</span></td><td class="left">Melhor que a produção em todas as métricas do teste; adotado por decisão do dono mesmo 0,66 p.p. abaixo do corte de cobertura, com confirmação em 2027.</td></tr>
+          <tr><th scope="row" class="left">SOG H005b (finalizações no alvo)</th><td class="left"><span class="md-chip is-in">Entra em 2027</span></td><td class="left">Escolhido na validação e melhor no teste (IC 95% da diferença do 1X2 abaixo de zero).</td></tr>
+          <tr><th scope="row" class="left">Forma recente</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Ganho de 0,0005 no log loss, abaixo da tolerância de 0,001.</td></tr>
+          <tr><th scope="row" class="left">Dixon-Coles</th><td class="left"><span class="md-chip is-out">Sem ganho</span></td><td class="left">ρ ≈ 0,02 e métricas iguais com e sem; segue no código com efeito praticamente nulo.</td></tr>
+          <tr><th scope="row" class="left">Inflação de empates</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Corrigiu a taxa média de empates, mas não melhorou a previsão da tabela na validação.</td></tr>
+          <tr><th scope="row" class="left"><code>strength_sd</code> fixo (mesma incerteza para todos)</th><td class="left"><span class="md-chip is-out">Descartado</span></td><td class="left">Na validação, qualquer desvio único piorou o log loss da posição final.</td></tr>
+          <tr><th scope="row" class="left">Ratings dinâmicos na simulação</th><td class="left"><span class="md-chip is-out">Descartados</span></td><td class="left">Na média de seis sementes, os ratings fixos tiveram log loss de posição melhor na validação (0,0027).</td></tr>
+          <tr><th scope="row" class="left">H002: Elo unificado Série A + B</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Herdar a força da Série B piorou a previsão dos recém-chegados na validação.</td></tr>
+          <tr><th scope="row" class="left">H006b: calendário de copas</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">O efeito do descanso piorou o 1X2 na validação e sumiu no teste.</td></tr>
+          <tr><th scope="row" class="left">H007: mando variável</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Nenhuma das 21 variantes ganhou mais de 0,001 na validação.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Detalhes, números e notebooks: <a href="https://github.com/VitorBSP/aindada/blob/main/docs/methodology/validation.md">validation.md</a>
+        e <a href="https://github.com/VitorBSP/aindada/tree/main/notebooks/hipoteses">notebooks de hipóteses</a>.</p>
+    </section>
+
+    <section aria-labelledby="competicoes">
+      <h2 id="competicoes">7. As outras competições</h2>
+      <div class="table-scroll"><table class="md-compare">
+        <thead><tr><th scope="col" class="left">Competição</th><th scope="col" class="left">Modelo</th><th scope="col" class="left">Diferenças</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" class="left">Série A 2026</th><td class="left">Elo + ataque/defesa, dispersão</td><td class="left">Ratings fixos na simulação, sem incerteza extra.</td></tr>
+          <tr><th scope="row" class="left">Série A 2027</th><td class="left">o mesmo + SOG + Kalman</td><td class="left">Finalizações no alvo nos gols esperados e nuvem de dúvida por clube.</td></tr>
+          <tr><th scope="row" class="left">Série B</th><td class="left">Elo + ataque/defesa</td><td class="left">Parâmetros próprios, escolhidos na validação: o Elo volta 15% à média e ataque/defesa aprende mais rápido (0,03). Ratings só com jogos da Série B desde 2018.</td></tr>
+          <tr><th scope="row" class="left">Premier League e LaLiga</th><td class="left">Elo + ataque/defesa</td><td class="left">Parâmetros da Série A (os calibrados não passaram na parcimônia); incerteza de força escolhida na validação de cada liga.</td></tr>
+          <tr><th scope="row" class="left">Champions League</th><td class="left"><code>elo_only</code>, dispersão</td><td class="left">Um Elo único entre ligas; gols treinados só com jogos das copas europeias das 4 temporadas anteriores.</td></tr>
+          <tr><th scope="row" class="left">Mundial de LoL</th><td class="left">Elo hierárquico de 2 níveis</td><td class="left">Força da liga + força do time, só com eventos internacionais; probabilidade por mapa e por série.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section aria-labelledby="limites">
+      <h2 id="limites">8. Limites</h2>
+      <ul>
+        <li>O modelo não conhece lesões, suspensões, troca de treinador nem rodízio por outras competições.</li>
+        <li>"0%" quer dizer que o desfecho não apareceu em nenhuma simulação, não que seja impossível; "100%", que apareceu em todas, não que esteja garantido.</li>
+        <li>As novidades de 2027 (Kalman e SOG) foram escolhidas com dados passados e serão confirmadas ou revertidas com as previsões publicadas ao longo de 2027.</li>
+      </ul>
+      <p class="md-links"><a class="btn-secondary" href="../#/metodologia">Como calculamos</a>
+        <a class="btn-secondary" href="../#/desempenho">Desempenho do modelo</a>
+        <a class="btn-primary" href="../#/classificacao">Ver probabilidades</a></p>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer md-footer">
+    <p class="footer-principle"><strong>Probabilidade não é certeza</strong> · 0% e 100% são estimativas, não
+      impossibilidade nem garantia.</p>
+    <dl class="footer-facts">
+      <div><dt>Dados</dt><dd><a href="https://www.football-data.org/" lang="en">Football data provided by the Football-Data.org API</a> · <a href="https://www.kaggle.com/datasets/adaoduque/campeonato-brasileiro-de-futebol">Dados históricos (2003–2025): "Campeonato Brasileiro de Futebol", de Adão Duque, Kaggle, versão 18, sob a licença GPL-2.0</a> (<a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" hreflang="en">licença</a>)</dd></div>
+      <div><dt>Escudos</dt><dd>Marcas dos clubes, usadas sem alteração só para identificá-los, num projeto gratuito de fãs. <a href="https://github.com/VitorBSP/aindada/issues">Pedir a retirada</a>.</dd></div>
+    </dl>
+    <p class="footer-small">Projeto independente, sem relação com a CBF nem com os clubes.
+      <a href="../#/metodologia">Como calculamos</a> · <a href="../#/desempenho">Desempenho</a> ·
+      <a href="../#/privacidade">Privacidade</a> · <a href="https://github.com/VitorBSP/aindada">Código</a></p>
+  </footer>
+
+  <script src="../assets/modelo.js"></script>
+</body>
+</html>
