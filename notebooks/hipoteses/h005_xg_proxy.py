@@ -32,7 +32,7 @@ EXTRA = {
 VARIANTS = {"sog": ("sog",), "shots": ("shots",), "shots_sog": ("shots", "sog")}
 # Nomes da ESPN de temporadas antigas fora do cadastro e dos aliases de `espn_shots.py` (H004b cobriu 2022–2026).
 # Só pesquisa: cada nome aponta para um `club_id` que existe em `data/reference/clubs.csv` (conferido no notebook).
-H005_ALIASES = {"Gremio Barueri": "gremio-barueri", "Guarani SP": "guarani"}
+H005_ALIASES = {"Gremio Barueri": "gremio-barueri", "Guarani SP": "guarani", "América (MG)": "america-mg"}
 
 
 def register_feature_sets() -> None:
