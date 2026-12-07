@@ -9,6 +9,11 @@ from pathlib import Path
 
 SEASONS_DIR = Path(__file__).parent / "seasons"
 FOREIGN_PREFIX = "foreign:"
+PENDING_MARKER = "PENDENTE_CBF"
+
+
+class SeasonRulesPendingError(RuntimeError):
+    """Temporada com esqueleto cadastrado, mas regulamento oficial ainda não publicado ou não conferido."""
 
 
 class Phase(StrEnum):
@@ -68,7 +73,12 @@ def load_season_rules(season: int, seasons_dir: Path = SEASONS_DIR) -> SeasonRul
     rules_path = seasons_dir / f"serie_a_{season}.toml"
     if not rules_path.exists():
         raise FileNotFoundError(f"regras da temporada {season} não cadastradas: {rules_path}")
-    raw_rules = tomllib.loads(rules_path.read_text(encoding="utf-8"))
+    text = rules_path.read_text(encoding="utf-8")
+    raw_rules = tomllib.loads(text)
+    status = raw_rules.get("status", {})
+    if status.get("official") is False or f'"{PENDING_MARKER}"' in text:
+        pending = ", ".join(status.get("pending", [])) or "ver o arquivo"
+        raise SeasonRulesPendingError(f"regras da temporada {season} pendentes da CBF ({pending}): {rules_path}")
     competition = raw_rules["competition"]
     libertadores = raw_rules["libertadores"]
     external = raw_rules.get("external", {})

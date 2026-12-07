@@ -72,6 +72,7 @@ Raios aprovados: card 16 px, botão 12 px, controle 10 px. Bordas finas; sombra 
 | Metodologia | Resumo contextual e detalhes expansíveis, mais página Como calculamos. Não remover limitações |
 | Rodapé | P19: exploração, transparência, competições e créditos, com atribuições exatas no HTML estático; Gate G4 e ADR-0014 continuam válidos |
 | Card social | P11: PNG quadrado 1080 x 1080, clube, disputa, probabilidade, referência, observação e nota provisória; sem apresentar estimativa como certeza |
+| Card resumo da rodada | Card #85: PNG 1080 x 1350 (4:5) e 1080 x 1920 (9:16) gerado no navegador (round-summary-card.js); assinatura, rodada e data da edição, maiores altas e quedas em p.p., clube opcional, nota de incerteza e fontes; escudos só do manifesto |
 
 Layout responsivo: mínimo funcional de 360 px, testar 375 px e 1280 px conforme frontend.md, além de 1920x1080 e 1280x720 para TV. A área de ação deve ser utilizável por toque e teclado. Usar 44 px como meta para controles novos, foco claro e respeitar prefers-reduced-motion. Não criar reprodução automática ou carrossel obrigatório.
 

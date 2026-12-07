@@ -709,3 +709,45 @@ teste nas séries já jogadas do Mundial 2026 (até 29/10). Log loss (menor é m
   do ruído. O ganho vem quase todo da força da liga.
 - Simulação com dados reais (20.000, semente 2026): somas 8, 4, 2 e 1 por fase; gate com 0 achados.
 - `pytest tests/unit/test_esports.py`: 19 testes sintéticos (parser, Elo, série, simulação, gate).
+
+## H003b: refino do H003, entressafra separada do ruído na temporada (card cerebro-operacao#87, 2026-12-06) — precisa de refino
+
+Notebook `notebooks/hipoteses/H003b_incerteza_kalman_refino.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`.
+Variância por clube com `s_off` (entressafra), `r` (informação de cada jogo) e `q_round` (ruído durante a temporada).
+Critério pré-registrado (commit `8236996`): cobertura em 88–92% no geral e nas rodadas 1–12 já na seleção.
+
+- Escolhido na validação 2013–2018: `s_off` = 0,08, `r` = 0,5, `q_round` = 0,01. Validação: cobertura 91,1% (rodadas
+  1–12: 88,8%), log loss de posição 2,2173 → 2,2099.
+- Teste 2019–2025: cobertura 82,95% → 87,34% (semente 11: 87,32%), rodadas 1–12 77,98% → 84,52%, log loss de
+  posição 2,1780 → 2,1464 (−0,032), Brier de título, G4 e rebaixamento melhores. 2026: cobertura 82,8% → 86,9%.
+- **Precisa de refino**: a cobertura do teste fica logo abaixo das faixas pré-registradas (geral 88%; fase inicial
+  85%). Melhor que a produção e que o H003 em todas as métricas do teste. Adotar fora da faixa é decisão do dono, a
+  registrar como tal, com confirmação prospectiva (ADR-0017).
+## H003: incerteza de força por clube com variância tipo Kalman (card cerebro-operacao#87, 2026-12-06) — precisa de refino
+
+Notebook `notebooks/hipoteses/H003_incerteza_elo_kalman.ipynb`; resumo, premissas e o que não foi checado em
+`notebooks/hipoteses/INDEX.md`. Força latente por clube `N(0, P_i)`, com `P` crescendo na entressafra (q) e
+encolhendo a cada jogo (r). Checkpoints em todas as rodadas 1–37; escolha na validação 2013–2018; teste
+2019–2025 só relatado; grade e critério pré-registrados (commit `4e5da81`). Dados de pesquisa local.
+
+- Escolhido na validação: q = 0,06, r = 0,25, k = 1. Validação: cobertura 86,2% → 88,1% e log loss de posição
+  2,2173 → 2,2104.
+- Teste: cobertura 82,95% → 84,27% (semente 11: 83,0% → 84,3%), log loss de posição 2,1780 → 2,1617, Brier de
+  título, G4 e rebaixamento iguais ou melhores. 2026: 82,8% → 84,6%.
+- **Precisa de refino**: tudo melhora, mas a cobertura do teste não chega a 88–92%. A falta está nas rodadas 1–12
+  (≈80%). Na grade do teste (informativa), as variantes com r = 1 entram na faixa; a escolha delas exige um novo
+  critério pré-registrado (validação mais recente ou cobertura por fase), não o teste.
+- Primeira variante de incerteza que melhora o log loss de posição na validação. O desvio único global (etapa 2)
+  continua descartado.
+## H002: Elo unificado Série A + Série B (card cerebro-operacao#88, 2026-12-05) — rejeitada
+
+Notebook `notebooks/hipoteses/H002_elo_unificado_serie_a_b.ipynb`; resumo, premissas e o que não foi checado em
+`notebooks/hipoteses/INDEX.md`. Recém-chegados à A herdando a força relativa da Série B
+(`média de quem saiu + δ + β · desvio na B`) contra a produção (`média de quem saiu`). Dados de pesquisa local
+(`brasileirao_dataset@c12621a` + `openfootball@f51b2dc`). Desvio registrado antes de rodar: β e δ escolhidos na
+validação 2019–2021, porque a Série B começa em 2018; teste 2022–2025 só relatado.
+
+- Todo β > 0 piorou o log loss dos recém-chegados (rodadas 1–10) na validação.
+- O escolhido pela parcimônia (β = 0, δ = −25) piorou no teste: +0,00055 nos recém-chegados (IC 95% pareado
+  −0,0022 a +0,0033) e +0,00034 no global. O Brier de rebaixamento na rodada 10 também piorou (+0,001 no teste).
+- **Não adotar.** Não repetir: herdar o Elo da B por deslocamento relativo, ou só baixar o nível de quem sobe.
