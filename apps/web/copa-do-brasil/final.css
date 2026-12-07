@@ -1,0 +1,44 @@
+/* Final da Copa do Brasil 2026. Só tokens de styles.css (DESIGN.md §3); sem gradiente, sem neon. */
+.cf { padding-bottom: 32px; }
+.cf-kicker { margin: 16px 0 4px; font-size: 13px; color: var(--ink-faint); }
+.cf-h1 { margin: 0 0 16px; }
+.cf-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: 16px; margin: 0 0 16px; min-width: 0; }
+.cf-h2 { font-size: 18px; margin: 0 0 6px; }
+.cf-teams { margin-bottom: 12px; }
+.cf-score { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; display: inline-flex; gap: 8px; }
+.cf-x { color: var(--ink-faint); font-weight: 600; }
+.cf-vs { font-size: 16px; color: var(--ink-faint); font-weight: 700; }
+.cf-label { font-size: 14px; color: var(--ink-soft); margin: 4px 0 8px; font-weight: 600; }
+.cf-title-row { display: flex; justify-content: space-between; gap: 12px; }
+.cf-big { margin: 0; display: grid; gap: 2px; }
+.cf-big strong { font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
+.cf-big span { font-size: 14px; font-weight: 600; }
+.cf-big small { font-size: 13px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.cf-big-right { text-align: right; }
+.cf-bar { height: 12px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin: 10px 0 4px; }
+.cf-bar-pal { display: block; height: 100%; background: var(--libertadores); transition: width 0.4s ease; }
+.cf-pp { margin: 0 0 12px; }
+.cf .mc-caption { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-faint); }
+.cf-source { font-size: 12px; color: var(--ink-faint); margin: 12px 0 0; }
+.cf-warning { color: var(--sudamericana); }
+.cf-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
+.cf-curve svg { width: 100%; height: auto; display: block; }
+.cf-grid { stroke: var(--rule); stroke-width: 1; }
+.cf-axis { fill: var(--ink-faint); font-size: 10px; font-family: inherit; }
+.cf-line { fill: none; stroke: var(--libertadores); stroke-width: 2.5; stroke-linejoin: round; }
+.cf-dot { fill: var(--libertadores); }
+.cf-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.cf-btn { font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--rule); background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.cf-btn:hover { background: var(--surface-3); }
+.cf-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.cf-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cf-btn-quiet { background: transparent; }
+.cf-whatif { font-size: 14px; }
+.cf-whatif p { margin: 0 0 6px; }
+.cf-lib-list { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.cf-method { margin-top: 8px; }
+@media (min-width: 900px) {
+  .cf-grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cf-big strong { font-size: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .cf-bar-pal { transition: none; } }

@@ -52,7 +52,7 @@ main .comp-race .block-head h2 { margin: 0; padding: 0; border: 0; font-size: 16
 .candidates-label { font-size: 12px; color: var(--ink-faint); padding: 6px 8px 0; }
 
 /* Possíveis adversários (Mundial de LoL) */
-.rivals { display: grid; gap: 12px 40px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 8px; }
+.rivals { display: grid; gap: 12px 40px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); margin-top: 8px; }
 .rival-card { border-top: 1px solid var(--rule-strong); padding-top: 10px; }
 .rival-card h3 { display: flex; align-items: center; gap: 10px; font-size: 18px; }
 .rival-card dl { margin: 0; display: grid; gap: 8px; }

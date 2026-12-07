@@ -4727,3 +4727,64 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   não das edições publicadas na época; o card diz o modelo e o número de simulações. Fonte Inter Tight carregada antes
   do desenho, com alternativa do sistema se falhar. Compartilhamento direto (Web Share) fica fora; só download.
 - **Próximo responsável**: 06 (revisão e WebKit/Safari real), 08 (revisão editorial do card), 00 (decisão de merge).
+## Onda de dezembro: trava Riot do LoL (card #8) e privacidade LGPD do Simulador (card #27, frontend) (2026-12-05)
+
+- **Branch**: `feat/dezembro-lol-lgpd` a partir da `main` em `98238f0`; sem merge. Não toca `/conhecer/`,
+  `live-round.*` nem `serie_a_2026.toml`.
+- **Card #8**: ADR-0017. `/mundial-lol/` ganhou CSP restritiva; o gate do LoL reprova script de outro domínio e
+  marcas de anúncio, rastreador ou afiliado em qualquer arquivo que a página carrega, inclusive os compartilhados;
+  `MONETIZATION_ENABLED=true` no `publish-site` tira `/mundial-lol` e todos os links (6 removidos no artefato de
+  teste, 0 referências restantes) e falha se sobrar algum. `.rivals` deixou de rolar 11 px em 320 px (já rolava no
+  site no ar).
+- **Card #27 (frontend)**: `#/privacidade` passou a listar o `sessionStorage` do Ao vivo
+  (`ainda-da:live-history:…`), a dizer que o site não grava cookies, a citar o histórico de placares pedido ao
+  Supabase e a ter a seção "Base legal (LGPD)" (legítimo interesse para os dados técnicos de acesso; consentimento
+  para Participar, com revogação por "Apagar minha participação"). Links no rodapé dos 6 sites e no Simulador
+  conferidos. Falta só o update dos externos da Copa do Brasil em `serie_a_2026.toml`, depois de 06/12 (chat de
+  dados).
+- **Evidência**: `node --test tests/js/*.test.js` 152/152; `pytest -q` 1178 passados; `ruff` e `mypy` limpos;
+  `tests/unit/test_lol_noncommercial.py` 8/8; navegador (Chromium) em 320, 390 e 1280 px, claro e escuro: LoL
+  (início e método) 12/12 e privacidade, início e Simulador 18/18, com 0 rolagem horizontal, 0 erro de console,
+  0 "chance" no texto visível e as atribuições do rodapé presentes; página do LoL sem nenhum bloqueio da CSP.
+- **Premissas e limitações**: a política da Riot não foi relida (host bloqueado neste ambiente); a base legal
+  "legítimo interesse" para os dados técnicos é leitura técnica, não parecer jurídico; WebKit não rodou aqui.
+- **Próximo responsável**: dono do produto (confirmar a leitura da política da Riot e a base legal); 00 e 06
+  (revisão); 07 (CI no PR).
+## Final da Copa do Brasil 2026 ao vivo: Palmeiras × Grêmio (2026-12-06)
+
+- **O que mudou**: `apps/web/copa-do-brasil/` (nova página: `index.html`, `final.js` com a matemática, `page.js` com a
+  interface, `final.css` só com tokens de `styles.css`); link discreto "Final da Copa do Brasil" na barra de
+  competições da Home (`apps/web/index.html`); `tests/js/copa-final.test.js`. Sem mudança em `live-round.js` (só é
+  carregado para reaproveitar `allocateSlots`), em `/conhecer/` nem no banco.
+- **Modelo**: gols esperados em campo neutro (média das duas ordens de mando; Palmeiras 1,7283, Grêmio 0,8259); pré-jogo
+  oficial 59,09/23,02/17,89% nos 90' e título 70,60/29,40%. Ao vivo: Poisson independente com λ × tempo restante/95;
+  empate aos 90' → pênaltis 50/50. No minuto 0 o Poisson dá 70,58% (0,02 p.p. do oficial).
+- **Fonte ao vivo**: ESPN `bra.copa_do_brazil/scoreboard?dates=20261206`, evento 401913106 ("Palmeiras at Grêmio",
+  19:00 UTC, Arena BRB Mané Garrincha), lido no navegador a cada 30 s (CORS `*` conferido no Actions); lados pelo nome
+  do clube (a ESPN lista o Grêmio como mandante); antes do início não mostra 0 × 0; falha mantém o último válido.
+- **Evidência**: `node --test tests/js/*.test.js` 169 passaram (17 novos); Playwright 320, 390 e 1280 px, claro e
+  escuro, estados a jogar / ao vivo / intervalo / encerrado nos pênaltis: sem rolagem horizontal, sem erro de console;
+  `pytest -q` 1186 passaram, 1 falhou (`test_match_priors`, igual na `main` neste ambiente).
+- **Limitações**: campeão da Libertadores 2026 ainda em aberto no `serie_a_2026.toml`, então o bloco de vagas usa os
+  cenários do snapshot; a página não grava nada no Supabase (sem histórico central do jogo).
+- **Ajuste (2026-12-06)**: removido o controle manual de placar e minuto, a pedido do dono.
+
+## Widget embarcável `/embed/` para parceiros B2B (card #13, 2026-12-06)
+
+- **O que mudou**: `apps/web/embed/` (novo: `index.html`, `embed.js`, `embed.css`) e `docs/architecture/embed.md`.
+  - O widget lê só os arquivos já publicados: `predictions.json` da Série A, `forecast.json` da Série B e os manifestos
+    de escudos.
+  - Parâmetros: `comp` (`serie-a`/`serie-b`), `clube`, `tema`, `compact`. Mostra o cartão do clube, a tabela com
+    posição, pontos e Título/G4 (ou Acesso)/Rebaixamento, ou as maiores probabilidades de título e queda.
+  - Assinatura com link de volta, nota "Probabilidade não é certeza", créditos das fontes e marcador neutro sem escudo.
+  - CSP `default-src 'self'` sem estilo inline. Sem cookie nem armazenamento; altura enviada ao site parceiro por
+    `postMessage`.
+  - Sem mudança em `/conhecer/`, `live-round.js`, contratos JSON, modelo ou simulação.
+- **Evidência**: `node --test tests/js/*.test.js` 200/200 (31 novos em `tests/js/embed.test.js`); `pytest` 1170 passed.
+  Chromium com os arquivos publicados: 56 combinações (300/320/390/720 px × claro/escuro × 7 variantes de parâmetros),
+  com 0 overflow, 0 erro de console, 0 requisição fora da própria origem, 0 número cortado, nenhuma "chance" e a nota
+  presente. Página de parceiro em outra origem com o `<iframe>` recebe a altura (1037 px).
+- **Premissas e limitações**: só Série A e Série B; faixas continentais e LoL fora. Dados mudam no ritmo do
+  `publish-site`. GitHub Pages não restringe quem embute (sem `frame-ancestors`). Licenças das fontes para uso comercial
+  ainda precisam de revisão antes de um acordo pago.
+- **Próximo responsável**: 06 (revisão), 08 (marca e textos), 00 (decisão de merge e conversa com a FUTEZ).

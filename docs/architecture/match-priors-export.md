@@ -60,3 +60,57 @@ Os dados de partida são de terceiros (Adão Duque v18, GPL-2 declarada; footbal
 - Só Série A. Outras competições entram quando tiverem fonte, regras e `competition_id` registrados.
 - Histórico anterior a 2010 aquece os ratings; o export em si cobre só as temporadas pedidas.
 - Previsão de rodadas futuras usa o que já está encerrado hoje; muda quando a rodada anterior termina.
+
+## Pacote de evidência versionado da ponte (card #139)
+
+Gerador e verificador das entregas para o MitaAI (`duckai-match-priors`). **Não mudam o schema**: a tabela do pacote
+é exatamente a saída do `export-match-priors` (as mesmas colunas, na mesma ordem), com as linhas ordenadas por `match_id`.
+Código: `src/brasileirao/exports/evidence.py` (empacotar, verificar, comparar) e `src/brasileirao/exports/bridge_package.py`
+(gerador do `match_priors`).
+
+```bash
+# gera <raiz>/packages/<package_id>/match_priors.parquet + manifest.json (imutável)
+python -m brasileirao.cli export-evidence-package --seasons 2026 --root ponte --scope r38
+# regera e compara com a entrega anterior (o resultado vai para o manifesto do pacote novo)
+python -m brasileirao.cli export-evidence-package --seasons 2026 --root ponte --scope r38 \
+  --reference ponte/packages/<package_id_anterior>
+# compara dois pacotes quaisquer e confere um pacote contra o próprio manifesto
+python -m brasileirao.cli compare-evidence --reference ponte/packages/<a> --candidate ponte/packages/<b>
+python -m brasileirao.cli verify-evidence --package ponte/packages/<a>
+```
+
+- **`package_id`**: `aindada_match_priors_<competition_id>_<temporada(s)>_<escopo>_<AAAAMMDDTHHMMSSZ>` (contrato da
+  ponte, v0), ou `--package-id`.
+- **Imutável**: se a pasta do pacote já existe, o comando falha antes de escrever. A gravação acontece numa pasta
+  temporária, que só é renomeada para o pacote no fim; uma falha não deixa pacote pela metade.
+- **Mesmas regras do exportador**: checagem de fontes (`check_sources`, só com composição de publicação), validações
+  e o manifesto de proveniência do exportador (`export_manifest`: fontes, licença, SHA-256 do gold, do
+  `model_config.json` e de `clubs.csv`, modelo e commit).
+- **Manifesto do pacote**: `evidence_format_version`, `package_id`, `schema_version` do exportador, `created_at`,
+  `environment` (versões de Python, pandas e pyarrow, das quais os bytes do Parquet dependem), `comparison_policy`,
+  `generator` (comando e commit), `supersedes`, `comparison_with_reference` e, por tabela, linhas, chaves, colunas e
+  tipos e o SHA-256 do arquivo.
+
+### Comparação por tolerância
+
+O SHA-256 dos bytes muda com ruído de ponto flutuante (por exemplo, o motor recalculado em outra máquina) sem mudar
+nenhuma probabilidade. A comparação alinha as linhas pela chave e classifica:
+
+| Status | Quando | Código de saída |
+|---|---|---|
+| `identical` | mesmos valores (ou mesmo SHA-256) | 0 |
+| `numeric_noise` | só colunas de ponto flutuante diferem, todas com diferença absoluta ≤ `--noise-tolerance` (padrão 1e-11) | 0 |
+| `drift` | alguma diferença acima da tolerância, ou valor não numérico mudou (texto, inteiro, nulo ↔ valor, por exemplo placar nulo que vira 0) | 2 |
+| `structural` | linhas, chaves, colunas, ordem das colunas ou tipos diferentes; tabela ausente | 2 |
+
+O relatório traz a maior diferença por coluna e quantos valores passam da tolerância de ruído e de 1e-9
+(`drift_report_tolerance`, a tolerância de soma do exportador).
+
+### Limitações
+
+- As entregas v1.1 e v1.2 já enviadas não foram regeradas com este comando. O schema 1.3 (`availability_status`,
+  corte por linha, parâmetros congelados) ainda não está na `main`, e os arquivos das duas entregas ficam no
+  repositório do MitaAI. Depois que o 1.3 entrar, o mesmo comando empacota a saída nova sem mudança. A comparação com
+  a v1.2 precisa do pacote dela no formato acima (ou da tabela e de `--reference` apontando para ele).
+- O gerador cobre a tabela `match_priors`. As tabelas `matches`, `match_predictions` e `fit_inputs` do contrato v0 da
+  ponte entram quando o schema delas for fixado. O módulo `evidence` já empacota e compara qualquer tabela com chave.
