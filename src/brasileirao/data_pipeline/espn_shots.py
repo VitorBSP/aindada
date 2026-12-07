@@ -136,12 +136,16 @@ def _athlete_sum(roster: Mapping[str, Any] | None, abbreviation: str) -> int | N
     return sum(present) if present else None
 
 
-# Nomes da ESPN fora dos aliases de `data/reference/clubs.csv` (H004 e H004b, conferidos à mão contra o cadastro).
+# Nomes da ESPN fora dos aliases de `data/reference/clubs.csv` (H004, H004b e H006, conferidos à mão contra o cadastro;
+# os três do H006 vêm da Copa do Brasil de 2013).
 # "Athletico Paranaense" só aparece no `summary`; o scoreboard escreve "Athletico-PR".
 ESPN_ALIASES = {
+    "América (MG)": "america-mg",
     "América Mineiro": "america-mg",
     "Athletico Paranaense": "athletico-pr",
     "Atlético Goianiense": "atletico-go",
+    "Gremio Barueri": "gremio-barueri",
+    "Guarani SP": "guarani",
 }
 
 

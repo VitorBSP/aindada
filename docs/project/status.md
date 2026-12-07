@@ -5156,6 +5156,37 @@ A branch foi atualizada com `origin/main` por merge. Os conflitos ficaram só em
   - `pytest tests/unit/test_match_priors.py tests/unit/test_evidence_package.py`: 66 passaram.
 - **Próximo responsável:** o 06 revisa o PR, e o CI oficial roda no PR.
 
+## H006: calendário de copas pela ESPN para desgaste e titulares poupados (card #83, 2026-12-07)
+
+Branch `feat/h006-calendario-copas-espn`, a partir de `origin/main` (`731b9de`).
+
+- **O que mudou**
+  - `src/brasileirao/data_pipeline/espn_cup_calendar.py` (01): calendário da Libertadores, da Sul-Americana e da Copa do Brasil por ano civil.
+    - Cada linha tem `(club_id, kickoff_utc, competição, fase, mata-mata)`.
+    - O coletor não lê placar, vencedor nem notas, e descarta jogos adiados ou cancelados.
+    - Também traz a Série A (`bra.1`), cujo placar serve só à análise descritiva.
+  - `src/brasileirao/prediction/calendar_features.py` (02): `CalendarIndex` calcula `days_since_last_match`, `days_since_last_cup_match`, `days_to_next_cup_match`, `is_pre_knockout_window` e `in_cup_window`.
+    - Os dias são contados como datas de Brasília, com janela de até 3 dias.
+    - O tipo `ClubFixture` não tem campo de placar.
+  - `espn_shots.ESPN_ALIASES` ganhou três aliases da Copa do Brasil de 2013, conferidos à mão contra o cadastro:
+    - "América (MG)" → `america-mg`;
+    - "Gremio Barueri" → `gremio-barueri`;
+    - "Guarani SP" → `guarani`.
+  - Testes: `tests/unit/test_espn_cup_calendar.py` (19) e `tests/unit/test_calendar_features.py` (13).
+- **Evidência**
+  - Coleta de 2013–2026: 56 requisições, todas com HTTP 200.
+    - 11.414 linhas de clube-jogo de copa e 5.323 jogos da Série A.
+    - O bruto ficou em `data/raw/espn_cup_calendar/`, fora do Git.
+  - Os 280 clube-temporadas da Série A resolvem para `club_id`.
+  - `ruff` e `mypy` sem erros.
+  - `pytest`: 1412 passaram e 6 foram pulados. Ficou de fora `test_supabase_sync.py`, porque falta `httpx`.
+- **Limitações**
+  - O horário usado é o da versão atual da ESPN, já com as remarcações.
+  - Os termos da ESPN seguem `[não lido]`; o uso segue a decisão do dono de 2026-12-07.
+  - A ESPN não traz nenhum jogo de copa do Mirassol em 2025. Não houve conferência com fonte oficial.
+- **Próximo responsável**
+  - 02 e 06: pré-registrar o backtest walk-forward de 2024–2026 com estas features (critério (d) do card).
+  - 06: revisar o PR.
 ## Workflow do arquivo pré-fechamento da ESPN, desligado (card #96, 2026-12-07)
 
 Branch `feat/decisoes-espn-riot-e-workflow-96`, criada a partir da `main` em `731b9de`.

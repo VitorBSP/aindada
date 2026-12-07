@@ -710,6 +710,40 @@ teste nas séries já jogadas do Mundial 2026 (até 29/10). Log loss (menor é m
 - Simulação com dados reais (20.000, semente 2026): somas 8, 4, 2 e 1 por fase; gate com 0 achados.
 - `pytest tests/unit/test_esports.py`: 19 testes sintéticos (parser, Elo, série, simulação, gate).
 
+## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
+
+Notebook `notebooks/hipoteses/H006b_backtest_calendario_copas.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
+A variante multiplica o xG de produção por um fator de calendário de dois estágios: Poisson com offset, ajustada só
+em temporadas ≥ 2013 e < S. O calendário vem do H006 (ESPN, só datas e fase).
+
+As 4 variantes combinam:
+- descanso com teto de 7 dias;
+- copa em até 3 dias;
+- pré-mata-mata.
+
+O protocolo e o critério foram pré-registrados no commit `1df106a`. Dados: pesquisa local
+(`brasileirao_dataset@c12621a`, gold `2bdcddfd…b431f`). As 3 sanidades deram 0,0:
+- a produção recalculada reproduz `walk_forward_predictions`;
+- a variante é igual à produção em 2013;
+- embaralhar os placares das temporadas > 2016 não muda as previsões de 2016.
+
+Resultados:
+- Na validação 2013–2018, só a variante "descanso" passou nas guardas. Log loss do placar: −0,0013; do 1X2:
+  +0,0009 (IC 95% +0,0003 a +0,0015).
+- Teste 2019–2025 (2.660 jogos), Δ da variante "descanso":
+  - placar: +0,00010 (IC 95% −0,00060 a +0,00075);
+  - 1X2: +0,00012;
+  - SG do mandante: +0,00036 (IC +0,00003 a +0,00068);
+  - SG do visitante: −0,00018.
+- Teste, janela de copa (815 jogos): placar +0,00065 (IC −0,00058 a +0,00189).
+- Teste, pré-mata-mata (397 jogos): placar −0,00035 (IC −0,00189 a +0,00120).
+- 2026: Δ placar −0,00029 (IC −0,00175 a +0,00116).
+- As variantes com copa em 3 dias ou pré-mata-mata pioram o teste em todos os subconjuntos (só informativo).
+- O coeficiente do descanso encolhe para perto de zero e muda de sinal a partir de 2019.
+
+**Não adotar.** Não repetir: um efeito fixo de descanso curto ou de proximidade de copa sobre os gols de times da
+Série A, estimado só com datas.
+
 ## H003b: refino do H003, entressafra separada do ruído na temporada (card cerebro-operacao#87, 2026-12-06) — precisa de refino
 
 Notebook `notebooks/hipoteses/H003b_incerteza_kalman_refino.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`.

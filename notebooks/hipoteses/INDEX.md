@@ -15,6 +15,72 @@ pesquisa não entram nos notebooks (decisão B1).
 | H003b | Refino do H003: entressafra separada do ruído na temporada e cobertura exigida também nas rodadas 1–12 | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **PRECISA_REFINO** | [`H003b_incerteza_kalman_refino.ipynb`](H003b_incerteza_kalman_refino.ipynb) |
 | H004 | Cobertura de `totalShots`/`shotsOnTarget` por time no `summary` da ESPN (2022–2026) | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **REJEITADA** (88,95% em 2025 por zeros falsos; soma por atleta cobre 100%) | [`H004_cobertura_shot_sog_espn.ipynb`](H004_cobertura_shot_sog_espn.ipynb) |
 | H004b | Finalizações `SHOT`/`SOG` pela soma por atleta (`rosters`), coerência com placar e aliases | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **PRECISA_REFINO** (100% cobertura 1.900/1.900; alias "Athletico Paranaense" corrigido no PR #35; termos ESPN `[não lido]`) | [`H004b_shot_sog_soma_atletas.ipynb`](H004b_shot_sog_soma_atletas.ipynb) |
+| H006 | Calendário de Libertadores, Sul-Americana e Copa do Brasil pela ESPN (2013–2026) como insumo de desgaste e titulares poupados: cobertura, mapeamento, zero vazamento e volume em janela de copa (≤ 3 dias) | [cerebro-operacao#83](https://github.com/VitorBSP/cerebro-operacao/issues/83) | **PRECISA_REFINO** (C1, C3 e C4 passam: 14/14 anos, 0 diferenças em 10.638 clube-jogos, 1.400 jogos em janela em 2013–2025 e 208 clube-jogos pré-mata-mata em 2024–2026; C2(b) falha só pelo homônimo paraguaio "Guaraní"; Série A 100% mapeada) | [`H006_cobertura_calendario_copas.ipynb`](H006_cobertura_calendario_copas.ipynb) |
+| H006b | Features de calendário de copas (descanso com teto de 7 dias, copa em ≤ 3 dias, pré-mata-mata) num fator sobre o xG de produção melhoram 1X2, placar, SG e xG, no global e na janela de copa | [cerebro-operacao#83](https://github.com/VitorBSP/cerebro-operacao/issues/83) | **REJEITADA**: só a variante "descanso" passou na validação. No teste 2019–2025, Δ do log loss do placar +0,00010 (IC 95% −0,00060 a +0,00075) e +0,00065 na janela de copa; as variantes com copa ou pré-mata-mata pioram | [`H006b_backtest_calendario_copas.ipynb`](H006b_backtest_calendario_copas.ipynb) |
+
+## H006b — Backtest das features de calendário de copas (2026-12-07)
+
+- **Hipótese**: o calendário de copas do H006 melhora os priors pré-jogo do MitaAI (1X2, placar, SG e xG), no geral
+  e nos jogos perto de copa, onde os clubes poupam titulares.
+  - Forma: `gols de T = xG_produção(T) · exp(a · f(T) + d · f(adversário))`.
+  - `f` combina descanso (`7 − min(dias, 7)`), copa em ≤ 3 dias e pré-mata-mata.
+- **Dados e versões**:
+  - Série A: `brasileirao_dataset@c12621ae86c9`, gold SHA-256 `2bdcddfd…b431f`, modelo `cmp-elo-ad-0.3.0`.
+  - Calendário: tabelas do H006 (ESPN; `cup_appearances.csv` `c124d48e…`, `league_matches.csv` `f52f4b6f…`).
+  - O horário de cada jogo da Série A vem da ESPN, ligado por (temporada, mandante, visitante): 5.319 de 5.319
+    jogos de 2013–2026, com placares idênticos.
+  - Bootstrap pareado por jogo: 2.000 reamostragens, semente 2027.
+  - Código: `notebooks/hipoteses/h006b_backtest_calendario.py`.
+- **Protocolo** (pré-registrado no commit `1df106a`, antes de rodar):
+  - Fator ajustado em dois estágios: Poisson com offset `log xG_produção` e L2 (α = 0,001), só em temporadas ≥ 2013
+    e < S. `rho` e a dispersão são os da produção.
+  - Em 2013 a variante é igual à produção, então a validação efetiva é 2014–2018.
+  - Seleção na validação 2013–2018 pelo log loss do placar exato. Guardas: 1X2 e SG de cada lado com piora ≤ +0,001.
+  - Teste 2019–2025 só relatado; 2026 à parte.
+  - Sanidades com diferença 0,0: produção recalculada, 2013 e placares futuros embaralhados.
+- **Resultado** (escolhido: "descanso"; Δ = variante − produção, IC 95% pareado):
+
+| Período | Subconjunto | n | Placar (log loss) | 1X2 (log loss) | SG casa (log loss) | SG fora (log loss) | xG casa / fora (desvio) |
+|---|---|---|---|---|---|---|---|
+| Validação 2013–18 | global | 2.279 | −0,00132 (−0,00349 a +0,00092) | +0,00091 | −0,00100 | +0,00001 | −0,00117 / −0,00128 |
+| Validação 2013–18 | janela de copa | 585 | −0,00204 (−0,00643 a +0,00223) | +0,00150 | −0,00044 | −0,00067 | −0,00234 / −0,00153 |
+| Teste 2019–25 | global | 2.660 | +0,00010 (−0,00060 a +0,00075) | +0,00012 | +0,00036 | −0,00018 | −0,00047 / +0,00068 |
+| Teste 2019–25 | janela de copa | 815 | +0,00065 (−0,00058 a +0,00189) | +0,00006 | +0,00043 | −0,00027 | +0,00025 / +0,00096 |
+| Teste 2019–25 | pré-mata-mata | 397 | −0,00035 (−0,00189 a +0,00120) | +0,00035 | −0,00027 | −0,00036 | −0,00023 / −0,00044 |
+| 2026 | global | 380 | −0,00029 (−0,00175 a +0,00116) | −0,00007 | −0,00010 | −0,00034 | −0,00009 / −0,00047 |
+| 2026 | janela de copa | 140 | −0,00083 (−0,00378 a +0,00210) | +0,00003 | −0,00105 | −0,00016 | +0,00095 / −0,00253 |
+
+  Brier do SG no teste global: mandante +0,00016 (IC +0,00001 a +0,00031); visitante −0,00007.
+
+- **Veredito**: **REJEITADA** pela regra pré-registrada: o Δ global do log loss do placar no teste é ≥ 0. A produção
+  segue intacta; nenhum arquivo de `src/` mudou.
+- **Leitura**:
+  1. Na validação, o descanso curto parecia baixar o xG dos dois lados, e mais o do próprio time. A partir de 2019, o
+     coeficiente encolhe para perto de zero e muda de sinal (próprio −0,013 em 2015, +0,005 em 2024–2025). O sinal
+     não é estável.
+  2. Proximidade de copa e pré-mata-mata, como indicadores, pioram o teste em todos os subconjuntos (informativo; por
+     exemplo, as três juntas dão +0,0037 no placar na janela de copa). Datas sozinhas não dizem quem vai ser poupado.
+  3. O único sinal favorável é pequeno e sem significância (pré-mata-mata no teste, 2026). Não sustenta adoção.
+  4. Para o MitaAI, a informação útil é negativa: o calendário de copas, só por datas, não melhora os priors de SG,
+     xG nem 1X2. O efeito de titulares poupados, se existe, precisa de escalação (ESPN `rosters`, pré-jogo) e não de
+     calendário.
+- **O que assumi**:
+  - que a base de pesquisa equivale à de publicação (mesma ressalva do H002);
+  - que as datas finais da ESPN, com remarcações, representam o calendário conhecido antes da rodada. A ESPN não
+    guarda as versões anteriores;
+  - que um fator multiplicativo comum (o mesmo para mandante e visitante, empilhados) e o teto de 7 dias
+    representam bem o desgaste;
+  - que manter `rho` e a dispersão da produção é neutro para a comparação;
+  - que o bootstrap por jogo basta. Jogos da mesma rodada são correlacionados, então os IC devem ser um pouco
+    estreitos demais; isso não muda um veredito que já é de rejeição.
+- **O que não chequei**:
+  - estaduais e jogos da Série A antes de 2013. O descanso do começo da temporada fica no teto e o treino de 2014 tem
+    só 380 jogos com calendário;
+  - outras formas: descanso por faixa, interação com a força do clube ou com a fase da temporada, efeito só no
+    próprio ataque, e um teto diferente de 7 dias;
+  - escalação e titulares poupados de fato (ESPN `rosters`) e viagem ou altitude das copas;
+  - datas da ESPN contra CBF e CONMEBOL (hosts bloqueados) e horários com `time_valid` falso;
+  - IC por temporada ou por rodada (bootstrap em bloco).
 | H005 | Médias com decaimento de `SHOT`/`SOG` feitas e sofridas (soma por atleta da ESPN, até a véspera) no modelo de gols | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **REJEITADA** pela regra pré-registrada (desempate levou à variante sem ganho); sinal informativo forte em SOG com meia-vida 5 (teste 1X2 −0,0024, IC inteiro abaixo de 0) → propõe H005b | [`H005_xg_proxy_shot_sog.ipynb`](H005_xg_proxy_shot_sog.ipynb) |
 | H005b | `SOG` feito e sofrido (soma por atleta da ESPN, meias-vidas próprias) no modelo de gols, medido em 1X2, placar, clean sheet e xG para os priors do Cartola | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **APROVADA** (`h_for` = 3, `h_against` = 8; teste 1X2 −0,0024 com IC abaixo de 0; SG casa e fora melhores). Diagnóstico: SG em casa ainda 1,9 p.p. acima do observado no teste (precisa de ajuste). `src/` intacto até a revisão do dono | [`H005b_sog_para_cartola.ipynb`](H005b_sog_para_cartola.ipynb) |
 | H007 | Mando variável por período (médias da liga com decaimento), por clube (com encolhimento) e no Elo (20/35), sobre o modelo com SOG (3, 8), para corrigir o SG do mandante | [cerebro-operacao#92](https://github.com/VitorBSP/cerebro-operacao/issues/92) | **REJEITADA**: nenhuma das 21 variantes ganhou mais de 0,001 na soma do log loss do SG na validação (melhor −0,0002); no teste, o viés do SG do mandante cai no máximo 0,5 p.p. | [`H007_mando_variavel_sg.ipynb`](H007_mando_variavel_sg.ipynb) |
