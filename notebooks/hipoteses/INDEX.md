@@ -84,6 +84,7 @@ pesquisa não entram nos notebooks (decisão B1).
 | H005 | Médias com decaimento de `SHOT`/`SOG` feitas e sofridas (soma por atleta da ESPN, até a véspera) no modelo de gols | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **REJEITADA** pela regra pré-registrada (desempate levou à variante sem ganho); sinal informativo forte em SOG com meia-vida 5 (teste 1X2 −0,0024, IC inteiro abaixo de 0) → propõe H005b | [`H005_xg_proxy_shot_sog.ipynb`](H005_xg_proxy_shot_sog.ipynb) |
 | H005b | `SOG` feito e sofrido (soma por atleta da ESPN, meias-vidas próprias) no modelo de gols, medido em 1X2, placar, clean sheet e xG para os priors do Cartola | [cerebro-operacao#93](https://github.com/VitorBSP/cerebro-operacao/issues/93) | **APROVADA** (`h_for` = 3, `h_against` = 8; teste 1X2 −0,0024 com IC abaixo de 0; SG casa e fora melhores). Diagnóstico: SG em casa ainda 1,9 p.p. acima do observado no teste (precisa de ajuste). `src/` intacto até a revisão do dono | [`H005b_sog_para_cartola.ipynb`](H005b_sog_para_cartola.ipynb) |
 | H007 | Mando variável por período (médias da liga com decaimento), por clube (com encolhimento) e no Elo (20/35), sobre o modelo com SOG (3, 8), para corrigir o SG do mandante | [cerebro-operacao#92](https://github.com/VitorBSP/cerebro-operacao/issues/92) | **REJEITADA**: nenhuma das 21 variantes ganhou mais de 0,001 na soma do log loss do SG na validação (melhor −0,0002); no teste, o viés do SG do mandante cai no máximo 0,5 p.p. | [`H007_mando_variavel_sg.ipynb`](H007_mando_variavel_sg.ipynb) |
+| H008 | Variância por clube do H003b (Kalman) na Premier League, LaLiga e Série B; e H003b com ratings dinâmicos na simulação da Série A | [cerebro-operacao#87](https://github.com/VitorBSP/cerebro-operacao/issues/87) | **REJEITADA** nas quatro frentes: PL, LaLiga e Série B não passam a regra de validação contra a configuração atual; na Série A, dinâmico + Kalman piora o log loss de posição na validação (+0,0138) e passa do IC 90% (94,4%) | [`H008_kalman_ligas_e_dinamico.ipynb`](H008_kalman_ligas_e_dinamico.ipynb) |
 
 ## H002 — Elo unificado Série A + Série B (2026-12-05)
 
@@ -422,3 +423,80 @@ pesquisa não entram nos notebooks (decisão B1).
   - mando por altitude e distância de viagem (`sinais-contextuais.md`);
   - recalibração do nível do modelo de gols (proposta acima);
   - mais sementes ou reamostragem por temporada: os ICs são pareados por jogo.
+
+## H008 — Kalman do H003b em outras ligas e com ratings dinâmicos na Série A (2026-12-07)
+
+- **Hipóteses**:
+  1. **Frente 1.** A variância por clube do H003b (`club_strength_sd` de produção) calibra melhor a tabela final que
+     a configuração atual: PL com força global 0,10, LaLiga com 0,025 e Série B sem incerteza extra.
+  2. **Frente 2.** Na Série A, ratings dinâmicos somados ao H003b melhoram o H003b com ratings fixos (produção a
+     partir de 2027).
+- **Pré-registro**: commit `05adc9c`, antes de rodar; execução no commit `19da78d`. Código de pesquisa em
+  `h008_kalman_ligas.py`, com o simulador de produção. `src/` intacto.
+- **Dados**:
+  - PL 2010–2025 e LaLiga 2012–2025: openfootball fixado nos pins (commit e SHA-256 conferidos), montados com o
+    `history_records` de produção.
+  - Série B: cópia de pesquisa do H002 (2025 com 57 jogos, então o teste é 2023–2024).
+  - Série A: gold de produção.
+  - Notebook sem identificadores de clube (decisão B1).
+- **Protocolo**:
+  - Frente 1: os checkpoints e períodos do tuning de produção de cada liga (PL e LaLiga nas rodadas 10, 19 e 28;
+    Série B nas rodadas 19, 28 e 33; validação 2020–2022).
+  - Grade de 9 configurações (`s_off` ∈ {0,04; 0,08; 0,12} × `q_round` ∈ {0; 0,01; 0,02}, `r` = 0,5). A escolha
+    olha só a validação, com parcimônia de 0,001 contra a referência.
+  - Frente 2: rodadas 1–37; validação 2013–2018; teste 2019–2025; 2026 à parte.
+  - 2.000 simulações por checkpoint; semente 7, e semente 11 no teste.
+- **Sanidades**:
+  - O caminho das ligas reproduz o relatório de produção da PL (log loss de posição 1,8326 na validação e 2,0931 no
+    teste).
+  - `h003b_fixo` reproduz o H003b no teste (cobertura 0,8734; log loss 2,1464).
+  - Ratings dinâmicos mudam o resultado.
+
+**Frente 1** (log loss de posição; cobertura do IC 90%; Δ = escolhida − referência)
+
+| Liga | Referência | Escolhida na validação | Validação: Δ log loss | Teste s7: Δ log loss / cobertura ref. → escolhida | Teste s11: Δ log loss | Veredito |
+|---|---|---|---|---|---|---|
+| Premier League | força global 0,10 | `s_off` 0,04, `q_round` 0,02 | −0,0031 | +0,0041 / 90,0% → 90,0% | −0,0071 | REJEITADA (teste s7 > +0,001) |
+| LaLiga | força global 0,025 | `s_off` 0,04, `q_round` 0 | +0,0041 | −0,0267 / 86,7% → 88,3% | −0,0190 | REJEITADA (não ganha na validação) |
+| Série B | sem incerteza | `s_off` 0,08, `q_round` 0,01 (= H003b) | +0,0036 | −0,0042 / 92,5% → 92,5% | +0,0114 | REJEITADA (não ganha na validação) |
+
+**Frente 2 — Série A** (referência: H003b com ratings fixos)
+
+| Período | Métrica | Produção 2026 | Dinâmico | H003b fixo | H003b dinâmico | Δ (dinâmico − fixo, H003b) |
+|---|---|---|---|---|---|---|
+| Validação 2013–18 | cobertura IC 90% (geral / rodadas 1–12) | 86,2% / 79,0% | 90,8% / 88,2% | 91,1% / 88,8% | 94,4% / 93,7% | +3,2 / +4,9 p.p. |
+| Validação 2013–18 | log loss de posição | 2,2173 | 2,2140 | 2,2099 | 2,2237 | +0,0138 |
+| Teste 2019–25 (s7) | cobertura IC 90% (geral / rodadas 1–12) | 83,0% / 78,0% | 87,8% / 84,5% | 87,3% / 84,5% | 92,0% / 91,7% | +4,6 / +7,1 p.p. |
+| Teste 2019–25 (s7) | log loss de posição | 2,1780 | 2,1489 | 2,1464 | 2,1438 | −0,0026 |
+| Teste 2019–25 (s11) | log loss de posição | — | — | 2,1469 | 2,1491 | +0,0022 |
+| Teste 2019–25 (s7) | Brier título / G4 / Z4 | 0,0267 / 0,0695 / 0,0908 | 0,0266 / 0,0695 / 0,0892 | 0,0266 / 0,0690 / 0,0889 | 0,0267 / 0,0698 / 0,0879 | +0,0001 / +0,0008 / −0,0010 |
+| Teste 2019–25 (s7) | largura média do IC (pontos) | 15,9 | 18,5 | 18,4 | 21,6 | +3,3 |
+| 2026 | cobertura (geral / rodadas 1–12) / log loss | 82,8% / 78,3% / 2,2515 | 87,0% / 87,5% / 2,2178 | 86,9% / 87,9% / 2,2191 | 91,6% / 95,0% / 2,2180 | +4,7 / +7,1 p.p. / −0,0011 |
+
+- **Veredito**: **REJEITADA** nas quatro frentes, pela regra pré-registrada.
+- **Leitura**:
+  1. **Ruído de amostra.** Nas ligas, a validação tem só 9 checkpoints (180 clube-temporadas por período). A
+     diferença entre as sementes 7 e 11 no teste (PL: +0,0041 × −0,0071; Série B: −0,0042 × +0,0114) é do tamanho dos
+     efeitos medidos. Com 2.000 simulações e 3 rodadas por temporada, o protocolo do tuning das ligas não separa
+     configurações próximas.
+  2. **LaLiga (informativo, não muda o veredito).** No teste, o Kalman com `s_off` = 0,04 ganha −0,027 e −0,019 nas
+     duas sementes e leva a cobertura de 86,7% para 88,3%. Mas perde na validação (+0,0041), e a regra escolhe só na
+     validação.
+  3. **Série A: dinâmico e Kalman somam incerteza duas vezes.** Os ratings dinâmicos já alargam a faixa (o dinâmico
+     sozinho cobre quase o mesmo que o H003b fixo). Somados, passam do alvo: 94,4% de cobertura na validação, com
+     log loss pior. No teste a cobertura cai para 92,0%, mas o ganho de log loss muda de sinal entre as sementes.
+- **Próximo passo sugerido** (não executado): se a cobertura da LaLiga (86,7% no teste) for prioridade, repetir a
+  comparação com mais checkpoints (todas as rodadas) e mais simulações, para reduzir o ruído antes de qualquer regra
+  de escolha. Na Série A, dinâmico com Kalman menor (`s_off` e `q_round` reduzidos) seria uma hipótese nova, lembrando
+  que a produção usa ratings fixos (`dynamic_ratings_in_simulation: false`).
+- **O que assumi**:
+  - que a configuração atual de cada liga (força global ou nenhuma) é a referência certa, e que o Kalman substitui a
+    força global em vez de se somar a ela;
+  - que a cópia de pesquisa da Série B (openfootball, H002) equivale à base de produção nas temporadas 2018–2024;
+  - que o "Z4" das métricas são os 4 últimos em todas as ligas (PL e LaLiga rebaixam 3), como no tuning de produção;
+  - que os parâmetros de ratings e do modelo de gols de cada liga ficam congelados.
+- **O que não chequei**:
+  - a Série B em 2025 (57 jogos na cópia local; a produção usa outra composição, com a Wikipédia);
+  - o Kalman somado à força global atual das ligas;
+  - mais simulações, mais sementes ou todas as rodadas nas ligas (o ruído domina);
+  - o custo de execução no runner do Actions.

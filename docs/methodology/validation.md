@@ -864,3 +864,22 @@ encolhimento (B), mando do Elo em 20 e 35 pontos (C) e A + B. Escolha pela soma 
 - O viés é maior em 2019 (+3,0 p.p.) e em 2020–2021 sem público (+2,8 p.p.), menor em 2022–2025 (+1,1 p.p.), e tem sinal
   oposto em 2013–2018: desvio de nível do gol do visitante entre períodos. Não repetir: termo de mando por período ou
   por clube como correção do SG. Próximo passo sugerido: recalibrar o nível (interceptos) com temporadas recentes.
+
+## H008: Kalman do H003b em PL, LaLiga e Série B e com ratings dinâmicos na Série A (card cerebro-operacao#87, 2026-12-07) — rejeitada
+
+Notebook `notebooks/hipoteses/H008_kalman_ligas_e_dinamico.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`.
+Pré-registro no commit `05adc9c`. `src/` intacto.
+
+| Frente | Referência | Escolhida (validação) | Validação Δ log loss de posição | Teste Δ (s7 / s11) | Veredito |
+|---|---|---|---|---|---|
+| Premier League | força global 0,10 | Kalman `s_off` 0,04, `q_round` 0,02 | −0,0031 | +0,0041 / −0,0071 | REJEITADA |
+| LaLiga | força global 0,025 | Kalman `s_off` 0,04, `q_round` 0 | +0,0041 | −0,0267 / −0,0190 | REJEITADA |
+| Série B (teste 2023–24) | sem incerteza | H003b (0,08; 0,5; 0,01) | +0,0036 | −0,0042 / +0,0114 | REJEITADA |
+| Série A: H003b + dinâmico | H003b fixo | — | +0,0138 (cobertura 94,4%) | −0,0026 / +0,0022 | REJEITADA |
+
+- As configurações atuais das ligas e o H003b com ratings fixos na Série A (ADR-0021) continuam.
+- Nas ligas, a diferença entre sementes é do tamanho dos efeitos: o protocolo do tuning (9 checkpoints, 2.000
+  simulações) não separa configurações próximas.
+- A LaLiga melhora no teste com o Kalman (informativo), mas não na validação.
+- Na Série A, ratings dinâmicos e Kalman somam incerteza duas vezes e passam do IC 90% na validação.
+- Não repetir: dinâmico + H003b com os parâmetros atuais.
