@@ -85,3 +85,10 @@ test("footer keeps the mandatory attributions", () => {
 test("stylesheet uses no gradients", () => assert.doesNotMatch(css, /gradient\(/i));
 test("stylesheet uses tokens instead of raw colors", () => assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i));
 test("negative numbers use the typographic minus", () => assert.equal(modelo.decimal(-0.075, 3), "−0,075"));
+test("page documents the 11x11 score matrix from max_goals", () => assert.ok(html.includes("max_goals = 10") && html.includes("11×11")));
+test("page documents the main simulation count", () => assert.ok(html.includes("n_simulations = 100_000")));
+test("round review count appears only with its explanation", () =>
+  assert.match(html, /revisão do impacto de cada rodada[^<]*<code>round_review_simulations = 20_000<\/code>/));
+test("page never claims a 15x15 matrix", () => assert.doesNotMatch(html + script, /15×15|15x15/));
+test("Dixon-Coles is documented as active in the engine", () => assert.match(html, /Dixon-Coles \(ρ\)<\/th><td class="left"><span class="md-chip is-in">No motor/));
+test("page explains the low scores adjusted by Dixon-Coles", () => assert.ok(html.includes("0×0, 0×1, 1×0 e 1×1")));

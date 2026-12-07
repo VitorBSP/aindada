@@ -162,7 +162,7 @@
     }).join("");
     $("matrix").innerHTML = `<caption class="visually-hidden">Probabilidade de cada placar, mandante nas linhas e visitante nas colunas</caption><thead>${head}</thead><tbody>${rows}</tbody>`;
     const rest = 1 - matrix.slice(0, SHOWN).reduce((sum, row) => sum + row.slice(0, SHOWN).reduce((inner, value) => inner + value, 0), 0);
-    $("matrix-rest").textContent = `Placares com 6 gols ou mais de um lado (fora do recorte acima, mas dentro da matriz até ${MAX_GOALS}×${MAX_GOALS}): ${share(rest)}.`;
+    $("matrix-rest").textContent = `Placares com 6 gols ou mais de um lado (fora do recorte acima, mas dentro da matriz ${MAX_GOALS + 1}×${MAX_GOALS + 1}, de 0 a ${MAX_GOALS} gols): ${share(rest)}.`;
     $("example-outputs").innerHTML = [
       ["Vitória do mandante", share(summary.home)],
       ["Empate", share(summary.draw)],

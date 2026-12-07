@@ -5264,15 +5264,17 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
   - O exemplo do jogo é interativo e marcado como ilustrativo: λ escolhido pelo leitor, com ν, ρ e coeficientes reais lidos do `predictions.json`.
   - Motor, contratos e números não mudaram.
 - **Evidência:**
-  - `node --test tests/js/*.test.js`: 337 passaram.
+  - `node --test tests/js/*.test.js`: 343 passaram.
   - `pytest`: 1521 passaram e 6 foram pulados. A paridade JS × Python ficou abaixo de 1e-9 na matriz de placares (4 casos, com e sem dispersão e ρ) e exata na recursão de Kalman.
   - `ruff` e `mypy` sem erros.
   - Playwright em 320, 390 e 1280 px, temas claro e escuro, com edição real e com 404 no `predictions.json`: 12 combinações, todas com 0 overflow e 0 erro de JS, sem "chance", "undefined" ou "NaN", com a nota e as atribuições.
   - Os links aparecem em `#/metodologia` e `#/desempenho`.
-- **Divergências do pedido, resolvidas pelo código:**
-  - A matriz de placares vai até 10×10 (`ModelTrainingConfig.max_goals = 10`), não 15×15.
-  - O snapshot publicado usa 100.000 simulações (`publish-site.yml`). As 20.000 são da revisão por rodada e do navegador.
-  - O Dixon-Coles segue ligado no código, com ρ ≈ 0,02 e efeito nulo. Aparece como "sem ganho", não como removido.
+- **Decisões do dono (2026-12-08), aplicadas na página sem tocar em `src/`:**
+  1. A especificação segue o código da `main`:
+     - `max_goals = 10` (matriz 11×11, de 0 a 10 gols de cada lado);
+     - `n_simulations = 100_000` na simulação principal da temporada;
+     - `round_review_simulations = 20_000` citado só na explicação da revisão de impacto da rodada.
+  2. O Dixon-Coles (`rho`) continua ativo no motor. A página o documenta ao lado da dispersão Conway-Maxwell-Poisson (`goal_dispersion`/ν) como ajuste leve de 0×0, 0×1, 1×0 e 1×1. Na tabela de decisões ele aparece como "No motor".
 - **Limitações:**
   - As métricas da tabela de validação são estáticas, copiadas de `validation.md`.
   - A página não lê o `metrics.json`.

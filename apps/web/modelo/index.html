@@ -64,7 +64,7 @@
         <li><span class="md-step">Dados até a véspera</span><span>Todos os jogos encerrados antes da data do jogo. Jogos do mesmo dia não se enxergam: usam o estado da véspera.</span></li>
         <li><span class="md-step">Variáveis</span><span>Diferença de Elo, ataque/defesa esperado de cada lado e, a partir de 2027, finalizações no alvo.</span></li>
         <li><span class="md-step">Gols esperados</span><span>λ<sub>casa</sub> e λ<sub>fora</sub>, das duas regressões de Poisson.</span></li>
-        <li><span class="md-step">Matriz de placares</span><span>Probabilidade de cada placar de 0×0 a 10×10.</span></li>
+        <li><span class="md-step">Matriz de placares</span><span>Probabilidade de cada placar numa matriz 11×11: de 0 a 10 gols para cada lado.</span></li>
         <li><span class="md-step">Probabilidades do jogo</span><span>Vitória, empate e derrota (1X2), sem sofrer gol, mais/menos gols, placar mais provável.</span></li>
         <li><span class="md-step">Simulações da tabela</span><span>Placar sorteado para cada jogo restante, regulamento aplicado, contagem dos desfechos. Vagas que dependem de outros torneios viram faixas.</span></li>
       </ol>
@@ -150,9 +150,9 @@
       <ul class="md-params">
         <li><strong>Treino:</strong> as 10 temporadas anteriores à temporada prevista (a partir de 2006), com uma penalização leve (L2, α = 0,001).</li>
         <li><strong>Variáveis:</strong> <code>elo_diff</code> + <code>ad_log_home</code> (mandante) e <code>elo_diff</code> + <code>ad_log_away</code> (visitante); a partir de 2027, mais as quatro de SOG.</li>
-        <li><strong>Dispersão (<code>goal_dispersion = true</code>):</strong> os gols de futebol variam menos que uma Poisson supõe. Usamos a Conway-Maxwell-Poisson, com um parâmetro ν estimado no treino, que redistribui a probabilidade entre placares <em>sem mudar a média</em>.</li>
-        <li><strong>Dixon-Coles:</strong> um ajuste ρ nas células 0×0, 1×0, 0×1 e 1×1. Segue ligado no código, mas o ρ estimado é quase zero e não mudou as métricas.</li>
-        <li><strong>Matriz de placares:</strong> de 0×0 a 10×10, normalizada para somar 100%.</li>
+        <li><strong>Dispersão (<code>goal_dispersion = true</code>, parâmetro ν):</strong> os gols de futebol variam menos que uma Poisson supõe. Usamos a Conway-Maxwell-Poisson, com ν estimado no treino (ν = 1 seria a Poisson; acima de 1, os placares ficam mais concentrados), que redistribui a probabilidade entre placares <em>sem mudar a média</em> de gols.</li>
+        <li><strong>Dixon-Coles (parâmetro ρ):</strong> uma correção pequena nos placares baixos (0×0, 0×1, 1×0 e 1×1), porque, nos placares baixos, os gols dos dois times não se comportam como totalmente independentes. O ρ é estimado no treino e está ativo no motor; na edição atual ele é próximo de zero, então mexe pouco nesses quatro placares.</li>
+        <li><strong>Matriz de placares (<code>max_goals = 10</code>):</strong> 11×11, de 0 a 10 gols para cada lado, normalizada para somar 100%.</li>
         <li><strong>Saídas:</strong> 1X2, placar mais provável, P(3 ou mais gols), gols esperados e, nos priors exportados, sem sofrer gol (SG, <code>clean_sheet</code>) e mais/menos de 1,5 e 2,5 gols.</li>
       </ul>
       <p id="coefficients" class="note">Os coeficientes da edição publicada aparecem aqui quando ela carrega.</p>
@@ -165,7 +165,8 @@
         os critérios de desempate do regulamento (Art. 15), e contamos em quantas simulações cada clube termina campeão,
         no G4 ou rebaixado.</p>
       <ul class="md-params">
-        <li>O snapshot publicado usa 100.000 simulações com semente fixa (2026); a revisão rodada a rodada e o modo Ao vivo no navegador usam 20.000. Com a mesma semente, o resultado se repete.</li>
+        <li>A simulação principal da temporada usa <code>n_simulations = 100_000</code> temporadas sorteadas, com semente fixa (2026): com a mesma semente, o resultado se repete.</li>
+        <li>A revisão do impacto de cada rodada (quanto cada jogo encerrado mexeu nas probabilidades) roda duas simulações da temporada inteira por rodada; para caber no tempo de publicação, usa <code>round_review_simulations = 20_000</code>.</li>
         <li>A força de cada clube fica fixa na data de referência durante a simulação (ratings fixos, escolhidos na validação).</li>
         <li>Vagas que dependem de torneios ainda sem campeão (Libertadores, Sul-Americana, Copa do Brasil) viram uma faixa entre os cenários possíveis. Não damos probabilidade a cada cenário.</li>
       </ul>
@@ -231,10 +232,10 @@
         <tbody>
           <tr><th scope="row" class="left">Elo + ataque/defesa</th><td class="left"><span class="md-chip is-in">Entrou</span></td><td class="left">Melhor log loss que cada sistema sozinho e 3,7% melhor que a taxa-base no teste.</td></tr>
           <tr><th scope="row" class="left"><code>goal_dispersion</code> (Conway-Maxwell-Poisson)</th><td class="left"><span class="md-chip is-in">Entrou</span></td><td class="left">Melhorou o placar exato na validação (mais de 0,001) sem piorar o 1X2 nem a tabela.</td></tr>
+          <tr><th scope="row" class="left">Dixon-Coles (ρ)</th><td class="left"><span class="md-chip is-in">No motor</span></td><td class="left">Ajusta levemente 0×0, 0×1, 1×0 e 1×1; mantido desde o início (ADR-0006); com ρ ≈ 0,02, o log loss do teste fica praticamente igual com e sem (1,0213 × 1,0212).</td></tr>
           <tr><th scope="row" class="left">Kalman H003b (incerteza por clube)</th><td class="left"><span class="md-chip is-in">Entra em 2027</span></td><td class="left">Melhor que a produção em todas as métricas do teste; adotado por decisão do dono mesmo 0,66 p.p. abaixo do corte de cobertura, com confirmação em 2027.</td></tr>
           <tr><th scope="row" class="left">SOG H005b (finalizações no alvo)</th><td class="left"><span class="md-chip is-in">Entra em 2027</span></td><td class="left">Escolhido na validação e melhor no teste (IC 95% da diferença do 1X2 abaixo de zero).</td></tr>
           <tr><th scope="row" class="left">Forma recente</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Ganho de 0,0005 no log loss, abaixo da tolerância de 0,001.</td></tr>
-          <tr><th scope="row" class="left">Dixon-Coles</th><td class="left"><span class="md-chip is-out">Sem ganho</span></td><td class="left">ρ ≈ 0,02 e métricas iguais com e sem; segue no código com efeito praticamente nulo.</td></tr>
           <tr><th scope="row" class="left">Inflação de empates</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Corrigiu a taxa média de empates, mas não melhorou a previsão da tabela na validação.</td></tr>
           <tr><th scope="row" class="left"><code>strength_sd</code> fixo (mesma incerteza para todos)</th><td class="left"><span class="md-chip is-out">Descartado</span></td><td class="left">Na validação, qualquer desvio único piorou o log loss da posição final.</td></tr>
           <tr><th scope="row" class="left">Ratings dinâmicos na simulação</th><td class="left"><span class="md-chip is-out">Descartados</span></td><td class="left">Na média de seis sementes, os ratings fixos tiveram log loss de posição melhor na validação (0,0027).</td></tr>
