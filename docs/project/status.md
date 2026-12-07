@@ -4704,6 +4704,33 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   com 100 chamadas/dia não sustenta consulta a cada 30 s; plano pago necessário para uso contínuo). Preços e termos
   vieram de fontes secundárias e precisam ser conferidos nas páginas oficiais antes de contratar.
 
+## Calibração e desempenho do modelo, página pública (card #82, 2026-12-06)
+
+- **O que mudou**: rota `#/desempenho` (`apps/web/assets/track-record.js`, novo), com link em "Como calculamos"
+  (seção Validação) e no rodapé (Transparência → "Desempenho do modelo"). A página lê `data/api/models/metrics.json`
+  já publicado, sem recalcular métrica:
+  - log loss e Brier fora da amostra (walk-forward, teste 2019–2025) do modelo escolhido contra a taxa-base, com
+    explicação curta e a referência matemática de "1/3 para cada desfecho";
+  - tabela temporada a temporada;
+  - diagrama de calibração por desfecho (mandante, empate e visitante, com marcadores de forma diferente e faixas com
+    menos de 30 jogos vazadas), frase "quando o modelo deu entre 40% e 50%…" escrita a partir da faixa com mais jogos,
+    erro médio de calibração em p.p. e tabelas por faixa;
+  - projeção da temporada (erro de pontos e cobertura da faixa de 90% a partir das rodadas 10, 19 e 28, no modo de
+    simulação usado no site), com a leitura da cobertura tirada dos próprios números;
+  - acerto rodada a rodada de 2027 lido de `data/api/models/track-record.json` quando existir; sem arquivo, estado vazio
+    explícito, nunca zero. Contrato em `docs/methodology/track-record.md`.
+  Também `app.js` (rota e busca do track record só nessa página), `styles.css` (tokens) e `index.html`. Sem mudança em
+  `/conhecer/`, `match_priors.py`, contratos JSON, modelo ou simulação.
+- **Evidência**: `node --test tests/js/*.test.js` 181/181 (29 novos em `tests/js/track-record.test.js`);
+  `pytest` 1170 passed. Chromium com o `metrics.json` publicado: `#/desempenho`, `#/metodologia` e `#/` em 320/390/1280 px,
+  claro e escuro, 0 overflow, 0 erro de JavaScript, nenhuma "chance", atribuições do rodapé presentes; mais o estado com
+  2 rodadas de 2027 sintéticas (injetadas no teste, não publicadas). A primeira rodada achou um erro real (coordenadas do
+  triângulo como texto no SVG), corrigido e coberto por teste.
+- **Premissas e limitações**: o arquivo de 2027 ainda não é gerado (fica para 02/04/06, conforme o contrato); enquanto
+  não existir, a página pede `track-record` e recebe 404, como já acontece com `insights`. A comparação é só com a
+  taxa-base e a referência uniforme; o mercado de apostas não entra.
+- **Próximo responsável**: 06 (revisão do texto estatístico), 08 (revisão editorial), 00 (decisão de merge); 02/04 para
+  o produtor do `track-record.json` antes da rodada 1 de 2027.
 ## Card "Resumo da rodada" 4:5 e 9:16 no navegador (card #85, 2026-12-06)
 
 - **O que mudou**: `apps/web/assets/round-summary-card.js` (novo) gera um PNG de 1080 x 1350 (4:5, WhatsApp e feed)

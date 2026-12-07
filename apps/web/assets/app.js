@@ -1669,7 +1669,8 @@
       ${metrics ? `<p>Backtesting temporal: o modelo de cada temporada foi treinado só com temporadas anteriores. Os hiperparâmetros foram escolhidos em ${metrics.validation_seasons[0]}–${metrics.validation_seasons[metrics.validation_seasons.length - 1]} e o teste foi feito em ${metrics.test_seasons[0]}–${metrics.test_seasons[metrics.test_seasons.length - 1]}. Valores menores são melhores.</p>
         <div class="table-scroll"><table><thead><tr><th class="left">Modelo</th><th>Log loss</th><th>Brier</th><th>RPS</th></tr></thead><tbody>${metricRows}</tbody></table></div>
         <p class="note">Empates previstos: ${pct(metrics.draw_rate.predicted)} · observados: ${pct(metrics.draw_rate.observed)}.</p>
-        ${seasonSimulationText(metrics, snapshot, { finalTest, finalValidation, sameModelVersion, fixedRatings })}`
+        ${seasonSimulationText(metrics, snapshot, { finalTest, finalValidation, sameModelVersion, fixedRatings })}
+        <p><a class="block-link" href="#/desempenho">Calibração e desempenho do modelo ›</a></p>`
         : "<p class='note'>Relatório de backtesting indisponível.</p>"}
       ${historySection(reconstruction)}
       <h2>Dados</h2>
@@ -1691,6 +1692,18 @@
       <h2>Elo e diferenças entre competições</h2>
       <div id="metodo-elo"></div>`;
     if (window.AIndaDaMetodo) window.AIndaDaMetodo.render(document.getElementById("metodo-elo"), "serie-a");
+  }
+
+  /* Card #82: calibração e desempenho (track-record.js). O acerto rodada a rodada só é buscado nesta página. */
+  function renderTrackRecord() {
+    const draw = () => window.AIndaDaTrackRecord.render(main, { metrics: state.metrics, snapshot: state.snapshot, trackRecord: state.trackRecord, escapeHtml });
+    draw();
+    if (state.trackRecordRequested) return;
+    state.trackRecordRequested = true;
+    fetchJson("/models/track-record").then((document) => {
+      state.trackRecord = document;
+      if (document && location.hash.replace(/^#\/?/, "").split("/")[0] === "desempenho") draw();
+    });
   }
 
   let lastSection = null;
@@ -1724,6 +1737,7 @@
     else if (section === "simular") window.Simulator.render(main, [parameter, ...rest], { snapshot: state.snapshot, escapeHtml, pct, crest, nameOf, formatShortDate });
     else if (section === "ao-vivo") window.LiveRound.render(main, { snapshot: state.snapshot, escapeHtml, pct, crest, favorite: favoriteClub() });
     else if (section === "metodologia") renderMethodology();
+    else if (section === "desempenho") renderTrackRecord();
     else renderHome(parameter);
     revealActive(document.querySelector(".masthead nav"));
     main.querySelectorAll(".chip-strip").forEach(revealActive);
