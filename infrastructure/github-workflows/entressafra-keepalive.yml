@@ -1,0 +1,51 @@
+# Proteção de entressafra (R11, card #40; adendo de 2026-12-06 do ADR-0007).
+#
+# Duas vezes por semana, sem commit e sem segredo:
+# - lê uma linha pública do Supabase com a chave `anon`, para o plano gratuito não pausar o projeto por
+#   falta de uso (prazo de uma semana, declarado em docs/architecture/simulator-supabase.md);
+# - pede `enable` dos workflows agendados ativos e reativa os desligados por inatividade (nunca os
+#   desligados à mão), para o GitHub não desativar os agendamentos depois de 60 dias sem commit;
+# - falha a partir de 45 dias sem commit na main, para o aviso chegar antes do prazo.
+#
+# Diferente do que o R11 evitava, este workflow não tem segredo nem `contents: write`: só o GITHUB_TOKEN
+# com `actions: write`, num workflow separado dos que usam o token do football-data.org e a chave do Supabase.
+#
+# Interruptor (variável OFFSEASON_KEEPALIVE): ausente ou `dry-run` (padrão) faz só as leituras e registra
+# o que faria; `on` também chama `enable`; `off` impede o job de começar.
+name: entressafra-keepalive
+
+on:
+  schedule:
+    # Segunda e quinta, 08:23 em Brasília: intervalo máximo de 4 dias, abaixo da semana do Supabase.
+    - cron: "23 11 * * 1,4"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: entressafra-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.OFFSEASON_KEEPALIVE != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Único passo com o GITHUB_TOKEN. A chave `anon` do Supabase é pública (vai no site); fica em variável.
+      - name: Manter Supabase e agendamentos vivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFFSEASON_KEEPALIVE: ${{ vars.OFFSEASON_KEEPALIVE }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: python3 -I infrastructure/scripts/offseason_keepalive.py --summary "$GITHUB_STEP_SUMMARY"

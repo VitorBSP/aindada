@@ -244,3 +244,42 @@ def test_simulator_sync_requires_publish_switch() -> None:
     """O ensaio (workflow_dispatch sem PUBLISH_ENABLED) não escreve no banco do simulador."""
     step = next(step for step in _text(PUBLISH).split("      - name: ") if step.startswith("Simulador — sincronizar"))
     assert "if: vars.PUBLISH_ENABLED == 'true'" in step
+
+
+# --- R11: proteção de entressafra (card #40, adendo de 2026-12-06 do ADR-0007) ----------------------
+
+KEEPALIVE = ACTIVE / "entressafra-keepalive.yml"
+
+
+def test_keepalive_uses_no_secret() -> None:
+    assert "secrets." not in _text(KEEPALIVE)
+
+
+def test_keepalive_has_no_workflow_level_permissions() -> None:
+    assert "\npermissions: {}\n" in _text(KEEPALIVE)
+
+
+def test_keepalive_job_permissions_never_write_contents() -> None:
+    assert "    permissions:\n      contents: read\n      actions: write\n    steps:" in _text(KEEPALIVE)
+
+
+def test_keepalive_runs_at_most_four_days_apart() -> None:
+    """Segunda e quinta: o maior intervalo (quinta → segunda) é de 4 dias, abaixo da semana do Supabase."""
+    assert re.findall(r'cron:\s*"([^"]+)"', _text(KEEPALIVE)) == ["23 11 * * 1,4"]
+
+
+def test_keepalive_requires_switch_not_off_and_main() -> None:
+    job = _text(KEEPALIVE).split("\n  keepalive:\n", 1)[1]
+    assert all(clause in job for clause in ("vars.OFFSEASON_KEEPALIVE != 'off'", "github.ref == 'refs/heads/main'"))
+
+
+def test_keepalive_uses_the_github_token_once() -> None:
+    assert _text(KEEPALIVE).count("github.token") == 1
+
+
+def test_keepalive_runs_script_isolated() -> None:
+    assert "python3 -I infrastructure/scripts/offseason_keepalive.py" in _text(KEEPALIVE)
+
+
+def test_keepalive_never_pushes() -> None:
+    assert re.search(r"git (push|commit)", _text(KEEPALIVE)) is None

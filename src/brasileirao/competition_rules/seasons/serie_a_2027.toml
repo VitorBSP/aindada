@@ -1,0 +1,71 @@
+# ESQUELETO — NÃO É REGULAMENTO. Card #40 (virada de temporada 2027), 2026-12-06.
+#
+# Todo valor que depende do Regulamento Específico da Série A 2027 da CBF está como "PENDENTE_CBF".
+# Nada aqui foi copiado de 2026: formato, pontos, desempate, vagas e rebaixamento podem mudar e só valem
+# depois de lidos no regulamento publicado (URL, data e artigo, como no serie_a_2026.toml).
+# Enquanto houver "PENDENTE_CBF" ou `official = false`, `load_season_rules(2027)` recusa o arquivo
+# (SeasonRulesPendingError). Checklist: docs/project/virada-2027.md.
+
+[status]
+official = false
+reason = "Regulamento Específico da Série A 2027 não publicado ou não lido. O site da CBF é recusado pelo proxy deste ambiente (2026-12-04); a leitura é do dono."
+pending = [
+  "competition.n_clubs",
+  "competition.points_win",
+  "competition.points_draw",
+  "competition.regulation_title",
+  "competition.regulation_url",
+  "competition.regulation_date",
+  "competition.regulation_articles",
+  "tiebreakers",
+  "relegation",
+  "libertadores",
+  "sudamericana",
+  "external",
+  "transition.relegated_from_a",
+  "transition.promoted_from_b",
+  "transition.clubs",
+]
+
+[competition]
+season = 2027
+name = "Campeonato Brasileiro Série A 2027"
+n_clubs = "PENDENTE_CBF"
+points_win = "PENDENTE_CBF"
+points_draw = "PENDENTE_CBF"
+regulation_title = "PENDENTE_CBF"
+regulation_url = "PENDENTE_CBF"
+regulation_date = "PENDENTE_CBF"
+regulation_articles = "PENDENTE_CBF"
+
+[tiebreakers]
+order = "PENDENTE_CBF"
+head_to_head_max_clubs = "PENDENTE_CBF"
+
+[relegation]
+count = "PENDENTE_CBF"
+
+[libertadores]
+league_slots = "PENDENTE_CBF"
+cup_champion_phase = "PENDENTE_CBF"
+cup_runner_up_phase = "PENDENTE_CBF"
+continental_title_phase = "PENDENTE_CBF"
+cup_redirect_policy = "PENDENTE_CBF"
+
+[sudamericana]
+count = "PENDENTE_CBF"
+
+[external]
+# Libertadores, Sul-Americana e Copa do Brasil 2027: preencher na temporada, com fonte e data.
+as_of = "PENDENTE_CBF"
+
+[transition]
+# Quem sai e quem entra vem das regras de 2026, já publicadas, mais as classificações finais de 2026:
+# - Série A 2026, Art. 8º: 4 rebaixados (serie_a_2026.toml, [relegation] count = 4);
+# - Série B 2026, Art. 5º: 2 promovidos diretos; Art. 13: vencedores de 3º x 6º e 4º x 5º
+#   (serie_b_2026.toml, [promotion] e [playoffs]).
+# Conferir com `brasileirao.competition_rules.season_transition` antes de preencher. Nunca preencher de memória.
+from_season = 2026
+relegated_from_a = "PENDENTE_CBF"
+promoted_from_b = "PENDENTE_CBF"
+clubs = "PENDENTE_CBF"

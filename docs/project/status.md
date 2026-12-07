@@ -4704,6 +4704,107 @@ Responsável pelo registro: Agente 00 (integração 01 / 05 / 06 / 08).
   com 100 chamadas/dia não sustenta consulta a cada 30 s; plano pago necessário para uso contínuo). Preços e termos
   vieram de fontes secundárias e precisam ser conferidos nas páginas oficiais antes de contratar.
 
+## Virada 2027 e insumo SHOT/SOG da ESPN (cards #40 e #93, 2026-12-06)
+
+Branch `feat/virada-2027-e-shot-sog`, a partir de `origin/main`. `match_priors.py` e o frontend não foram tocados.
+
+- **O que mudou**
+  - **R11, proteção de entressafra.** Novo `.github/workflows/entressafra-keepalive.yml`, espelhado em
+    `infrastructure/github-workflows/`, e o script `infrastructure/scripts/offseason_keepalive.py`.
+    - O workflow não usa segredo, não tem `contents: write` e nunca religa workflow desligado à mão. Vem em `dry-run`
+      por padrão.
+    - Testes em `tests/unit/test_workflows.py` e `tests/unit/test_offseason_keepalive.py`.
+    - Adendo de 2026-12-06 no ADR-0007, linha R11 em `risks.md` e runbook em `deploy.md`.
+  - **Virada 2027.** Esqueleto `serie_a_2027.toml`: todo valor que depende da CBF está como `PENDENTE_CBF`.
+    - `load_season_rules` passa a recusar temporada pendente (`SeasonRulesPendingError`).
+    - O validador `season_transition.py` calcula rebaixados e promovidos pelas regras de 2026 e confere a lista
+      seguinte.
+    - Testes em `tests/unit/test_season_transition.py`. Checklist em `docs/project/virada-2027.md`.
+  - **#93, insumo de dados.** Coletor de pesquisa `src/brasileirao/data_pipeline/espn_shots.py`, testes em
+    `tests/unit/test_espn_shots.py`, contrato em `docs/data-sources/espn-finalizacoes.md`.
+    - Notebook `notebooks/hipoteses/H004_cobertura_shot_sog_espn.ipynb` e `INDEX.md`.
+    - O bruto (1.993 respostas, todas HTTP 200) fica em `data/raw/espn_shots/`, fora do Git.
+- **Evidência**
+  - Suíte completa: 1.225 passaram, 6 pulados, 1 falha que já existia (`test_supabase_sync`, falta `httpx`).
+  - `ruff check .` limpo; `mypy src` limpo (99 arquivos).
+  - H004 executado de ponta a ponta.
+- **Resultado do H004: `REJEITADA`**, pela regra fixada antes. A leitura por time cobre 88,95% dos jogos de 2025.
+  - A ESPN grava 0 quando falta o boxscore: 84 times-jogo em 2025. O coletor anula esse zero.
+  - A soma por atleta cobre 100%, mas é achado não pré-registrado.
+- **Hosts recusados nesta sessão** (DNS, 2026-12-06, sem nova tentativa): `docs.github.com` e `supabase.com`.
+  - Os prazos de 60 dias (GitHub) e de uma semana (Supabase) continuam "a verificar".
+  - Também não foi verificado se o `enable` renova o prazo do GitHub nem se a leitura com a chave `anon` conta como
+    uso do Supabase.
+- **Limitações**
+  - Os termos da ESPN continuam `[não lido]`.
+  - A lista de clubes de 2027 e as classificações finais de 2026 não estão neste ambiente; V1 a V3 do checklist
+    seguem pendentes.
+- **Próximos responsáveis**
+  - Dono: criar `SUPABASE_ANON_KEY`, conferir uma execução do keepalive em `dry-run` e ligar `on`; ler o regulamento
+    da CBF de 2027 quando sair.
+  - 01: aliases "América Mineiro" → `america-mg` e "Atlético Goianiense" → `atletico-go`.
+  - 02 e 06: decidir sobre a hipótese H005 (soma por atleta, com auditoria contra súmulas) antes do backtest do #93.
+  - 06: revisar o PR.
+
+## H004b: SHOT/SOG pela soma de atletas (card #93, 2026-12-06)
+
+Branch `feat/h004b-shot-sog-atletas`, empilhada sobre `feat/virada-2027-e-shot-sog`, porque o PR #29 ainda não entrou na `main` e é ele que traz o coletor.
+
+- **O que mudou**
+  - `src/brasileirao/data_pipeline/espn_shots.py`:
+    - `ESPN_ALIASES` com "América Mineiro" → `america-mg` e "Atlético Goianiense" → `atletico-go`. O alias só vale se o clube estiver no cadastro.
+    - Novos campos `score`, `athlete_goals` e `athlete_own_goals`, todos nulos quando ausentes.
+  - `tests/unit/test_espn_shots.py`: 24 testes.
+  - `notebooks/hipoteses/H004b_shot_sog_soma_atletas.ipynb` e `INDEX.md`.
+- **Evidência**
+  - H004b executado sobre o mesmo bruto do H004, sem requisição nova.
+  - Veredito `PRECISA_REFINO`: C1, C3, C4 e C5 passam; C2 falha.
+  - O `summary` escreve "Athletico Paranaense" em 2022–2024 e 2026, e o scoreboard escreve "Athletico-PR".
+- **Limitações**
+  - Os termos da ESPN continuam `[não lido]`; o insumo é só de pesquisa local.
+  - Não houve comparação com a súmula (card #141).
+- **Próximo responsável**
+  - Dono: decidir entre alias novo e `club_id` pelo lado do `match_key`.
+  - 06: revisar o PR.
+
+## Alias "Athletico Paranaense" e coletor pré-fechamento da ESPN (cards #93 e #96, 2026-12-06)
+
+Branch `feat/coletor-espn-prefechamento-e-alias`, empilhada sobre `feat/h004b-shot-sog-atletas` (PR #31), porque nem o
+PR #29 nem o #31 entraram na `main` e é deles que vem `espn_shots.py`.
+
+- **O que mudou**
+  - `src/brasileirao/data_pipeline/espn_shots.py`: alias "Athletico Paranaense" → `athletico-pr` (#93).
+  - `src/brasileirao/data_pipeline/espn_prefechamento.py` (#96): `CalendarMatch`, `CaptureSession`, `capture_round` e
+    `write_capture`. Gera `espn_capture_log`, `espn_odds_snapshots` e `espn_lineup_snapshots` conforme o contrato v0.
+    - O vínculo é pelo `match_key` e nunca pelo `event_id`.
+    - `availability_status` vale `pre_close` só quando `captured_at_utc < kickoff_utc` e `timeValid = true`.
+    - `final_close` só em `C4` com jogo encerrado.
+    - Odds ausentes ficam nulas.
+    - Casos `postponed`, `missing_from_source` e `unmapped_team` tratados.
+    - O pacote é imutável e vai para `data/raw/espn_prefechamento/` (fora do Git).
+  - Testes:
+    - `tests/unit/test_espn_shots.py`: 27 testes.
+    - `tests/unit/test_espn_prefechamento.py`: 42 testes sintéticos.
+  - Nenhum workflow criado ou agendado.
+- **Evidência**
+  - `ruff check` e `ruff format --check` limpos no escopo do CI; `mypy` sem erros em 101 arquivos.
+  - `pytest`: 1265 passaram e 6 foram pulados. Ficaram de fora `test_supabase_sync.py` e um teste de `test_cli.py`,
+    porque falta `httpx` neste ambiente (falha anterior a esta branch).
+  - Os 31 nomes de clube da ESPN de 2022–2026 (scoreboard e `summary`) resolvem pelo cadastro; antes havia 1 sem
+    mapeamento.
+  - Smoke local na R38/2026, captura `C4`: 12 requisições, todas com HTTP 200.
+    - 10/10 jogos `listed`, `post_kickoff` e `final_close`.
+    - Odds e escalação presentes; 220 titulares, ou seja, 22 × 10.
+    - O bruto ficou fora do repositório.
+- **Premissas e limitações**
+  - Os termos da ESPN continuam `[não lido]`; o uso é só pesquisa local.
+  - O calendário do smoke veio da própria ESPN (`events.csv` do #93), não do calendário oficial do AInda dá?.
+  - Nenhuma captura real antes do jogo foi feita com este módulo; o teste de Fulham × Everton usou o script do
+    scratchpad.
+- **Próximo responsável**
+  - Dono: ler os termos da ESPN.
+  - 07: workflow agendado, só depois do aceite do 00 e do 06.
+  - 06: revisar o PR.
 ## Calibração e desempenho do modelo, página pública (card #82, 2026-12-06)
 
 - **O que mudou**: rota `#/desempenho` (`apps/web/assets/track-record.js`, novo), com link em "Como calculamos"
