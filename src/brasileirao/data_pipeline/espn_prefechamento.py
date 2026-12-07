@@ -13,6 +13,7 @@ Regras do contrato aplicadas no código:
 
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
 import json
@@ -24,7 +25,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from brasileirao.data_pipeline.clubs import ClubRegistry
+from brasileirao.data_pipeline.clubs import ClubRegistry, load_club_registry
 from brasileirao.data_pipeline.espn_shots import (
     ESPN_SITE,
     FINISHED_STATUSES,
@@ -45,6 +46,7 @@ TRANSIENT_STATUSES = frozenset({408, 429})
 TIMEOUT_STATUS = -1
 REFUSED_STATUS = 0
 DEFAULT_OUTPUT_DIR = Path("data/raw/espn_prefechamento")
+PREDICTIONS_URL = "https://vitorbsp.github.io/aindada/data/api/seasons/2026/predictions.json"
 
 LISTED, POSTPONED, MISSING_FROM_SOURCE, UNMAPPED_TEAM = "listed", "postponed", "missing_from_source", "unmapped_team"
 PRE_CLOSE, POST_KICKOFF = "pre_close", "post_kickoff"
@@ -77,6 +79,7 @@ class CalendarMatch:
     home_club_id: str
     away_club_id: str
     kickoff_utc: datetime
+    round: int | None = None
 
     def __post_init__(self) -> None:
         if self.kickoff_utc.tzinfo is None:
@@ -580,3 +583,162 @@ def write_capture(session: CaptureSession, result: PrefechamentoCapture, output_
     _write_csv(package_dir / "espn_odds_snapshots.csv", OddsSnapshotRow, result.odds_snapshots)
     _write_csv(package_dir / "espn_lineup_snapshots.csv", LineupSnapshotRow, result.lineup_snapshots)
     return package_dir
+
+
+# --- Agenda das capturas (workflow `espn-prefechamento.yml`, card #96) --------------------------------------------
+
+C1_BEFORE_FIRST = timedelta(hours=24)
+C2_BEFORE_FIRST = timedelta(minutes=90)
+C3_BEFORE_MATCH = timedelta(minutes=45)
+C4_AFTER_LAST = timedelta(hours=3)
+DEFAULT_LOOKBACK = timedelta(minutes=60)
+C4_LOOKBACK = timedelta(hours=24)
+CALENDAR_STATUSES = frozenset({"scheduled", "finished", "live", "in_play", "paused"})
+
+
+@dataclass(frozen=True)
+class PlannedCapture:
+    capture_id: str
+    capture_kind: str
+    target_utc: datetime
+    matches: tuple[CalendarMatch, ...]
+
+
+def _round_label(season: int, round_number: int) -> str:
+    return f"{season}-R{round_number:02d}"
+
+
+def plan_captures(
+    calendar: Sequence[CalendarMatch],
+    now: datetime,
+    captured: Iterable[str] = (),
+    lookback: timedelta = DEFAULT_LOOKBACK,
+) -> list[PlannedCapture]:
+    """Capturas devidas agora e ainda não gravadas (contrato v0, seção "Quando capturar").
+
+    Uma captura vale de `target_utc` até `target_utc + lookback`, e as de antes do jogo nunca passam do início dele
+    (C1 e C2: primeiro jogo da rodada; C3: o próprio jogo). Atraso do agendador dentro da janela não perde captura;
+    captura já gravada (`captured`) não se repete. Jogo sem rodada fica de fora.
+    """
+    done = set(captured)
+    rounds: dict[tuple[int, int], list[CalendarMatch]] = {}
+    for match in calendar:
+        if match.round is not None:
+            rounds.setdefault((match.season, match.round), []).append(match)
+    due: list[PlannedCapture] = []
+
+    def consider(
+        capture_id: str, kind: str, target: datetime, deadline: datetime, matches: tuple[CalendarMatch, ...]
+    ) -> None:
+        if capture_id not in done and target <= now < deadline:
+            due.append(PlannedCapture(capture_id, kind, target, matches))
+
+    for (season, round_number), matches in sorted(rounds.items()):
+        ordered = tuple(sorted(matches, key=lambda match: match.kickoff_utc))
+        first, last = ordered[0].kickoff_utc, ordered[-1].kickoff_utc
+        label = _round_label(season, round_number)
+        for kind, target in (("C1", first - C1_BEFORE_FIRST), ("C2", first - C2_BEFORE_FIRST)):
+            consider(f"{label}-{kind}", kind, target, min(target + lookback, first), ordered)
+        for match in ordered:
+            target = match.kickoff_utc - C3_BEFORE_MATCH
+            capture_id = f"{label}-C3-{match.home_club_id}-{match.away_club_id}"
+            consider(capture_id, "C3", target, min(target + lookback, match.kickoff_utc), (match,))
+        target = last + C4_AFTER_LAST
+        consider(f"{label}-C4", "C4", target, target + C4_LOOKBACK, ordered)
+    return sorted(due, key=lambda capture: (capture.target_utc, capture.capture_id))
+
+
+def calendar_from_predictions(payload: Mapping[str, Any]) -> list[CalendarMatch]:
+    """Calendário a partir do `predictions.json` publicado: rodada, clubes e `kickoff_utc` confirmado.
+
+    Jogo sem horário confirmado ou adiado sem data nova fica de fora: não há instante para agendar.
+    """
+    season = int(payload["season"])
+    calendar = []
+    for match in payload.get("matches") or []:
+        kickoff = parse_utc(match.get("kickoff_utc"))
+        if kickoff is None or str(match.get("status", "")).lower() not in CALENDAR_STATUSES:
+            continue
+        round_number = match.get("round")
+        calendar.append(
+            CalendarMatch(
+                season=season,
+                home_club_id=str(match["home_id"]),
+                away_club_id=str(match["away_id"]),
+                kickoff_utc=kickoff,
+                round=int(round_number) if round_number is not None else None,
+            )
+        )
+    return calendar
+
+
+def captured_ids(store_dir: Path) -> set[str]:
+    """Capturas já gravadas no destino (uma pasta por `capture_id`)."""
+    return {path.name for path in store_dir.iterdir() if path.is_dir()} if store_dir.exists() else set()
+
+
+def _read_predictions(location: str, fetch: Fetcher = urllib_fetch) -> Any:
+    if location.startswith("https://"):
+        status, raw = fetch(location)
+        if status != 200 or not raw:
+            raise RuntimeError(f"predictions.json indisponível (HTTP {status})")
+        return json.loads(raw)
+    return json.loads(Path(location).read_text(encoding="utf-8"))
+
+
+def _parse_now(text: str | None) -> datetime:
+    if not text:
+        return _now()
+    moment = parse_utc(text)
+    if moment is None:
+        raise ValueError(f"--now inválido: {text}")
+    return moment
+
+
+def run(arguments: argparse.Namespace) -> list[str]:
+    """Planeja e, fora do `--dry-run`, captura e grava. Devolve linhas de resumo sem nenhum valor de odds."""
+    now = _parse_now(arguments.now)
+    store = Path(arguments.store)
+    calendar = calendar_from_predictions(_read_predictions(arguments.predictions))
+    planned = plan_captures(calendar, now, captured_ids(store), timedelta(minutes=arguments.lookback_minutes))
+    lines = [f"agora: {_format_utc(now)}; jogos no calendário: {len(calendar)}; capturas devidas: {len(planned)}"]
+    if not planned:
+        return lines
+    registry = None if arguments.dry_run else load_club_registry()
+    for capture in planned:
+        if arguments.dry_run:
+            lines.append(f"- {capture.capture_id} ({len(capture.matches)} jogo(s)): só planejada (dry-run)")
+            continue
+        session = CaptureSession(capture.capture_id, capture.capture_kind)
+        result = capture_round(session, capture.matches, registry)
+        write_capture(session, result, store)
+        failures = sum(1 for entry in result.capture_log if entry.error)
+        statuses = sorted({row.status for row in result.odds_snapshots})
+        lines.append(
+            f"- {capture.capture_id}: {len(result.capture_log)} requisições ({failures} com erro), "
+            f"{len(result.odds_snapshots)} linhas de jogo ({', '.join(statuses)}), "
+            f"{len(result.lineup_snapshots)} linhas de escalação"
+        )
+    return lines
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Capturas pré-fechamento da ESPN devidas agora (card #96).")
+    parser.add_argument("--predictions", default=PREDICTIONS_URL, help="predictions.json publicado (URL ou arquivo)")
+    parser.add_argument("--store", default=str(DEFAULT_OUTPUT_DIR), help="destino privado, uma pasta por captura")
+    parser.add_argument("--now", help="instante de referência em UTC (testes); padrão: agora")
+    parser.add_argument("--lookback-minutes", type=int, default=int(DEFAULT_LOOKBACK.total_seconds() // 60))
+    parser.add_argument("--dry-run", action="store_true", help="só planeja: nenhuma requisição à ESPN")
+    parser.add_argument("--summary", help="arquivo para acrescentar o resumo (GITHUB_STEP_SUMMARY)")
+    arguments = parser.parse_args(argv)
+    lines = run(arguments)
+    text = "\n".join(lines)
+    print(text)
+    if arguments.summary:
+        with Path(arguments.summary).open("a", encoding="utf-8") as handle:
+            handle.write("## ESPN pré-fechamento\n\n" + text + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
