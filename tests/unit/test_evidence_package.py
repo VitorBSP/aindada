@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -183,12 +184,39 @@ def test_generator_is_reproducible_and_records_the_comparison(
     tmp_path: Path, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
 ) -> None:
     inputs = _bridge_inputs(tmp_path / "w", synthetic_matches, synthetic_registry)
-    first, _ = generate_match_priors_package(tmp_path / "ponte", "serie_a", SEASONS, "full", inputs, None, None, "v1")
+    moment = datetime(2099, 1, 1, tzinfo=UTC)
+    first, _ = generate_match_priors_package(
+        tmp_path / "ponte", "serie_a", SEASONS, "full", inputs, None, None, "v1", moment
+    )
     _, manifest = generate_match_priors_package(
-        tmp_path / "ponte", "serie_a", SEASONS, "full", inputs, first, None, "v2"
+        tmp_path / "ponte", "serie_a", SEASONS, "full", inputs, first, None, "v2", moment
     )
     assert manifest["comparison_with_reference"]["status"] == "identical"
     assert read_manifest(first)["tables"][0]["sha256"] == manifest["tables"][0]["sha256"]
+
+
+def test_generation_instant_alone_is_not_drift(
+    tmp_path: Path, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
+) -> None:
+    """Schema 1.3 grava o instante da geração em cada linha; gerar de novo em outro instante não é deriva."""
+    inputs = _bridge_inputs(tmp_path / "w", synthetic_matches, synthetic_registry)
+    first, _ = generate_match_priors_package(
+        tmp_path / "ponte", "serie_a", SEASONS, "full", inputs, None, None, "v1", datetime(2099, 1, 1, tzinfo=UTC)
+    )
+    _, manifest = generate_match_priors_package(
+        tmp_path / "ponte", "serie_a", SEASONS, "full", inputs, first, None, "v2", datetime(2099, 1, 2, tzinfo=UTC)
+    )
+    comparison = manifest["comparison_with_reference"]
+    assert (comparison["status"], list(comparison["run_metadata_changes"])) == (
+        "identical",
+        ["prediction_generated_at_utc"],
+    )
+
+
+def test_run_metadata_column_must_be_declared_to_be_ignored() -> None:
+    reference = pd.DataFrame({"match_id": ["a"], "generated_at": ["t1"]})
+    candidate = pd.DataFrame({"match_id": ["a"], "generated_at": ["t2"]})
+    assert compare_frames(reference, candidate, ["match_id"]).status == "drift"
 
 
 def test_generator_manifest_keeps_the_export_provenance(

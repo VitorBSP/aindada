@@ -39,6 +39,8 @@ from brasileirao.provenance import read_composition
 
 TABLE_NAME = "match_priors"
 KEY_COLUMNS = ("match_id",)
+# Schema 1.3: instante real da geração, igual em todas as linhas; muda a cada execução por desenho.
+RUN_METADATA_COLUMNS = ("prediction_generated_at_utc",)
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,12 @@ class BridgeInputs:
     silver_dir: Path
     clubs_path: Path = PATHS.clubs_reference
     training: ModelTrainingConfig | None = None
+    backtest_report_path: Path | None = None
+
+    @property
+    def backtest_report(self) -> Path:
+        """Relatório do backtest que escolheu os parâmetros (schema 1.3); por padrão, ao lado do `model_config`."""
+        return self.backtest_report_path or self.model_config_path.with_name("backtest_report.json")
 
 
 def generate_match_priors_package(
@@ -73,7 +81,7 @@ def generate_match_priors_package(
     prior_inputs = PriorInputs(
         inputs.matches_data, inputs.registry, inputs.model_config, inputs.training or ModelTrainingConfig()
     )
-    frame = canonical_frame(build_match_priors(prior_inputs, seasons, competition), KEY_COLUMNS)
+    frame = canonical_frame(build_match_priors(prior_inputs, seasons, competition, moment), KEY_COLUMNS)
     summary = validate_match_priors(frame, expected_per_season)
     export_manifest = build_manifest(
         frame,
@@ -87,11 +95,14 @@ def generate_match_priors_package(
         inputs.model_config_path,
         inputs.clubs_path,
         moment,
+        inputs.backtest_report,
     )
     comparison: dict[str, Any] | None = None
     if reference is not None:
         reference_manifest = read_manifest(reference)
-        result = compare_frames(read_table(reference, TABLE_NAME), frame, KEY_COLUMNS, TABLE_NAME, noise_tolerance)
+        result = compare_frames(
+            read_table(reference, TABLE_NAME), frame, KEY_COLUMNS, TABLE_NAME, noise_tolerance, RUN_METADATA_COLUMNS
+        )
         comparison = {"reference_package_id": reference_manifest["package_id"], **result.as_dict()}
     identifier = package_id or package_id_for(
         "aindada", TABLE_NAME, COMPETITION_IDS[competition], seasons, scope, moment
@@ -113,7 +124,7 @@ def generate_match_priors_package(
     return write_evidence_package(
         root,
         identifier,
-        [EvidenceTable(TABLE_NAME, frame, KEY_COLUMNS)],
+        [EvidenceTable(TABLE_NAME, frame, KEY_COLUMNS, RUN_METADATA_COLUMNS)],
         metadata,
         created_at=moment,
         noise_tolerance=noise_tolerance,

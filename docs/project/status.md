@@ -5135,3 +5135,23 @@ Branch `feat/externos-2026-e-pacote-b2b`, a partir da `main`.
   - 06: revisar.
   - 08: revisar os textos.
   - 00: decidir o merge.
+
+## Integração da `plan/fase-0-entressafra` na `main` (2026-12-07)
+
+A branch foi atualizada com `origin/main` por merge. Os conflitos ficaram só em `docs/project/status.md` e em `notebooks/hipoteses/INDEX.md`:
+
+- **`status.md`:** as seções dos dois lados foram mantidas, em ordem cronológica.
+- **`INDEX.md`:** valeu a versão da `main`, com a linha detalhada do H001. Os notebooks H001, H002, H003, H003b, H004 e H004b ficam no mesmo índice.
+
+- **Atrito entre o schema 1.3 de `export-match-priors` e a ponte (#139), corrigido**
+  - `bridge_package.py` chamava `build_manifest` sem `backtest_report_path`, argumento que o 1.3 exige. Agora ele vem de `BridgeInputs.backtest_report_path`. Quando o campo falta, usa o `backtest_report.json` ao lado do `model_config`, como no CLI de priors.
+  - A ponte não repassava o próprio instante a `build_match_priors`. O manifesto e as linhas de `prediction_generated_at_utc` podiam divergir.
+  - `prediction_generated_at_utc` muda a cada execução, por desenho do 1.3. Com isso, a comparação acusava `drift` entre duas gerações iguais. A coluna passou a ser declarada como metadado de execução (`EvidenceTable.run_metadata_columns`, registrada no manifesto da tabela):
+    - não entra no status;
+    - é contada em `run_metadata_changes`;
+    - uma coluna não declarada continua dando `drift`.
+  - O teste de reprodutibilidade agora fixa o instante de geração, porque o SHA-256 da tabela inclui essa coluna. Há 2 testes novos.
+- **Evidência:**
+  - `ruff` e `mypy` sem erros.
+  - `pytest tests/unit/test_match_priors.py tests/unit/test_evidence_package.py`: 66 passaram.
+- **Próximo responsável:** o 06 revisa o PR, e o CI oficial roda no PR.
