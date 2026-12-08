@@ -98,3 +98,18 @@ aconteceu). O backtest mede o modelo, mas não o produto publicado. A ressalva d
 3. 07: repositório privado, token restrito, passo no `publish-site.yml`, ensaio com `PUBLISH_ENABLED` desligado.
 4. 02: execução do sombra (configuração separada, sem tocar no publicado).
 5. 06: auditoria do primeiro ensaio e da primeira rodada real.
+
+## Adendo (2026-12-08): Variante C do H011 no ao vivo, atrás de flag
+
+- **Contexto**: o H011 (PR #56, card cerebro-operacao#89) aprovou a Variante C para os gols que faltam no ao vivo:
+  curva empírica de ritmo (0,554 restante no intervalo) e efeito do saldo de expulsões (0,686× / 1,559×). Teste:
+  Δ 1X2 −0,0044 e Δ placar restante −0,0087, com IC 95% inteiro negativo.
+- **Decisão**: a Variante C entra no código como modelo sombra, desligada por padrão. `apps/web/assets/live-model.js`
+  (espelho em `src/brasileirao/live_model.py`) só aplica a C com `?modelo-ao-vivo=h011c` no endereço ou
+  `window.AINDA_DA_LIVE_MODEL = "h011c"`. Sem a flag, a conta do navegador continua idêntica à anterior.
+- **Expulsões**: o scoreboard da ESPN traz `details[].redCard` (conferido em 2026-12-08 em jogos da Série A e da
+  LaLiga). O monitor lê as contagens por lado; elas só vão ao banco com `LIVE_WRITE_RED_CARDS=1`, depois da migração
+  `0011_live_red_cards.sql`. Sem o dado (coluna ausente, linha antiga, outra fonte), a página conta 0 expulsões, e a
+  C vira a Variante A (só a curva).
+- **Para virar padrão**: decisão dos Agentes 00 e 05 (e do dono) depois de comparar a C com a conta atual em jogos
+  reais, com o registro prospectivo deste ADR.

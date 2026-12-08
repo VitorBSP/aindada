@@ -179,9 +179,14 @@
   function liveDistribution(match, row) {
     const rates = expectedGoals(match);
     if (!rates) return null;
+    // live-model.js decide a variante (flag; padrão "atual", igual à conta abaixo). Sem ele, a conta linear de sempre.
+    const model = root.AIndaDaLiveModel;
     const fraction = remainingFraction(liveMinute(row));
-    const homeExtra = poissonPmf(rates[0] * fraction, MAX_EXTRA_GOALS);
-    const awayExtra = poissonPmf(rates[1] * fraction, MAX_EXTRA_GOALS);
+    const left = model
+      ? model.remainingRates(rates[0], rates[1], { minute: liveMinute(row), status: row.status, redsHome: row.home_red_cards, redsAway: row.away_red_cards })
+      : { home: rates[0] * fraction, away: rates[1] * fraction };
+    const homeExtra = poissonPmf(left.home, MAX_EXTRA_GOALS);
+    const awayExtra = poissonPmf(left.away, MAX_EXTRA_GOALS);
     const cells = [];
     let total = 0;
     homeExtra.forEach((homeProbability, home) =>
@@ -279,6 +284,8 @@
           homeGoals = null,
           awayGoals = null,
           minute = null,
+          homeReds = null,
+          awayReds = null,
           official = false;
         if (match.status === "finished") {
           state = "finished";
@@ -290,6 +297,9 @@
           homeGoals = row.home_goals;
           awayGoals = row.away_goals;
           minute = row.status === "live" ? clockMinute(row, now) : Number.isInteger(row.minute) ? row.minute : null;
+          // Expulsões (migração 0011): opcionais; ausentes ficam null e a conta trata como 0.
+          homeReds = Number.isInteger(row.home_red_cards) ? row.home_red_cards : null;
+          awayReds = Number.isInteger(row.away_red_cards) ? row.away_red_cards : null;
         }
         const stale = Boolean(row) && LIVE_STATUSES.has(state) && isStaleRow(row, now);
         roundMatches.push({
@@ -298,6 +308,8 @@
           homeGoals,
           awayGoals,
           minute,
+          homeReds,
+          awayReds,
           official,
           stale,
           updatedAt: row ? row.updated_at : null,
@@ -375,6 +387,8 @@
             minute: item.minute,
             home_goals: item.homeGoals,
             away_goals: item.awayGoals,
+            home_red_cards: item.homeReds,
+            away_red_cards: item.awayReds,
           })
         : preMatchDistribution(item.match);
       if (distribution) draws.push({ match: item.match, distribution });
@@ -608,7 +622,7 @@
   async function fetchLiveRows(season) {
     const { supabaseUrl, supabaseAnonKey } = config();
     if (!supabaseUrl || !supabaseAnonKey) throw new Error("sem servidor");
-    const url = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/live_round_scores?season=eq.${encodeURIComponent(season)}&competition=eq.serie-a&select=season,round,match_id,home_goals,away_goals,minute,status,updated_at`;
+    const url = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/live_round_scores?season=eq.${encodeURIComponent(season)}&competition=eq.serie-a&select=*`;
     const response = await fetch(url, {
       cache: "no-store",
       headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}`, Accept: "application/json" },
@@ -1407,6 +1421,8 @@
               minute: item.minute,
               home_goals: item.homeGoals,
               away_goals: item.awayGoals,
+              home_red_cards: item.homeReds,
+              away_red_cards: item.awayReds,
             })
           : preMatchDistribution(match);
         if (distribution) {

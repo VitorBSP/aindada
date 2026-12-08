@@ -5282,3 +5282,21 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
   - 06: conferir os números contra `validation.md` e os ADRs.
   - 08: revisar os textos.
   - 00: decidir o merge.
+
+## H011 Variante C no ao vivo, atrás de flag (card cerebro-operacao#89, 2026-12-08)
+
+- **Feed**: o scoreboard da ESPN traz as expulsões em `details[]` (`redCard: true` e o time); conferido em jogos da
+  Série A (29/11 e 02/12) e da LaLiga (06/12), inclusive um vermelho de cada lado no mesmo jogo. Nenhuma requisição nova.
+- **O que mudou**:
+  - `scripts/update_live_scores.py`: `LiveScore.home_red_cards`/`away_red_cards` opcionais; `espn_red_cards` conta por
+    lado (None sem `details`); gravação só com `LIVE_WRITE_RED_CARDS=1`; sem a variável a linha é a mesma de antes.
+  - `infrastructure/supabase/migrations/0011_live_red_cards.sql` (**não aplicada**; SHA-256
+    `3e63e4279eb2d07d6a9ddc087fe2df8fe4bb6811fa687908c7743fb37d388b72`): duas colunas opcionais, sem padrão (NULL).
+  - `apps/web/assets/live-model.js` (novo) e `src/brasileirao/live_model.py` (espelho): conta atual e Variante C;
+    `live-round.js` e `league-live.js` usam o módulo e leem as expulsões; a busca no Supabase passou a `select=*`
+    (funciona com ou sem as colunas novas). Flag `?modelo-ao-vivo=h011c`; padrão `atual`.
+- **Evidência**: `node --test tests/js/*.test.js` e `pytest -q` (números no PR); migração 0011 num PostgreSQL 16 local
+  sobre a 0007 e a 0009: idempotente, linhas antigas ficam NULL, gravação antiga continua, só um lado ou negativo são
+  recusados, `anon` lê e não escreve.
+- **Limitação**: a curva por minuto do estudo só foi publicada nos pontos 15/30/45/60/75; entre eles (e de 75 a 95,
+  com piso 0,01) a interpolação é linear. A curva completa exige rodar o ajuste com os `summary` em cache.
