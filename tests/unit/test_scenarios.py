@@ -36,7 +36,8 @@ def test_cup_champion_and_runner_up_come_from_different_semifinals(rules_2026: S
 
 def test_foreign_champion_maps_to_none(rules_2026: SeasonRules) -> None:
     open_external = replace(rules_2026.external, libertadores_champion="")
-    champions = {s.outcome.libertadores_champion for s in enumerate_external_scenarios(replace(rules_2026, external=open_external))}
+    open_rules = replace(rules_2026, external=open_external)
+    champions = {s.outcome.libertadores_champion for s in enumerate_external_scenarios(open_rules)}
     assert champions == {"palmeiras", None}
 
 
