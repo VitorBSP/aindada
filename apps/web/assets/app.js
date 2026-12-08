@@ -647,6 +647,10 @@
     </section>`;
   }
 
+  function magicNumbersCard() {
+    return window.AIndaDaMagicNumbers ? window.AIndaDaMagicNumbers.render(state.snapshot) : "";
+  }
+
   function bindHome() {
     main.querySelectorAll("[data-open-teams]").forEach((button) => button.addEventListener("click", openTeamSheet));
   }
@@ -684,7 +688,7 @@
     const team = teamById(favoriteClub());
     if (!team) {
       const raceId = RACES[requested] ? requested : featuredRace().id;
-      main.innerHTML = `<h1 class="visually-hidden">Início</h1><div id="decisive-banner" hidden></div><div class="home-v43-empty">${emptyTeamCard()}${homeMatches()}${disputesCard(raceId)}</div>`;
+      main.innerHTML = `<h1 class="visually-hidden">Início</h1><div id="decisive-banner" hidden></div><div class="home-v43-empty">${emptyTeamCard()}${homeMatches()}${disputesCard(raceId)}${magicNumbersCard()}</div>`;
       renderDecisiveBanner();
       bindHome();
       return;
@@ -701,7 +705,7 @@
       <div class="home-v43${nextBlock ? "" : " no-next"}">
         ${teamHero(team, raceId, next, ctaHtml)}
         ${nextBlock}
-        <div class="home-pc-left">${impactBlock}<div class="home-pc-disputes">${disputesCard(raceId)}</div></div>
+        <div class="home-pc-left">${impactBlock}<div class="home-pc-disputes">${disputesCard(raceId)}</div>${magicNumbersCard()}</div>
         <a class="btn-primary yt-cta home-cta" href="#/simular">Simular jogos ${article} ${escapeHtml(team.name)}</a>
         ${matchesBlock}
       </div>`;
