@@ -242,6 +242,8 @@
           <tr><th scope="row" class="left">H002: Elo unificado Série A + B</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Herdar a força da Série B piorou a previsão dos recém-chegados na validação.</td></tr>
           <tr><th scope="row" class="left">H006b: calendário de copas</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">O efeito do descanso piorou o 1X2 na validação e sumiu no teste.</td></tr>
           <tr><th scope="row" class="left">H007: mando variável</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Nenhuma das 21 variantes ganhou mais de 0,001 na validação.</td></tr>
+          <tr><th scope="row" class="left">H008: Kalman em PL, LaLiga e Série B e somado aos ratings dinâmicos na Série A</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">Na Série A, Kalman e ratings dinâmicos somam a incerteza duas vezes (cobertura de 94,4% num intervalo de 90% na validação); nas outras ligas, a diferença entre sementes foi do tamanho do efeito.</td></tr>
+          <tr><th scope="row" class="left">H010b: xG próprio a partir dos chutes da ESPN</th><td class="left"><span class="md-chip is-out">Descartada</span></td><td class="left">O modelo de chute é bom (86.874 finalizações, AUC 0,828), mas como dado pré-jogo não bateu o SOG (3, 8) na validação (2020–21) nem teve IC 95% significativo no teste (2022–25).</td></tr>
         </tbody>
       </table></div>
       <p class="note">Detalhes, números e notebooks: <a href="https://github.com/VitorBSP/aindada/blob/main/docs/methodology/validation.md">validation.md</a>

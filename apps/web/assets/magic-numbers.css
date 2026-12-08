@@ -1,0 +1,16 @@
+/* Card "Número mágico da temporada" (card 124 do kanban). Só tokens de styles.css (DESIGN.md). */
+.magic-numbers { display: grid; gap: 8px; min-width: 0; }
+.magic-numbers .block-head { margin: 0; }
+.magic-lede { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
+.magic-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+.magic-table th, .magic-table td { padding: 7px 4px; border-bottom: 1px solid var(--rule); text-align: right; vertical-align: baseline; }
+.magic-table thead th { position: static; background: transparent; font-size: 12px; font-weight: 650; color: var(--ink-faint); }
+.magic-table th:first-child { width: 50%; text-align: left; padding-left: 0; }
+.magic-table tbody th { position: static; background: transparent; font-weight: 600; color: var(--ink); white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.magic-table td { font-weight: 700; color: var(--ink); }
+.magic-table td:last-child { padding-right: 0; }
+.magic-table tbody tr:last-child > * { border-bottom: 0; }
+
+@media (min-width: 900px) {
+  .home-block.magic-numbers { max-width: 620px; }
+}
