@@ -71,9 +71,17 @@ test("page lists the production parameters", () => {
   assert.ok(values.every((value) => html.includes(value)));
 });
 test("page lists what entered and what was discarded", () => {
-  const ideas = ["Elo + ataque/defesa", "goal_dispersion", "Kalman H003b", "SOG H005b", "Forma recente", "Dixon-Coles", "Inflação de empates", "strength_sd", "Ratings dinâmicos", "H002", "H006b", "H007"];
+  const ideas = ["Elo + ataque/defesa", "goal_dispersion", "Kalman H003b", "SOG H005b", "Forma recente", "Dixon-Coles", "Inflação de empates", "strength_sd", "Ratings dinâmicos", "H002", "H006b", "H007", "H008", "H010b"];
   assert.ok(ideas.every((idea) => html.includes(idea)));
 });
+test("H008 and H010b are listed as discarded", () => {
+  const rows = ["H008", "H010b"].map((id) => html.split("\n").find((line) => line.includes(`>${id}:`)) || "");
+  assert.ok(rows.every((row) => row.includes('md-chip is-out">Descartada')));
+});
+test("H008 row states the double-counted uncertainty in Série A", () =>
+  assert.match(html, /H008[^\n]*somam a incerteza duas vezes \(cobertura de 94,4%/));
+test("H010b row states the shot model numbers and the SOG (3, 8) baseline", () =>
+  assert.match(html, /H010b[^\n]*86\.874 finalizações, AUC 0,828[^\n]*SOG \(3, 8\) na validação \(2020–21\)[^\n]*teste \(2022–25\)/));
 test("page covers the other competitions", () =>
   assert.ok(["Série B", "Premier League e LaLiga", "Champions League", "Mundial de LoL", "elo_only"].every((name) => html.includes(name))));
 test("illustrative example is labeled as such", () => assert.match(html, /Ilustrativo: os gols esperados abaixo são escolhidos por você/));
