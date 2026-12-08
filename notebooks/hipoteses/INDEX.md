@@ -138,6 +138,77 @@ pesquisa não entram nos notebooks (decisão B1).
   - a conversão entre as duas escalas de coordenadas, nem o lado do campo (se x muda com o tempo de jogo);
   - a qualidade de um xG treinado com esses dados contra o `SOG (3, 8)` atual: isso é a próxima hipótese;
   - o custo de coletar as 380 partidas por temporada de 2018 a 2026 (cerca de 3.400 requisições espaçadas).
+| H010a | Dataset de finalizações do `commentary` da ESPN (bra.1, 2018–2026) para xG próprio: extração, normalização das coordenadas e conferência com o boxscore e com o placar oficial | sem card (pedido do dono, 2026-12-08; sequência do H009) | **APROVADO**: 86.874 finalizações em 3.419 jogos (100% com `summary`); commentary ÷ boxscore de 0,938 a 0,990; gols = placar oficial em 98,9% a 100% dos jogos por temporada; distância mediana por zona igual nas duas escalas (diferença ≤ 0,7 m); nenhuma troca de lado entre os tempos | [`H010a_dataset_chutes_xg_espn.ipynb`](H010a_dataset_chutes_xg_espn.ipynb) |
+
+## H010a — Dataset de finalizações da ESPN para xG próprio (2026-12-08)
+
+- **Coleta**:
+  - Antes de baixar: 1.960 dos 3.419 jogos encerrados de 2018–2026 já estavam no cache (2022–2026 completos, mais 60
+    de 2018–2021).
+  - Novas: 1.459 requisições espaçadas (1,2 s), uma por jogo, todas com HTTP 200; nenhuma recusa.
+  - O log da primeira execução foi perdido em 77 requisições: elas foram registradas pelo horário e pelo hash do
+    arquivo (`captures_h010a.csv`, fora do Git).
+- **Tabelas** (fora do Git, em `data/raw/espn_shots/tables/`):
+  - `shots_commentary_2018_2026.parquet`: 86.874 finalizações, SHA-256 `b90ea1b0…`. Colunas: `season`, `match_key`,
+    `event_id`, `period`, `minute`, `team_side`, `is_goal`, `shot_type`, `zone`, `inside_box`, `body_part`, `origin`,
+    `is_penalty`, `has_assist`, `raw_x`, `raw_y`, `coord_scale`, `norm_x`, `norm_y`, `distance_to_goal` (m) e
+    `shot_angle` (graus).
+  - `games_commentary_2018_2026.parquet`: por jogo, a contagem do commentary, do boxscore e o placar oficial,
+    SHA-256 `d9bdbf2e…`.
+  - Gol contra fica fora da tabela de finalizações e só entra na conferência dos gols.
+- **Coordenadas**:
+  - A troca de escala aconteceu em **31/05/2026**. A escala 0–1 vai de 28/01 a 31/05 (4.531 finalizações); a 0–100,
+    de 31/05 a 03/12 (6.009). As temporadas de 2018 a 2025 estão todas em 0–1.
+  - Conversão validada: `norm_x = 100 − 50·x₀₋₁` e `norm_y = 100 − 100·y₀₋₁`. O y da escala 0–1 é espelhado.
+    - Lado do texto "left": mediana de `norm_y` 67,3 (0–1) e 67,2 (0–100). Lado "right": 33,0 e 32,7.
+    - Distância mediana por zona: diferença de 0,0 m (pênalti) a 0,7 m (longa distância).
+  - O lado do campo **não muda** entre os tempos. As coordenadas já vêm no sentido do ataque: só 0,11% a 0,12% das
+    finalizações ficam no campo de defesa, contra 0% na escala 0–1.
+  - Distância e ângulo usam campo de 105 × 68 m e gol de 7,32 m. O pênalti fica a 12,08 m, e não a 11 m: a escala x
+    da Opta não é métrica.
+- **Conferência por jogo** (taxas por temporada):
+
+| Temporada | Finalizações/jogo | Commentary ÷ boxscore | Jogos com razão < 0,8 | Gols = placar oficial | Com coordenadas |
+|---|---|---|---|---|---|
+| 2018 | 23,7 | 0,938 | 32 | 99,7% | 95,0% |
+| 2019 | 26,2 | 0,964 | 1 | 98,9% | 100,0% |
+| 2020 | 24,5 | 0,964 | 1 | 100,0% | 100,0% |
+| 2021 | 24,2 | 0,956 | 4 | 99,7% | 96,9% |
+| 2022 | 25,8 | 0,968 | 0 | 99,7% | 96,4% |
+| 2023 | 25,5 | 0,961 | 1 | 100,0% | 96,2% |
+| 2024 | 25,7 | 0,966 | 2 | 100,0% | 96,7% |
+| 2025 | 25,3 | 0,972 | 0 | 99,7% | 97,9% |
+| 2026 | 27,8 | 0,990 | 0 | 100,0% | 99,6% |
+
+  - 8 jogos têm gols diferentes do placar oficial. Em 3, faltam gols no commentary; em 5, sobram (4 deles em 2019,
+    provável gol anulado pelo VAR e registrado como gol, hipótese não conferida).
+  - O placar da ESPN é igual ao oficial nos 3.419 jogos.
+  - O `commentary` registra de 1% a 6% menos finalizações que o boxscore em todas as temporadas.
+- **Veredito**: **APROVADO** pelo critério pré-registrado no commit `269103f`, antes das tabelas finais. Os 5 itens
+  passam.
+- **Para o H010b (treino do xG)**:
+  1. Excluir ou marcar os 8 jogos com gols divergentes e os jogos com commentary ÷ boxscore < 0,8 (32 em 2018).
+  2. O vocabulário da Opta muda ao longo dos anos. `Goal - Volley` só aparece a partir de 2020. A falta direta cai de
+     111 (2018) para cerca de 40 (2019–2024) e sobe para cerca de 150 em 2025–2026. Usar `is_goal` como alvo e não
+     usar `shot_type` como feature.
+  3. 1% a 5% das finalizações não têm coordenadas (2018, 2021–2025). Para elas, a zona do texto serve de fallback.
+  4. O treino só usa finalizações de jogos anteriores à data prevista. O xG entra no modelo como média móvel
+     pré-jogo.
+- **O que assumi**:
+  - que o placar da base de pesquisa (`brasileirao_dataset@c12621a`) é o placar oficial;
+  - que o boxscore somado por atleta (H004b) é a referência de finalizações. O commentary fica sempre um pouco
+    abaixo dele; não sei qual dos dois está certo lance a lance;
+  - que "following a corner" e "set piece" descrevem a origem da jogada, mesmo quando aparecem na assistência ("with a
+    cross following a corner");
+  - que um campo de 105 × 68 m serve para converter as coordenadas em metros.
+- **O que não chequei**:
+  - a conferência lance a lance contra outra fonte de eventos (não há fonte livre e aberta para isso);
+  - por que o commentary tem menos finalizações que o boxscore (lances sem texto? chutes bloqueados contados de forma
+    diferente?);
+  - os 8 jogos com gols divergentes, um a um;
+  - o único jogo com as duas escalas no mesmo `summary` (conferido depois da execução: 1 jogo). A conversão vale por
+    finalização, então ele fica correto, mas a causa não foi vista.
+  - termos da ESPN `[não lido]`; vale a decisão do dono de 2026-12-07.
 
 ## H002 — Elo unificado Série A + Série B (2026-12-05)
 
