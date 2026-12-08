@@ -553,3 +553,75 @@ pesquisa não entram nos notebooks (decisão B1).
   - o Kalman somado à força global atual das ligas;
   - mais simulações, mais sementes ou todas as rodadas nas ligas (o ruído domina);
   - o custo de execução no runner do Actions.
+| H011 | Modo ao vivo: ritmo de gols por minuto (A), fator do cartão vermelho (B) e os dois juntos (C) contra o modelo atual do navegador (Poisson × (95 − m)/95, sem expulsão), com os `keyEvents` da ESPN em cache (2018–2026) | [cerebro-operacao#89](https://github.com/VitorBSP/cerebro-operacao/issues/89) | **APROVADA (A, B e C); recomendada C**. Teste 2022–2025, média dos checkpoints 15/30/45/60/75: Δ 1X2 −0,0044 (IC 95% −0,0081 a −0,0010) e placar restante −0,0087 (IC −0,0145 a −0,0031). Com um a menos, o time faz 0,69 da taxa e o adversário 1,56 | [`H011_ao_vivo_vermelho_e_ritmo.ipynb`](H011_ao_vivo_vermelho_e_ritmo.ipynb) |
+
+## H011 — Modo ao vivo: ritmo de gols e cartão vermelho (2026-12-08)
+
+- **Pré-registro:** commit `e9c8a76`, com o notebook ainda não executado e o código em `h011_ao_vivo.py`. Fontes:
+  - `keyEvents` de 3.419 `summary` da ESPN já em cache, sem nenhuma requisição nova;
+  - λ pré-jogo do modelo de produção sem SOG, em walk-forward, igual à produção (diferença 0,0);
+  - gold `brasileirao_dataset@c12621a`.
+- **Desvio de fonte:** o card previa a base do Kaggle (cartões 2014–2024). O Kaggle está bloqueado na rede, e o pedido
+  do dono trocou a fonte pela ESPN.
+- **Desvio de janela:** os eventos começam em 2018, então 2018 só serve de treino. Validação 2019–2021, teste
+  2022–2025, 2026 à parte.
+- **Dados:** 8.310 gols e 935 vermelhos. 3.389 jogos são utilizáveis.
+  - Os 30 restantes têm gols dos eventos diferentes do placar oficial: 20 em 2019 (provável VAR, não conferido), 6 em
+    2020, 3 em 2021 e 1 em 2025.
+  - Nenhum evento ficou sem relógio ou lado.
+  - Há 0,22 a 0,34 vermelho por jogo, e 17% a 26% dos jogos têm vermelho.
+- **Onde saem os gols** (por temporada):
+  - 39% a 42% no 1º tempo regulamentar e 3% a 5% nos acréscimos do 1º tempo;
+  - 45% a 52% no 2º tempo regulamentar e **6% a 9% nos acréscimos do 2º tempo**.
+- **Fatores estimados** (treino 2018–2025, usados em 2026):
+  - fração de gols que ainda falta no minuto 15/30/45/60/75: atual 0,842/0,684/0,526/0,368/0,211; empírico (A)
+    0,873/0,742/0,554/0,398/0,239;
+  - com um a menos: **κ = 0,73** (B) ou **0,69** (C), com 154 gols;
+  - o adversário: **κ = 1,67** (B) ou **1,56** (C), com 387 gols;
+  - os fatores são estáveis de 2020 a 2026, entre 0,63 e 0,80 e entre 1,26 e 1,67.
+- **Sanidades, todas iguais a 0,0:**
+  - corromper os eventos das temporadas ≥ S não muda a curva nem os fatores de S;
+  - embaralhar os eventos depois do checkpoint não muda as taxas previstas (200 jogos × 5 × 4);
+  - o λ é igual ao da produção.
+  - B1: nenhum ID, nome ou apelido de `clubs.csv` aparece nas saídas (busca por palavra inteira).
+- **Resultados** (Δ contra o atual, média por jogo dos 5 checkpoints; negativo é melhor):
+
+| Variante | Validação 1X2 | Validação placar | Teste 1X2 (IC 95%) | Teste placar restante (IC 95%) | 2026 1X2 | 2026 placar |
+|---|---|---|---|---|---|---|
+| A: ritmo | −0,0018 | −0,0031 | **−0,0024 (−0,0038 a −0,0010)** | **−0,0040 (−0,0076 a −0,0007)** | −0,0027 | −0,0065 |
+| B: vermelho | −0,0017 | −0,0024 | −0,0023 (−0,0055 a +0,0009) | **−0,0059 (−0,0103 a −0,0015)** | −0,0027 | −0,0015 |
+| C: ritmo + vermelho | −0,0032 | −0,0051 | **−0,0044 (−0,0081 a −0,0010)** | **−0,0087 (−0,0145 a −0,0031)** | −0,0054 | −0,0080 |
+
+  - **Por checkpoint (C, teste):** o 1X2 vai de +0,0003 no minuto 15 a −0,0086 no minuto 75. O placar restante vai de
+    −0,0047 a −0,0101. O ganho cresce com o minuto.
+  - **Só checkpoints com vermelho já ocorrido** (informativo; 463 no teste, 126 em 2026):
+    - B e C ganham cerca de −0,037 a −0,040 no 1X2 nos dois períodos;
+    - A sozinho não ajuda nesses casos em 2026.
+  - **Calibração (teste):**
+    - O atual subestima os gols restantes em todos os checkpoints. No minuto 75 prevê 0,51 gol e observa 0,58; no
+      minuto 30, 1,64 contra 1,80.
+    - A e C acertam a média de gols restantes do minuto 30 em diante: 0,58 e 0,59 contra 0,58 no minuto 75.
+    - P(≥ 1 gol restante) continua de 2 a 3 pontos abaixo do observado em todas as variantes.
+- **Veredito:** **APROVADA para A, B e C**, pela regra pré-registrada. Cada uma é elegível na validação, ganha
+  ≤ −0,001 com IC abaixo de 0 no teste e mantém a direção em 2026.
+- **Parcimônia:**
+  - A melhor variante simples é A (maior ganho no 1X2).
+  - C contra A, no teste: placar −0,0047 (IC −0,0087 a −0,0006); 1X2 −0,0021 (IC −0,0051 a +0,0011). Pela regra,
+    **recomenda-se C**.
+  - C contra B, no teste: 1X2 −0,0021 (IC −0,0035 a −0,0009).
+- **Para integrar** (proposta, não executada; é decisão do 00 e do dono e cabe ao 05, em `live-round.js` e
+  `league-live.js`, ou ao modelo sombra do ADR-0018):
+  - trocar `(95 − m)/95` pela tabela empírica da fração restante, com chave por tempo, minuto e acréscimo;
+  - multiplicar por κ = 0,69 a taxa de quem tem mais expulsos e por 1,56 a do adversário;
+  - para isso, o feed ao vivo precisa trazer os vermelhos. Hoje a consulta ao Supabase em `league-live.js` só lê placar, minuto e status; o `live-round.js` não foi conferido.
+- **O que assumi:**
+  - que o λ do walk-forward representa o λ do snapshot que o navegador usa;
+  - que o placar do gold é o oficial;
+  - que o minuto de exibição da ESPN corresponde ao minuto que o feed ao vivo mostra;
+  - que dois vermelhos de diferença valem como um (são raros).
+- **O que não chequei:**
+  - se o feed ao vivo de produção traz cartões vermelhos e acréscimos com a mesma marcação;
+  - a dependência do ritmo em relação ao placar (quem lidera desacelera) e ao λ do jogo;
+  - a correlação entre os gols dos dois times (o Poisson é independente, como no navegador);
+  - os 20 jogos de 2019 com gols divergentes (VAR?);
+  - os checkpoints a cada 5 minutos que o card sugeria: aqui são 5, de 15 em 15, pelo pedido do dono.
