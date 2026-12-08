@@ -46,9 +46,16 @@
 
   /* Placar final como distribuição {cells: [[acumulado, mandante, visitante]], total}. */
   function distribution(match, start) {
+    const rateHome = Math.max(0, match.expected_home_goals);
+    const rateAway = Math.max(0, match.expected_away_goals);
+    // live-model.js decide a variante (flag; padrão "atual", igual à conta linear). Sem ele, a conta de sempre.
+    const model = root.AIndaDaLiveModel;
     const fraction = start ? remainingFraction(start.status === "ht" ? HALF_TIME_MINUTE : start.minute || 0) : 1;
-    const home = poissonPmf(Math.max(0, match.expected_home_goals) * fraction, MAX_EXTRA_GOALS);
-    const away = poissonPmf(Math.max(0, match.expected_away_goals) * fraction, MAX_EXTRA_GOALS);
+    const left = start && model
+      ? model.remainingRates(rateHome, rateAway, { minute: start.status === "ht" ? HALF_TIME_MINUTE : start.minute || 0, status: start.status, redsHome: start.homeReds, redsAway: start.awayReds })
+      : { home: rateHome * fraction, away: rateAway * fraction };
+    const home = poissonPmf(left.home, MAX_EXTRA_GOALS);
+    const away = poissonPmf(left.away, MAX_EXTRA_GOALS);
     const baseHome = start ? start.homeGoals : 0;
     const baseAway = start ? start.awayGoals : 0;
     const cells = [];
@@ -125,7 +132,10 @@
       if (!row || row.status === "scheduled") return { match, state: "scheduled", homeGoals: null, awayGoals: null, minute: null, stale: false, updatedAt: null };
       const stale = LIVE_STATUSES.has(row.status) && isStaleRow(row, now);
       const minute = row.status === "live" ? clockMinute(row, now) : Number.isInteger(row.minute) ? row.minute : null;
-      return { match, state: row.status, homeGoals: row.home_goals, awayGoals: row.away_goals, minute, stale, updatedAt: row.updated_at };
+      // Expulsões (migração 0011): opcionais; ausentes ficam null e a conta trata como 0.
+      const homeReds = Number.isInteger(row.home_red_cards) ? row.home_red_cards : null;
+      const awayReds = Number.isInteger(row.away_red_cards) ? row.away_red_cards : null;
+      return { match, state: row.status, homeGoals: row.home_goals, awayGoals: row.away_goals, minute, homeReds, awayReds, stale, updatedAt: row.updated_at };
     });
     // Ao vivo primeiro (o sem atualização logo depois), quem ainda vai jogar por horário e os encerrados por último.
     const group = (item) => (LIVE_STATUSES.has(item.state) ? (item.stale ? 1 : 0) : item.state === "scheduled" ? 2 : 3);
@@ -183,7 +193,7 @@
         baseDiff[h] += hg - ag; baseDiff[a] += ag - hg; baseScored[h] += hg; baseScored[a] += ag;
         return;
       }
-      const start = !options.baseline && LIVE_STATUSES.has(item.state) ? { status: item.state, minute: item.minute, homeGoals: item.homeGoals, awayGoals: item.awayGoals } : null;
+      const start = !options.baseline && LIVE_STATUSES.has(item.state) ? { status: item.state, minute: item.minute, homeGoals: item.homeGoals, awayGoals: item.awayGoals, homeReds: item.homeReds, awayReds: item.awayReds } : null;
       draws.push({ home: index.get(item.match.home_id), away: index.get(item.match.away_id), dist: distribution(item.match, start) });
     });
     const zones = data.zones.map((zone) => ({ id: zone.zone_id, first: zone.first, last: zone.last }));
@@ -218,7 +228,7 @@
   async function fetchLiveRows(competition, season) {
     const { supabaseUrl, supabaseAnonKey } = config();
     if (!supabaseUrl || !supabaseAnonKey) throw new Error("sem servidor");
-    const query = `competition=eq.${encodeURIComponent(competition)}&season=eq.${encodeURIComponent(season)}&select=season,round,match_id,home_goals,away_goals,minute,status,updated_at`;
+    const query = `competition=eq.${encodeURIComponent(competition)}&season=eq.${encodeURIComponent(season)}&select=*`;
     const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/live_round_scores?${query}`, {
       cache: "no-store", headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}`, Accept: "application/json" },
     });
@@ -322,7 +332,7 @@
         let odds = "";
         if (item.state !== "finished") {
           const isLive = LIVE_STATUSES.has(item.state);
-          const chances = outcomeChances(distribution(match, isLive ? { status: item.state, minute: item.minute, homeGoals: item.homeGoals, awayGoals: item.awayGoals } : null));
+          const chances = outcomeChances(distribution(match, isLive ? { status: item.state, minute: item.minute, homeGoals: item.homeGoals, awayGoals: item.awayGoals, homeReds: item.homeReds, awayReds: item.awayReds } : null));
           const top = Math.max(chances.H, chances.D, chances.A);
           const pill = (value, label) => `<span class="mc-odd${value === top ? " is-top" : ""}"><strong>${pct(value)}</strong><span>${escapeHtml(label)}</span></span>`;
           odds = `<p class="mc-caption">${isLive ? "Probabilidade de agora (placar e tempo que falta)" : "Probabilidade do modelo"}</p>

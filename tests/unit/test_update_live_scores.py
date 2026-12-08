@@ -733,7 +733,9 @@ def _espn_payload(state: str, name: str, clock: str, home: int, away: int) -> di
     }
 
 
-def _espn_watch(espn: tuple[int, dict[str, Any]], tmp_path: Path) -> tuple[list[Any], list[str]]:
+def _espn_watch(
+    espn: tuple[int, dict[str, Any]], tmp_path: Path, extra_env: dict[str, str] | None = None
+) -> tuple[list[Any], list[str]]:
     forecast = tmp_path / "predictions.json"
     forecast.write_text(json.dumps(ESPN_PREDICTIONS), encoding="utf-8")
     writes: list[Any] = []
@@ -749,6 +751,7 @@ def _espn_watch(espn: tuple[int, dict[str, Any]], tmp_path: Path) -> tuple[list[
         return 200, "[]"
 
     environ = {k: v for k, v in ENVIRON.items() if k != "LIVE_SOURCE"} | {"FOOTBALL_DATA_ORG_TOKEN": "token-sintetico"}
+    environ |= extra_env or {}
     arguments = live.build_parser().parse_args(["--watch", "--once", "--predictions", str(forecast)])
     original = live.load_aliases
     live.load_aliases = lambda path: ESPN_ALIASES_SYNTHETIC
@@ -772,3 +775,22 @@ def test_espn_half_time_is_recorded(tmp_path: Path) -> None:
 def test_football_data_covers_when_espn_fails(tmp_path: Path) -> None:
     writes, lines = _espn_watch((503, {}), tmp_path)
     assert (writes[0]["away_goals"], any("ESPN falhou" in line for line in lines)) == (1, True)
+
+
+def _espn_with_red_card() -> dict[str, Any]:
+    payload = _espn_payload("in", "STATUS_IN_PROGRESS", "61'", 0, 0)
+    comp = payload["events"][0]["competitions"][0]
+    comp["competitors"][0]["team"]["id"] = "10"
+    comp["competitors"][1]["team"]["id"] = "20"
+    comp["details"] = [{"redCard": True, "team": {"id": "10"}, "clock": {"displayValue": "58'"}}]
+    return payload
+
+
+def test_red_cards_not_written_without_the_flag(tmp_path: Path) -> None:
+    writes, _ = _espn_watch((200, _espn_with_red_card()), tmp_path)
+    assert "home_red_cards" not in writes[0]
+
+
+def test_red_cards_written_with_the_flag(tmp_path: Path) -> None:
+    writes, _ = _espn_watch((200, _espn_with_red_card()), tmp_path, {"LIVE_WRITE_RED_CARDS": "1"})
+    assert (writes[0]["home_red_cards"], writes[0]["away_red_cards"]) == (1, 0)
