@@ -1,3 +1,4 @@
+# Sonda descartável (08/12, H011): o scoreboard da ESPN traz cartões vermelhos? Só leitura.
 name: espn-copa-sonda
 on:
   push:
@@ -10,20 +11,26 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          curl -sS --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=20261206" -o all.json -w "all HTTP %{http_code} %{size_download} bytes\n"
-          python3 -c "
-          import json; d=json.load(open('all.json'))
-          for ev in d['events']:
-              if ev['id']=='401913106':
-                  print('uid', ev.get('uid')); print('season', ev.get('season')); c=ev['competitions'][0]
-                  print('status', json.dumps(c['status'])[:300]); print('competitors', [(x['homeAway'], x['team']['displayName'], x.get('score')) for x in c['competitors']])
-          "
-          for path in "all/summary?event=401913106" "bra.copa_do_brazil/scoreboard?dates=20261206" "bra.copa_do_brasil.1/scoreboard" ; do
-            curl -sS --compressed -o b.json -w "$path HTTP %{http_code} %{size_download} bytes\n" "https://site.api.espn.com/apis/site/v2/sports/soccer/$path"
-            python3 -c "
-          import json
-          try:
-              d=json.load(open('b.json')); print(' chaves', list(d)[:8]); print(' header', json.dumps(d.get('header',{}).get('competitions',[{}])[0].get('status',{}))[:200] if 'header' in d else '', [ (e['id'], e['name']) for e in d.get('events',[])][:3])
-          except Exception as e: print(' erro', e)
-          "
+          for path in "bra.1/scoreboard?dates=20261202" "bra.1/scoreboard?dates=20261129" "eng.1/scoreboard?dates=20261202" "esp.1/scoreboard?dates=20261206"; do
+            curl -sS --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$path" -o s.json -w "== $path HTTP %{http_code}\n"
+            python3 - <<'PY'
+          import json, collections
+          d = json.load(open("s.json"))
+          keys = collections.Counter(); stats = set(); reds = 0; detail_keys = set()
+          for ev in d.get("events", []):
+              comp = ev["competitions"][0]
+              for c in comp["competitors"]:
+                  for s in c.get("statistics", []): stats.add(s.get("name"))
+              for det in comp.get("details", []):
+                  detail_keys.update(det.keys())
+                  t = (det.get("type") or {}).get("text")
+                  keys[t] += 1
+                  if det.get("redCard"):
+                      reds += 1
+                      side = {c["team"]["id"]: c["homeAway"] for c in comp["competitors"]}.get((det.get("team") or {}).get("id"))
+                      print("  VERMELHO:", side, det.get("clock", {}).get("displayValue"), t, "status jogo:", comp["status"]["type"]["name"])
+          print("  eventos:", len(d.get("events", [])), "| tipos em details:", dict(keys), "| vermelhos:", reds)
+          print("  campos de details:", sorted(detail_keys))
+          print("  estatísticas dos times:", sorted(x for x in stats if x))
+          PY
           done
