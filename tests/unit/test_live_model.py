@@ -82,13 +82,13 @@ def test_javascript_constants_match_python() -> None:
         check=True,
     )
     js = json.loads(completed.stdout)
-    python = {
-        "curve": [list(point) for point in live_model.CURVE],
-        "down": live_model.RED_DOWN,
-        "up": live_model.RED_UP,
-        "samples": [live_model.curve_remaining(x) for x in (0, 7, 15, 44, 45, 52.5, 89, 95)],
-    }
-    assert js == pytest.approx(python)
+    js_values = [value for point in js["curve"] for value in point] + [js["down"], js["up"], *js["samples"]]
+    python_values = (
+        [value for point in live_model.CURVE for value in point]
+        + [live_model.RED_DOWN, live_model.RED_UP]
+        + [live_model.curve_remaining(x) for x in (0, 7, 15, 44, 45, 52.5, 89, 95)]
+    )
+    assert js_values == pytest.approx(python_values)
 
 
 def _competition(details: list[dict[str, Any]] | None) -> dict[str, Any]:
