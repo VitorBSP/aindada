@@ -59,3 +59,56 @@ lê o snapshot publicado e a revisão por rodada mais recente; o horário do exp
 `matches[].score_probabilities` (jogos restantes; `null` nos encerrados e em snapshots antigos): matriz
 `[gols do mandante][gols do visitante]`, 11 × 11 (0 a 10 gols), a mesma de `p_home`, `p_draw`, `p_away` e
 `top_scores`, arredondada a 6 casas. Campo aditivo; o `SNAPSHOT_SCHEMA_VERSION` não muda.
+
+## Número Mágico probabilístico (card cerebro-operacao#124)
+
+`magic_numbers` no `PredictionSnapshot` (e, portanto, em `predictions.json` e em
+`GET /api/seasons/{season}/predictions`) é um campo **opcional e aditivo**: o `schema_version` continua 1.3,
+nenhum campo existente muda, e snapshots gravados antes dele saem com `magic_numbers: null`. O bloco é lido das
+mesmas simulações do snapshot (pontos finais e classificação de cada clube em cada simulação), depois do motor:
+nenhuma outra probabilidade muda. A lógica fica em `src/brasileirao/simulation/magic_numbers.py`.
+
+```json
+"magic_numbers": {
+  "basis": "monte_carlo_empirical",
+  "n_simulations": 100000,
+  "reference": "all_scenarios",
+  "n_scenarios": 16,
+  "cuts": {
+    "title":               {"p50": 69, "p80": 72, "p95": 76, "min_points_observed": 55, "max_points_observed": 81, "scenario_range": {...}},
+    "libertadores_groups": {...},
+    "libertadores_prelim": {...},
+    "sudamericana":        {...},
+    "avoid_relegation":    {...}
+  }
+}
+```
+
+Os números acima são ilustrativos: vêm de uma simulação sintética.
+
+- **Cortes**, todos cumulativos ("pelo menos"):
+  - `title`: 1º lugar;
+  - `libertadores_groups`: vaga na fase de grupos da Libertadores;
+  - `libertadores_prelim`: qualquer vaga na Libertadores (grupos ou preliminar);
+  - `sudamericana`: qualquer vaga continental (Libertadores ou Sul-Americana);
+  - `avoid_relegation`: fora das `relegation_count` últimas posições.
+  As vagas continentais seguem `allocate_slots` em cada cenário externo.
+- **`p50`, `p80`, `p95`** (inteiro ou `null`): juntando todos os clubes e simulações, a fração de vezes em que quem
+  terminou com `q` pontos alcançou o desfecho é estimada para cada total `q` observado. `pXX` é o menor total a partir
+  do qual essa fração fica ≥ XX% em **todos** os totais observados acima dele. Consequências:
+  - vale sempre `p50 ≤ p80 ≤ p95`;
+  - um nível nulo implica níveis mais altos nulos;
+  - um total empatado na linha de corte entra com a fração decidida pelos critérios de desempate simulados.
+- **`min_points_observed`**: menor total com que o desfecho foi alcançado em alguma simulação.
+- **`max_points_observed`**: maior total com que ele **não** foi alcançado.
+- Abaixo do primeiro o desfecho nunca ocorreu; acima do segundo, sempre. Cada um é `null` quando não há caso do lado
+  correspondente.
+- **Cenários externos** (sem pesos, como no resto do snapshot):
+  - `reference: "all_scenarios"`: os valores principais contam o desfecho só quando ele vale em todos os cenários
+    enumerados. É o número que garante a vaga qualquer que seja o resultado das copas, e por construção nunca fica
+    abaixo do valor de nenhum cenário.
+  - `scenario_range` (`{"p50": {"min", "max"}, "p80": {...}, "p95": {...}}`) traz o mínimo e o máximo entre os
+    cenários, sem os nulos. É `null` quando há um cenário só.
+  - `title` e `avoid_relegation` não dependem de cenário: a faixa delas tem `min == max`.
+- **Leitura**: são estimativas das simulações, não garantia matemática. "Com `p95` pontos, a chance estimada é de
+  pelo menos 95%." Com a temporada encerrada, todas as simulações são iguais e cada nível vira o total exato do corte.
