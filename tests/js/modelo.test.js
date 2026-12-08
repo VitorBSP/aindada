@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+require("../../apps/web/assets/track-record.js");
 require("../../apps/web/assets/modelo.js");
 
 const modelo = globalThis.AIndaDaModelo;
@@ -100,3 +101,49 @@ test("round review count appears only with its explanation", () =>
 test("page never claims a 15x15 matrix", () => assert.doesNotMatch(html + script, /15×15|15x15/));
 test("Dixon-Coles is documented as active in the engine", () => assert.match(html, /Dixon-Coles \(ρ\)<\/th><td class="left"><span class="md-chip is-in">No motor/));
 test("page explains the low scores adjusted by Dixon-Coles", () => assert.ok(html.includes("0×0, 0×1, 1×0 e 1×1")));
+
+/* Relatório sintético (synthetic) no formato de data/api/models/metrics.json. */
+const metricsFixture = {
+  synthetic: true,
+  model_version: "synthetic-model-1",
+  generated_at: "2099-01-02T03:04:05+00:00",
+  test_seasons: [2090, 2091, 2092],
+  chosen_feature_set: "elo_attack_defense",
+  test_metrics: {
+    base_rate: { n_matches: 1140, log_loss: 1.06012345, brier: 0.64, hit_rate: 0.5 },
+    elo_only: { n_matches: 1140, log_loss: 1.02345678, brier: 0.61, hit_rate: 0.5 },
+    attack_defense_only: { n_matches: 1140, log_loss: 1.02987654, brier: 0.61, hit_rate: 0.5 },
+    elo_attack_defense: { n_matches: 1140, log_loss: 1.01999999, brier: 0.61, hit_rate: 0.5 },
+    full: { n_matches: 1140, log_loss: 1.0101, brier: 0.6, hit_rate: 0.5 },
+  },
+};
+const validation = (metrics) => modelo.validationTable(metrics);
+
+test("validation table renders the log loss from metrics.json", () => {
+  const rendered = Object.fromEntries(validation(metricsFixture).rows.map((row) => [row.key, row.logLoss]));
+  const expected = Object.fromEntries(modelo.VALIDATION_ROWS.map(([key]) => [key, metricsFixture.test_metrics[key].log_loss.toFixed(4).replace(".", ",")]));
+  assert.deepEqual(rendered, expected);
+});
+test("validation table keeps the published order", () =>
+  assert.deepEqual(validation(metricsFixture).rows.map((row) => row.key), ["base_rate", "elo_only", "attack_defense_only", "elo_attack_defense"]));
+test("validation caption comes from the report", () =>
+  assert.equal(validation(metricsFixture).caption, "Log loss 1X2 no teste 2090–2092, 1.140 jogos (menor é melhor)"));
+test("validation source names the report date and version", () =>
+  assert.equal(validation(metricsFixture).source, "gerado em 02/01/2099, versão synthetic-model-1"));
+test("validation table never shows hit_rate", () => assert.doesNotMatch(JSON.stringify(validation(metricsFixture)) + script, /hit_rate|0,5000/));
+test("validation skips a row without a numeric log loss", () => {
+  const metrics = { ...metricsFixture, test_metrics: { ...metricsFixture.test_metrics, elo_only: { log_loss: "1.02" } } };
+  assert.deepEqual(validation(metrics).rows.map((row) => row.key), ["base_rate", "attack_defense_only", "elo_attack_defense"]);
+});
+test("validation is empty without metrics", () => assert.equal(validation(null), null));
+test("validation is empty without the base rate", () => {
+  const { base_rate: _dropped, ...rest } = metricsFixture.test_metrics;
+  assert.equal(validation({ ...metricsFixture, test_metrics: rest }), null);
+});
+test("validation is empty without the chosen model", () => assert.equal(validation({ ...metricsFixture, chosen_feature_set: "missing" }), null));
+test("validation is empty for a report without test_metrics", () => assert.equal(validation({ model_version: "x" }), null));
+test("page has no hard-coded log loss cells", () => assert.doesNotMatch(html, /<td>1,0\d{3}<\/td>/));
+test("page starts the validation slot in a loading state", () => assert.match(html, /id="validation-table"[^>]*><p class="md-empty">Buscando o relatório de validação…<\/p>/));
+test("page loads the shared metrics loader before modelo.js", () =>
+  assert.ok(html.indexOf("../assets/track-record.js") > 0 && html.indexOf("../assets/track-record.js") < html.indexOf("../assets/modelo.js")));
+test("empty state says no number is shown", () => assert.match(script, /Nenhum número é mostrado no lugar/));

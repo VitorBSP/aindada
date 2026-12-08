@@ -78,3 +78,4 @@
   .modelo .masthead nav { margin-left: 0; width: 100%; order: 4; }
   .md-matrix th, .md-matrix td { min-width: 40px; padding: 5px 2px; font-size: 12px; }
 }
+.md-empty { margin: 8px 0; padding: 12px 14px; border: 1px dashed var(--rule); border-radius: var(--radius-control); color: var(--ink-soft); font-size: 14px; }

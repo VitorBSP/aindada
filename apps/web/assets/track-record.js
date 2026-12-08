@@ -45,13 +45,34 @@
     return `Quando o modelo deu entre ${percent(bin.bin_low, 0)} e ${percent(bin.bin_high, 0)} de probabilidade de ${subject} (${integer(bin.n)} jogos, média prevista de ${percent(bin.mean_predicted)}), ${happened} em ${percent(bin.observed_rate)} deles.`;
   }
 
+  /* Carrega o metrics.json publicado. Devolve null com 404, erro de rede, tempo esgotado, JSON inválido ou relatório
+     sintético: quem chama mostra estado vazio, nunca um número no lugar. */
+  async function fetchMetrics(url, fetchImpl = root.fetch, timeoutMs = 10000) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetchImpl(url, { cache: "no-store", signal: controller ? controller.signal : undefined });
+      if (!response || !response.ok) return null;
+      const metrics = await response.json();
+      return metrics && typeof metrics === "object" && !Array.isArray(metrics) && metrics.synthetic !== true ? metrics : null;
+    } catch (error) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /* Uma linha de test_metrics com log loss numérico; null se não existe. */
+  function testMetric(metrics, key) {
+    const row = metrics && metrics.test_metrics && typeof metrics.test_metrics === "object" ? metrics.test_metrics[key] : null;
+    return row && finite(row.log_loss) ? row : null;
+  }
+
   /* Tudo o que a página mostra, já resolvido a partir do metrics.json; null se o relatório não serve. */
   function buildView(metrics, site = {}) {
-    if (!metrics || !metrics.test_metrics) return null;
-    const chosenKey = metrics.chosen_feature_set;
-    const chosen = metrics.test_metrics[chosenKey];
-    const baseline = metrics.test_metrics.base_rate;
-    if (!chosen || !baseline || !finite(chosen.log_loss) || !finite(baseline.log_loss)) return null;
+    const chosen = testMetric(metrics, metrics && metrics.chosen_feature_set);
+    const baseline = testMetric(metrics, "base_rate");
+    if (!chosen || !baseline) return null;
     const calibration = Object.keys(OUTCOMES)
       .filter((key) => metrics.calibration && metrics.calibration[key] && Array.isArray(metrics.calibration[key].bins))
       .map((key) => ({ key, ...OUTCOMES[key], ece: metrics.calibration[key].ece, bins: metrics.calibration[key].bins }));
@@ -242,5 +263,5 @@
       </ul>`;
   }
 
-  root.AIndaDaTrackRecord = { buildView, trackRecordView, coverageNote, calibrationSentence, highlightBin, calibrationChart, render, relativeGain, SMALL_SAMPLE, TRACK_SEASON };
+  root.AIndaDaTrackRecord = { fetchMetrics, testMetric, buildView, trackRecordView, coverageNote, calibrationSentence, highlightBin, calibrationChart, render, relativeGain, SMALL_SAMPLE, TRACK_SEASON };
 })(typeof window !== "undefined" ? window : globalThis);

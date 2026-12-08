@@ -87,3 +87,14 @@ test("writes numeric SVG path coordinates for triangle markers", () => {
   const paths = [...chart.matchAll(/<path d="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(paths.length > 0 && paths.every((d) => /^M-?[\d.]+ -?[\d.]+L-?[\d.]+ -?[\d.]+L-?[\d.]+ -?[\d.]+Z$/.test(d)));
 });
+
+const reply = (status, body) => async () => ({ ok: status >= 200 && status < 300, status, json: async () => (typeof body === "function" ? body() : body) });
+test("loader returns the published report", async () => assert.equal((await tr.fetchMetrics("m.json", reply(200, { model_version: "v1" }))).model_version, "v1"));
+test("loader returns null on 404", async () => assert.equal(await tr.fetchMetrics("m.json", reply(404, null)), null));
+test("loader returns null on invalid JSON", async () =>
+  assert.equal(await tr.fetchMetrics("m.json", reply(200, () => { throw new SyntaxError("Unexpected token"); })), null));
+test("loader returns null on a network error", async () =>
+  assert.equal(await tr.fetchMetrics("m.json", async () => { throw new TypeError("Failed to fetch"); }), null));
+test("loader returns null for a synthetic report", async () => assert.equal(await tr.fetchMetrics("m.json", reply(200, { synthetic: true })), null));
+test("loader returns null for a JSON array", async () => assert.equal(await tr.fetchMetrics("m.json", reply(200, [])), null));
+test("testMetric needs a numeric log loss", () => assert.equal(tr.testMetric({ test_metrics: { a: { log_loss: "1" } } }, "a"), null));
