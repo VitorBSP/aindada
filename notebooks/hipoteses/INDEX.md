@@ -138,6 +138,77 @@ pesquisa não entram nos notebooks (decisão B1).
   - a conversão entre as duas escalas de coordenadas, nem o lado do campo (se x muda com o tempo de jogo);
   - a qualidade de um xG treinado com esses dados contra o `SOG (3, 8)` atual: isso é a próxima hipótese;
   - o custo de coletar as 380 partidas por temporada de 2018 a 2026 (cerca de 3.400 requisições espaçadas).
+| H010a | Dataset de finalizações do `commentary` da ESPN (bra.1, 2018–2026) para xG próprio: extração, normalização das coordenadas e conferência com o boxscore e com o placar oficial | sem card (pedido do dono, 2026-12-08; sequência do H009) | **APROVADO**: 86.874 finalizações em 3.419 jogos (100% com `summary`); commentary ÷ boxscore de 0,938 a 0,990; gols = placar oficial em 98,9% a 100% dos jogos por temporada; distância mediana por zona igual nas duas escalas (diferença ≤ 0,7 m); nenhuma troca de lado entre os tempos | [`H010a_dataset_chutes_xg_espn.ipynb`](H010a_dataset_chutes_xg_espn.ipynb) |
+
+## H010a — Dataset de finalizações da ESPN para xG próprio (2026-12-08)
+
+- **Coleta**:
+  - Antes de baixar: 1.960 dos 3.419 jogos encerrados de 2018–2026 já estavam no cache (2022–2026 completos, mais 60
+    de 2018–2021).
+  - Novas: 1.459 requisições espaçadas (1,2 s), uma por jogo, todas com HTTP 200; nenhuma recusa.
+  - O log da primeira execução foi perdido em 77 requisições: elas foram registradas pelo horário e pelo hash do
+    arquivo (`captures_h010a.csv`, fora do Git).
+- **Tabelas** (fora do Git, em `data/raw/espn_shots/tables/`):
+  - `shots_commentary_2018_2026.parquet`: 86.874 finalizações, SHA-256 `b90ea1b0…`. Colunas: `season`, `match_key`,
+    `event_id`, `period`, `minute`, `team_side`, `is_goal`, `shot_type`, `zone`, `inside_box`, `body_part`, `origin`,
+    `is_penalty`, `has_assist`, `raw_x`, `raw_y`, `coord_scale`, `norm_x`, `norm_y`, `distance_to_goal` (m) e
+    `shot_angle` (graus).
+  - `games_commentary_2018_2026.parquet`: por jogo, a contagem do commentary, do boxscore e o placar oficial,
+    SHA-256 `d9bdbf2e…`.
+  - Gol contra fica fora da tabela de finalizações e só entra na conferência dos gols.
+- **Coordenadas**:
+  - A troca de escala aconteceu em **31/05/2026**. A escala 0–1 vai de 28/01 a 31/05 (4.531 finalizações); a 0–100,
+    de 31/05 a 03/12 (6.009). As temporadas de 2018 a 2025 estão todas em 0–1.
+  - Conversão validada: `norm_x = 100 − 50·x₀₋₁` e `norm_y = 100 − 100·y₀₋₁`. O y da escala 0–1 é espelhado.
+    - Lado do texto "left": mediana de `norm_y` 67,3 (0–1) e 67,2 (0–100). Lado "right": 33,0 e 32,7.
+    - Distância mediana por zona: diferença de 0,0 m (pênalti) a 0,7 m (longa distância).
+  - O lado do campo **não muda** entre os tempos. As coordenadas já vêm no sentido do ataque: só 0,11% a 0,12% das
+    finalizações ficam no campo de defesa, contra 0% na escala 0–1.
+  - Distância e ângulo usam campo de 105 × 68 m e gol de 7,32 m. O pênalti fica a 12,08 m, e não a 11 m: a escala x
+    da Opta não é métrica.
+- **Conferência por jogo** (taxas por temporada):
+
+| Temporada | Finalizações/jogo | Commentary ÷ boxscore | Jogos com razão < 0,8 | Gols = placar oficial | Com coordenadas |
+|---|---|---|---|---|---|
+| 2018 | 23,7 | 0,938 | 32 | 99,7% | 95,0% |
+| 2019 | 26,2 | 0,964 | 1 | 98,9% | 100,0% |
+| 2020 | 24,5 | 0,964 | 1 | 100,0% | 100,0% |
+| 2021 | 24,2 | 0,956 | 4 | 99,7% | 96,9% |
+| 2022 | 25,8 | 0,968 | 0 | 99,7% | 96,4% |
+| 2023 | 25,5 | 0,961 | 1 | 100,0% | 96,2% |
+| 2024 | 25,7 | 0,966 | 2 | 100,0% | 96,7% |
+| 2025 | 25,3 | 0,972 | 0 | 99,7% | 97,9% |
+| 2026 | 27,8 | 0,990 | 0 | 100,0% | 99,6% |
+
+  - 8 jogos têm gols diferentes do placar oficial. Em 3, faltam gols no commentary; em 5, sobram (4 deles em 2019,
+    provável gol anulado pelo VAR e registrado como gol, hipótese não conferida).
+  - O placar da ESPN é igual ao oficial nos 3.419 jogos.
+  - O `commentary` registra de 1% a 6% menos finalizações que o boxscore em todas as temporadas.
+- **Veredito**: **APROVADO** pelo critério pré-registrado no commit `269103f`, antes das tabelas finais. Os 5 itens
+  passam.
+- **Para o H010b (treino do xG)**:
+  1. Excluir ou marcar os 8 jogos com gols divergentes e os jogos com commentary ÷ boxscore < 0,8 (32 em 2018).
+  2. O vocabulário da Opta muda ao longo dos anos. `Goal - Volley` só aparece a partir de 2020. A falta direta cai de
+     111 (2018) para cerca de 40 (2019–2024) e sobe para cerca de 150 em 2025–2026. Usar `is_goal` como alvo e não
+     usar `shot_type` como feature.
+  3. 1% a 5% das finalizações não têm coordenadas (2018, 2021–2025). Para elas, a zona do texto serve de fallback.
+  4. O treino só usa finalizações de jogos anteriores à data prevista. O xG entra no modelo como média móvel
+     pré-jogo.
+- **O que assumi**:
+  - que o placar da base de pesquisa (`brasileirao_dataset@c12621a`) é o placar oficial;
+  - que o boxscore somado por atleta (H004b) é a referência de finalizações. O commentary fica sempre um pouco
+    abaixo dele; não sei qual dos dois está certo lance a lance;
+  - que "following a corner" e "set piece" descrevem a origem da jogada, mesmo quando aparecem na assistência ("with a
+    cross following a corner");
+  - que um campo de 105 × 68 m serve para converter as coordenadas em metros.
+- **O que não chequei**:
+  - a conferência lance a lance contra outra fonte de eventos (não há fonte livre e aberta para isso);
+  - por que o commentary tem menos finalizações que o boxscore (lances sem texto? chutes bloqueados contados de forma
+    diferente?);
+  - os 8 jogos com gols divergentes, um a um;
+  - o único jogo com as duas escalas no mesmo `summary` (conferido depois da execução: 1 jogo). A conversão vale por
+    finalização, então ele fica correto, mas a causa não foi vista.
+  - termos da ESPN `[não lido]`; vale a decisão do dono de 2026-12-07.
 
 ## H002 — Elo unificado Série A + Série B (2026-12-05)
 
@@ -553,3 +624,158 @@ pesquisa não entram nos notebooks (decisão B1).
   - o Kalman somado à força global atual das ligas;
   - mais simulações, mais sementes ou todas as rodadas nas ligas (o ruído domina);
   - o custo de execução no runner do Actions.
+| H010b | xG próprio por chute (walk-forward em dois níveis sobre o dataset do H010a) contra `cmp-elo-ad-0.3.0 + SOG (3, 8)` do ADR-0022, substituindo (A) ou somado (B) ao SOG | sem card (pedido do dono, 2026-12-08; sequência do H010a) | **REJEITADA**: o modelo de chute é bom (logística com distância e ângulo, AUC 0,828 e log loss 0,2335 fora da amostra em 2019–2026), mas nenhuma das 6 variantes empatou com o `SOG (3, 8)` na validação 2020–2021 (Δ 1X2 de +0,0020 a +0,0047). No teste 2022–2025, o modo B ganha cerca de −0,0010 no 1X2 com IC 95% cruzando 0 | [`H010b_xg_proprio_vs_sog.ipynb`](H010b_xg_proprio_vs_sog.ipynb) |
+
+## H010b — xG próprio contra `SOG (3, 8)` (2026-12-08)
+
+- **Pré-registro:** commit `17c77b5`, com o notebook ainda não executado e o código em `h010b_xg_proprio.py`. Dados:
+  - tabelas do H010a: chutes `b90ea1b0…` e jogos `d9bdbf2e…`;
+  - gold de pesquisa `brasileirao_dataset@c12621a` (`2bdcddfd…b431f`);
+  - semente 2027, scikit-learn 1.9.1.
+- **Exclusões:** 48 jogos ficam fora do treino e da avaliação do nível 1, e sem leitura de xG no nível 2. Isso cobre
+  953 chutes.
+  - Commentary ÷ boxscore < 0,8: 41 jogos, sendo 32 de 2018.
+  - Gols divergentes do placar: 8 jogos.
+  - *Desvio declarado:* o pedido citava "32 + 8". A regra de 80% foi aplicada a todas as temporadas.
+- **Nível 1:** o modelo de chute tem alvo `is_goal` e não usa `shot_type`. O treino usa só temporadas anteriores a S
+  (2019 ← 2018; …; 2026 ← 2018–2025). Resultados fora da amostra, sem os jogos excluídos:
+
+| Modelo | AUC 2019–26 | Brier | Log loss | ECE | Log loss validação 2019–21 |
+|---|---|---|---|---|---|
+| Logística, só zona/corpo/origem | 0,794 | 0,0676 | 0,2452 | 0,0030 | 0,2402 |
+| **Logística + distância e ângulo (escolhido)** | **0,828** | **0,0650** | **0,2335** | 0,0022 | **0,2299** |
+| HGB calibrado, só zona | 0,793 | 0,0677 | 0,2459 | 0,0021 | 0,2409 |
+| HGB calibrado + distância e ângulo | 0,829 | 0,0652 | 0,2336 | 0,0017 | 0,2319 |
+| Taxa-base do treino | 0,500 | 0,0840 | 0,3085 | 0,0030 | 0,3049 |
+
+  - A AUC do escolhido fica entre 0,820 (2026) e 0,837 (2019).
+  - Calibração por decis: o xG previsto acompanha a taxa observada em todos os decis e temporadas. No decil 10, a
+    média de 2019–26 é 0,431 prevista e 0,429 observada. As curvas estão no notebook.
+  - As coordenadas valem cerca de 0,012 de log loss. O HGB não supera a logística.
+- **Nível 2:**
+  - O xG OOS somado por clube e jogo cobre 3.024 jogos (2019–2026). O SOG por soma de atletas cobre 3.419 jogos
+    (2018–2026).
+  - As médias usam só jogos de data anterior.
+  - Modelo de gols de produção, com treino em max(S − 10, 2006) a S − 1 e imputação pela média do treino.
+  - Validação 2020–2021, teste 2022–2025, 2026 à parte. *Desvio declarado:* 2019 não tem xG no treino.
+  - *Desvio de dados:* o `SOG (3, 8)` foi recalculado dos `summary` de 2018–2026. Os `events_{ano}.csv` do H005, com
+    SOG desde 2010, não estão neste ambiente. Os números absolutos não são os do ADR-0022.
+- **Sanidades, todas iguais a 0,0:**
+  - embaralhar `is_goal` das temporadas ≥ S não muda o xG de S;
+  - embaralhar xG e SOG dos jogos com data ≥ D não muda as features de D (25 jogos × 3 séries);
+  - corromper os placares das temporadas > 2022 não muda as previsões de 2022;
+  - o walk-forward reproduz a produção sem finalizações.
+  - B1: nenhum ID, nome ou apelido de `clubs.csv` aparece nas saídas (busca por palavra inteira); nenhuma coluna de
+    atleta é lida.
+- **Resultados (Δ contra `SOG (3, 8)`; negativo é melhor):**
+
+| Variante | Validação 1X2 | Validação placar | Teste 1X2 (IC 95%) | Teste placar (IC 95%) | 2026 1X2 | 2026 placar |
+|---|---|---|---|---|---|---|
+| A: xG substitui (3, 8) | +0,0045 | +0,0073 | −0,0005 (−0,0028 a +0,0020) | −0,0006 (−0,0047 a +0,0037) | −0,0007 | −0,0023 |
+| A: xG substitui (5, 5) | +0,0047 | +0,0074 | −0,0005 (−0,0029 a +0,0021) | −0,0015 (−0,0056 a +0,0029) | −0,0022 | −0,0029 |
+| A: xG substitui (5, 10) | +0,0043 | +0,0068 | −0,0002 (−0,0025 a +0,0023) | −0,0005 (−0,0045 a +0,0036) | −0,0015 | −0,0024 |
+| B: xG + SOG (3, 8) | +0,0022 | +0,0035 | −0,0011 (−0,0022 a +0,0001) | −0,0003 (−0,0021 a +0,0017) | −0,0011 | −0,0004 |
+| B: xG + SOG (5, 5) | +0,0025 | +0,0038 | −0,0011 (−0,0023 a +0,0003) | −0,0007 (−0,0028 a +0,0015) | −0,0019 | −0,0005 |
+| B: xG + SOG (5, 10) (informativa) | +0,0020 | +0,0033 | −0,0010 (−0,0021 a +0,0002) | −0,0003 (−0,0021 a +0,0017) | −0,0016 | −0,0002 |
+| Sem finalizações (referência) | +0,0027 | +0,0062 | +0,0024 (−0,0002 a +0,0051) | +0,0010 | +0,0028 | +0,0022 |
+
+  - SG da variante informativa no teste:
+    - casa: log loss +0,0005, Brier +0,0003;
+    - fora: log loss −0,0003, Brier −0,0001;
+    - todos os IC 95% cruzam 0.
+  - Desvio de Poisson do xG do jogo: casa −0,0009, fora +0,0003.
+- **Veredito:** **REJEITADA**, pela regra pré-registrada.
+  - Nenhuma variante foi elegível na validação, que exige Δ ≤ 0 no 1X2 e no placar.
+  - Para a variante informativa, também não há ganho consistente no teste: IC do 1X2 de −0,0021 a +0,0002.
+- **Leitura (inferida, não testada):**
+  - Na validação, o coeficiente do xG do modelo de gols é estimado com uma ou duas temporadas de xG (2019; 2019–2020)
+    contra nove imputadas. O sinal muda no teste (Δ 1X2 próximo de −0,001 nos três modos B) e em 2026 (todas as
+    variantes negativas).
+  - Esse padrão é compatível com "o xG ajuda quando há histórico suficiente". Mas foi visto depois do pré-registro e
+    não vale como evidência.
+  - O xG sozinho (modo A) não supera o SOG no 1X2.
+- **O que assumi:**
+  - que o placar da base de pesquisa é o oficial;
+  - que o SOG de 2018–2026 recalculado dos `summary` representa a linha de base de produção para a pergunta "xG em vez
+    de SOG ou além dele". A produção de 2027 tem SOG desde 2010; a comparação aqui é com a mesma cobertura dos dois
+    lados;
+  - que a mediana da zona no treino é um preenchimento razoável para 1% a 5% de chutes sem coordenada.
+- **O que não chequei:**
+  - o desempenho com o SOG desde 2010, porque os arquivos do H005 não estão no ambiente;
+  - modelos de chute com tipo de jogada (cruzamento, contra-ataque etc.) além de `origin`, e interações;
+  - a sensibilidade a `C`, à profundidade do HGB e à calibração sigmoide;
+  - se as 4 temporadas do teste mudam de sinal com mais anos de xG no treino. Isso só se vê prospectivamente ou com
+    um novo pré-registro.
+
+| H011 | Modo ao vivo: ritmo de gols por minuto (A), fator do cartão vermelho (B) e os dois juntos (C) contra o modelo atual do navegador (Poisson × (95 − m)/95, sem expulsão), com os `keyEvents` da ESPN em cache (2018–2026) | [cerebro-operacao#89](https://github.com/VitorBSP/cerebro-operacao/issues/89) | **APROVADA (A, B e C); recomendada C**. Teste 2022–2025, média dos checkpoints 15/30/45/60/75: Δ 1X2 −0,0044 (IC 95% −0,0081 a −0,0010) e placar restante −0,0087 (IC −0,0145 a −0,0031). Com um a menos, o time faz 0,69 da taxa e o adversário 1,56 | [`H011_ao_vivo_vermelho_e_ritmo.ipynb`](H011_ao_vivo_vermelho_e_ritmo.ipynb) |
+
+## H011 — Modo ao vivo: ritmo de gols e cartão vermelho (2026-12-08)
+
+- **Pré-registro:** commit `e9c8a76`, com o notebook ainda não executado e o código em `h011_ao_vivo.py`. Fontes:
+  - `keyEvents` de 3.419 `summary` da ESPN já em cache, sem nenhuma requisição nova;
+  - λ pré-jogo do modelo de produção sem SOG, em walk-forward, igual à produção (diferença 0,0);
+  - gold `brasileirao_dataset@c12621a`.
+- **Desvio de fonte:** o card previa a base do Kaggle (cartões 2014–2024). O Kaggle está bloqueado na rede, e o pedido
+  do dono trocou a fonte pela ESPN.
+- **Desvio de janela:** os eventos começam em 2018, então 2018 só serve de treino. Validação 2019–2021, teste
+  2022–2025, 2026 à parte.
+- **Dados:** 8.310 gols e 935 vermelhos. 3.389 jogos são utilizáveis.
+  - Os 30 restantes têm gols dos eventos diferentes do placar oficial: 20 em 2019 (provável VAR, não conferido), 6 em
+    2020, 3 em 2021 e 1 em 2025.
+  - Nenhum evento ficou sem relógio ou lado.
+  - Há 0,22 a 0,34 vermelho por jogo, e 17% a 26% dos jogos têm vermelho.
+- **Onde saem os gols** (por temporada):
+  - 39% a 42% no 1º tempo regulamentar e 3% a 5% nos acréscimos do 1º tempo;
+  - 45% a 52% no 2º tempo regulamentar e **6% a 9% nos acréscimos do 2º tempo**.
+- **Fatores estimados** (treino 2018–2025, usados em 2026):
+  - fração de gols que ainda falta no minuto 15/30/45/60/75: atual 0,842/0,684/0,526/0,368/0,211; empírico (A)
+    0,873/0,742/0,554/0,398/0,239;
+  - com um a menos: **κ = 0,73** (B) ou **0,69** (C), com 154 gols;
+  - o adversário: **κ = 1,67** (B) ou **1,56** (C), com 387 gols;
+  - os fatores são estáveis de 2020 a 2026, entre 0,63 e 0,80 e entre 1,26 e 1,67.
+- **Sanidades, todas iguais a 0,0:**
+  - corromper os eventos das temporadas ≥ S não muda a curva nem os fatores de S;
+  - embaralhar os eventos depois do checkpoint não muda as taxas previstas (200 jogos × 5 × 4);
+  - o λ é igual ao da produção.
+  - B1: nenhum ID, nome ou apelido de `clubs.csv` aparece nas saídas (busca por palavra inteira).
+- **Resultados** (Δ contra o atual, média por jogo dos 5 checkpoints; negativo é melhor):
+
+| Variante | Validação 1X2 | Validação placar | Teste 1X2 (IC 95%) | Teste placar restante (IC 95%) | 2026 1X2 | 2026 placar |
+|---|---|---|---|---|---|---|
+| A: ritmo | −0,0018 | −0,0031 | **−0,0024 (−0,0038 a −0,0010)** | **−0,0040 (−0,0076 a −0,0007)** | −0,0027 | −0,0065 |
+| B: vermelho | −0,0017 | −0,0024 | −0,0023 (−0,0055 a +0,0009) | **−0,0059 (−0,0103 a −0,0015)** | −0,0027 | −0,0015 |
+| C: ritmo + vermelho | −0,0032 | −0,0051 | **−0,0044 (−0,0081 a −0,0010)** | **−0,0087 (−0,0145 a −0,0031)** | −0,0054 | −0,0080 |
+
+  - **Por checkpoint (C, teste):** o 1X2 vai de +0,0003 no minuto 15 a −0,0086 no minuto 75. O placar restante vai de
+    −0,0047 a −0,0101. O ganho cresce com o minuto.
+  - **Só checkpoints com vermelho já ocorrido** (informativo; 463 no teste, 126 em 2026):
+    - B e C ganham cerca de −0,037 a −0,040 no 1X2 nos dois períodos;
+    - A sozinho não ajuda nesses casos em 2026.
+  - **Calibração (teste):**
+    - O atual subestima os gols restantes em todos os checkpoints. No minuto 75 prevê 0,51 gol e observa 0,58; no
+      minuto 30, 1,64 contra 1,80.
+    - A e C acertam a média de gols restantes do minuto 30 em diante: 0,58 e 0,59 contra 0,58 no minuto 75.
+    - P(≥ 1 gol restante) continua de 2 a 3 pontos abaixo do observado em todas as variantes.
+- **Veredito:** **APROVADA para A, B e C**, pela regra pré-registrada. Cada uma é elegível na validação, ganha
+  ≤ −0,001 com IC abaixo de 0 no teste e mantém a direção em 2026.
+- **Parcimônia:**
+  - A melhor variante simples é A (maior ganho no 1X2).
+  - C contra A, no teste: placar −0,0047 (IC −0,0087 a −0,0006); 1X2 −0,0021 (IC −0,0051 a +0,0011). Pela regra,
+    **recomenda-se C**.
+  - C contra B, no teste: 1X2 −0,0021 (IC −0,0035 a −0,0009).
+- **Para integrar** (proposta, não executada; é decisão do 00 e do dono e cabe ao 05, em `live-round.js` e
+  `league-live.js`, ou ao modelo sombra do ADR-0018):
+  - trocar `(95 − m)/95` pela tabela empírica da fração restante, com chave por tempo, minuto e acréscimo;
+  - multiplicar por κ = 0,69 a taxa de quem tem mais expulsos e por 1,56 a do adversário;
+  - para isso, o feed ao vivo precisa trazer os vermelhos. Hoje a consulta ao Supabase em `league-live.js` só lê placar, minuto e status; o `live-round.js` não foi conferido.
+- **O que assumi:**
+  - que o λ do walk-forward representa o λ do snapshot que o navegador usa;
+  - que o placar do gold é o oficial;
+  - que o minuto de exibição da ESPN corresponde ao minuto que o feed ao vivo mostra;
+  - que dois vermelhos de diferença valem como um (são raros).
+- **O que não chequei:**
+  - se o feed ao vivo de produção traz cartões vermelhos e acréscimos com a mesma marcação;
+  - a dependência do ritmo em relação ao placar (quem lidera desacelera) e ao λ do jogo;
+  - a correlação entre os gols dos dois times (o Poisson é independente, como no navegador);
+  - os 20 jogos de 2019 com gols divergentes (VAR?);
+  - os checkpoints a cada 5 minutos que o card sugeria: aqui são 5, de 15 em 15, pelo pedido do dono.

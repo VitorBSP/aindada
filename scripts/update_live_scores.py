@@ -128,6 +128,9 @@ class LiveScore:
     # De onde veio a leitura (espn, football-data); não vai ao banco. Serve para o minuto poder descer quando a fonte
     # muda (a estimativa da football-data pode estar à frente do relógio real da ESPN).
     source: str = field(default="", compare=False)
+    # Expulsões por lado (H011, migração 0011). Opcionais: None = a fonte não informou; a página conta como 0.
+    home_red_cards: int | None = None
+    away_red_cards: int | None = None
 
     @property
     def season(self) -> int:
@@ -148,6 +151,10 @@ class LiveScore:
         if self.competition != "serie-a":
             # Só as ligas mandam a coluna (migração 0009): a Série A grava igual a antes da migração.
             row["competition"] = self.competition
+        # Só com valor: sem expulsões lidas (ou com a gravação desligada) a linha fica igual à de antes da 0011.
+        if self.home_red_cards is not None and self.away_red_cards is not None:
+            row["home_red_cards"] = self.home_red_cards
+            row["away_red_cards"] = self.away_red_cards
         return row
 
 
@@ -715,6 +722,26 @@ def _resolve_espn_club(competitor: Mapping[str, Any], aliases: Mapping[str, str]
     return None, candidates[0] if candidates else ""
 
 
+def espn_red_cards(comp: Mapping[str, Any]) -> tuple[int, int] | None:
+    """Expulsões por lado nos `details` do scoreboard da ESPN (`redCard: true`, inclui o segundo amarelo).
+
+    None quando o jogo não traz `details` (a fonte não informou); (0, 0) quando traz e não há vermelho.
+    """
+    details = comp.get("details")
+    if not isinstance(details, list):
+        return None
+    sides = {
+        str((item.get("team") or {}).get("id")): str(item.get("homeAway")) for item in comp.get("competitors") or []
+    }
+    counts = {"home": 0, "away": 0}
+    for detail in details:
+        if isinstance(detail, Mapping) and detail.get("redCard") is True:
+            side = sides.get(str((detail.get("team") or {}).get("id")))
+            if side in counts:
+                counts[side] += 1
+    return counts["home"], counts["away"]
+
+
 def espn_scores(
     payload: Mapping[str, Any],
     snapshot: Mapping[str, Any],
@@ -769,7 +796,15 @@ def espn_scores(
             notes.append(f"espn {event.get('id')} ({home_name} x {away_name}): fora do snapshot publicado")
             continue
         score = build_score(str(known["match_id"]), status, f"{home_goals}-{away_goals}", minute, known.get("round"))
-        scores.append(replace(score, competition=competition))
+        reds = espn_red_cards(comp)
+        scores.append(
+            replace(
+                score,
+                competition=competition,
+                home_red_cards=reds[0] if reds else None,
+                away_red_cards=reds[1] if reds else None,
+            )
+        )
     return scores, notes
 
 
@@ -1097,6 +1132,9 @@ def watch(
     if live_source not in ("espn", "football-data"):
         raise LiveScoreError(f"LIVE_SOURCE desconhecido: {live_source!r} (use espn, football-data ou off)")
     espn_primary = live_source == "espn" and arguments.competition in ESPN_LEAGUES
+    # Expulsões (H011) só vão ao banco depois da migração 0011: LIVE_WRITE_RED_CARDS=1. Sem a variável, a linha gravada
+    # é a mesma de antes (sem as colunas novas), então o monitor funciona com ou sem a migração aplicada.
+    write_red_cards = environ.get("LIVE_WRITE_RED_CARDS") == "1"
     shadow_espn = (
         bool(getattr(arguments, "shadow_espn", False) or environ.get("ESPN_SHADOW") == "1") and not espn_primary
     )
@@ -1189,6 +1227,8 @@ def watch(
                     espn_payload = fetch_espn(arguments.competition, send)
                     fd_scores, espn_notes = espn_scores(espn_payload, predictions, aliases, site_code, now)
                     fd_scores = [replace(score, source="espn") for score in fd_scores]
+                    if not write_red_cards:
+                        fd_scores = [replace(score, home_red_cards=None, away_red_cards=None) for score in fd_scores]
                     from_espn = True
                     for note in espn_notes:
                         if note not in seen_notes:

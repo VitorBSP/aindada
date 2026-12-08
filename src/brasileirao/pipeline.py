@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from brasileirao.competition_rules.scenarios import enumerate_external_scenarios
+from brasileirao.competition_rules.scenarios import ExternalScenario, enumerate_external_scenarios
 from brasileirao.competition_rules.season_rules import SeasonRules, load_season_rules
 from brasileirao.competition_rules.standings import rank_table
 from brasileirao.config import (
@@ -56,6 +56,7 @@ from brasileirao.ratings.history import RatingEngine, RatingState, build_state_a
 from brasileirao.ratings.shots import SOG_MODEL_SUFFIX, ClubShotLogs, build_shot_state_as_of, pair_shot_features
 from brasileirao.simulation.club_variance import KALMAN_MODEL_SUFFIX, club_strength_sd
 from brasileirao.simulation.engine import SeasonSimulator, SimulationResult
+from brasileirao.simulation.magic_numbers import BASIS, REFERENCE_ALL_SCENARIOS, compute_magic_numbers
 from brasileirao.simulation.round_review import METRICS, RoundView, build_round_view, round_cutoffs
 from brasileirao.simulation.summary import build_team_summaries
 from brasileirao.storage.current_round import build_current_round
@@ -64,6 +65,9 @@ from brasileirao.storage.schema import (
     DataInfo,
     ExternalContextInfo,
     ExternalScenarioInfo,
+    MagicNumberCut,
+    MagicNumberRange,
+    MagicNumbersInfo,
     MatchPrediction,
     ModelInfo,
     PredictionSnapshot,
@@ -263,6 +267,30 @@ def prepare_simulation(
     return PreparedSimulation(engine, model, simulator, card_warning, club_sd, club_shots)
 
 
+def magic_numbers_info(
+    result: SimulationResult, rules: SeasonRules, scenarios: list[ExternalScenario]
+) -> MagicNumbersInfo:
+    """Bloco `magic_numbers` do snapshot, lido das mesmas simulações (não muda nenhum outro número)."""
+    computed = compute_magic_numbers(result, rules, scenarios)
+    return MagicNumbersInfo(
+        basis=BASIS,
+        n_simulations=computed.n_simulations,
+        reference=REFERENCE_ALL_SCENARIOS,
+        n_scenarios=len(computed.scenario_ids),
+        cuts={
+            cut: MagicNumberCut(
+                **asdict(values),
+                scenario_range=(
+                    {name: MagicNumberRange(**bounds) for name, bounds in ranges.items()}
+                    if (ranges := computed.scenario_range(cut)) is not None
+                    else None
+                ),
+            )
+            for cut, values in computed.cuts.items()
+        },
+    )
+
+
 def build_snapshot(
     matches_data: pd.DataFrame,
     season: int,
@@ -289,6 +317,7 @@ def build_snapshot(
     )
     scenarios = enumerate_external_scenarios(rules, registry.display_name)
     summaries, _ = build_team_summaries(result, rules, scenarios)
+    magic_numbers = magic_numbers_info(result, rules, scenarios)
     schedules, scale = build_schedules(
         result.remaining_matches,
         engine.state,
@@ -403,6 +432,7 @@ def build_snapshot(
         standings=standings,
         teams=sorted(teams, key=lambda team: (-team.expected_points, team.name)),
         matches=matches,
+        magic_numbers=magic_numbers,
     )
 
 

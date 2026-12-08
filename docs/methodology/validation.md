@@ -710,6 +710,83 @@ teste nas séries já jogadas do Mundial 2026 (até 29/10). Log loss (menor é m
 - Simulação com dados reais (20.000, semente 2026): somas 8, 4, 2 e 1 por fase; gate com 0 achados.
 - `pytest tests/unit/test_esports.py`: 19 testes sintéticos (parser, Elo, série, simulação, gate).
 
+## H010b: xG próprio por chute contra SOG (3, 8) (sem card, 2026-12-08) — rejeitada
+
+Notebook `notebooks/hipoteses/H010b_xg_proprio_vs_sog.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`. O
+protocolo e o critério foram pré-registrados no commit `17c77b5`.
+
+Dados:
+- chutes e jogos do H010a (ESPN `commentary`, 2018–2026, fora do Git; uso autorizado só para pesquisa);
+- gold `brasileirao_dataset@c12621a` (`2bdcddfd…b431f`).
+
+Desenho:
+- Nível 1: modelo de chute (alvo `is_goal`, sem `shot_type`), treinado só em temporadas anteriores. 48 jogos ficam
+  excluídos (commentary < 80% do boxscore ou gols divergentes).
+- Nível 2: xG somado por clube e jogo, com média até a véspera, no modelo de gols de produção.
+- Linha de base: `cmp-elo-ad-0.3.0 + SOG (3, 8)`, com o SOG recalculado dos `summary` de 2018–2026. Os arquivos do
+  H005, com SOG desde 2010, não estão neste ambiente.
+
+As 4 sanidades deram 0,0:
+- embaralhar o desfecho de chutes futuros;
+- embaralhar o xG e o SOG de jogos futuros;
+- corromper placares futuros;
+- reproduzir a produção.
+
+Resultados:
+- Modelo de chute escolhido: logística L2 com zona, corpo, origem, pênalti, assistência, distância e ângulo.
+  - Fora da amostra 2019–2026: AUC 0,828, Brier 0,0650, log loss 0,2335 (taxa-base 0,3085), ECE 0,0022.
+  - Calibrado por decis em todas as temporadas.
+  - O HGB calibrado empata (0,2336).
+- Validação 2020–2021: as 6 variantes ficam piores que o `SOG (3, 8)`. Isso vale para o modo A (xG substitui) e para
+  o modo B (xG somado), com meias-vidas (3, 8), (5, 5) e (5, 10).
+  - Δ 1X2: de +0,0020 a +0,0047.
+  - Δ placar: de +0,0033 a +0,0074.
+  - Nenhuma variante foi elegível.
+- Teste 2022–2025 (1.520 jogos), modo B (5, 10), só informativo:
+  - 1X2: −0,0010 (IC 95% −0,0021 a +0,0002);
+  - placar: −0,0003 (IC −0,0021 a +0,0017);
+  - SG: casa +0,0005, fora −0,0003 (IC cruzando 0).
+- 2026: todas as variantes ficam negativas no 1X2 (−0,0007 a −0,0022), sem IC fora do zero.
+
+**Não adotar.** O xG não substitui o `SOG (3, 8)`.
+- Somado ao SOG, o sinal no teste é pequeno e não significativo.
+- Na validação, o coeficiente do xG foi estimado com só uma ou duas temporadas de xG. Esse é o principal limite deste
+  teste.
+
+## H011: ritmo de gols e cartão vermelho no modo ao vivo (card cerebro-operacao#89, 2026-12-08) — aprovada (pesquisa)
+
+Notebook `notebooks/hipoteses/H011_ao_vivo_vermelho_e_ritmo.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
+Protocolo pré-registrado no commit `e9c8a76`.
+
+Dados e desenho:
+- `keyEvents` dos 3.419 `summary` da ESPN em cache (2018–2026, sem requisição nova; uso autorizado só para pesquisa).
+  3.389 jogos são utilizáveis.
+- λ pré-jogo de produção em walk-forward.
+- Linha de base: o modelo do navegador, Poisson × (95 − m)/95, sem expulsão.
+- Variantes: curva empírica da fração de gols restante (A), fator do vermelho (B) e os dois (C), estimados só em
+  temporadas anteriores.
+- Janelas: validação 2019–2021, teste 2022–2025, 2026 à parte; 2018 só serve de treino.
+- As 3 sanidades deram 0,0.
+
+Resultados no teste (média dos checkpoints 15/30/45/60/75 por jogo):
+
+| Variante | Δ 1X2 (IC 95%) | Δ placar restante (IC 95%) | 2026 1X2 / placar |
+|---|---|---|---|
+| A: ritmo | −0,0024 (−0,0038 a −0,0010) | −0,0040 (−0,0076 a −0,0007) | −0,0027 / −0,0065 |
+| B: vermelho | −0,0023 (−0,0055 a +0,0009) | −0,0059 (−0,0103 a −0,0015) | −0,0027 / −0,0015 |
+| C: ritmo + vermelho | −0,0044 (−0,0081 a −0,0010) | −0,0087 (−0,0145 a −0,0031) | −0,0054 / −0,0080 |
+
+- As 3 variantes foram aprovadas pela regra pré-registrada. Pela parcimônia, recomenda-se **C**: contra A, o placar
+  restante melhora −0,0047 (IC −0,0087 a −0,0006).
+- Fatores de 2026, estimados em 2018–2025:
+  - fração restante no minuto 45 de 0,554, contra 0,526 do modelo atual; no minuto 75, 0,239 contra 0,211;
+  - com um a menos, a taxa vira 0,69×; a do adversário, 1,56×.
+- O modelo atual subestima os gols restantes em todos os checkpoints (no minuto 75, 0,51 previsto contra 0,58
+  observado). A e C corrigem a média.
+
+**Integração pendente de decisão** (Agentes 00 e 05; modelo sombra do ADR-0018). O feed ao vivo precisa trazer os
+cartões vermelhos para B e C. `src/` e `apps/web/` não mudaram.
+
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 
 Notebook `notebooks/hipoteses/H006b_backtest_calendario_copas.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
