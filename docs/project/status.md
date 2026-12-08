@@ -5247,3 +5247,38 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
   - 06: revisar as regras de elegibilidade.
   - 04 e 07: o registro prospectivo do ADR-0018. Este produtor deve ler os snapshots arquivados por ele.
   - 05: decidir se mostra `hit_rate` na página. Hoje ela ignora o campo.
+
+## Página "Por dentro do modelo" (`/modelo/`, 2026-12-08)
+
+- **O que mudou:**
+  - `apps/web/modelo/index.html`, `apps/web/assets/modelo.css` e `apps/web/assets/modelo.js` são novos.
+  - Links para a página a partir de `#/metodologia` (`app.js`), `#/desempenho` (`track-record.js`, no cabeçalho, nos dois estados) e do rodapé "Transparência" (`index.html`).
+  - Testes novos: `tests/js/modelo.test.js` e `tests/unit/test_modelo_page.py`.
+  - A página traz, com os nomes do código:
+    - o dicionário das variáveis (`elo_diff`, `ad_log_*`, `log_sog_*`);
+    - o `GoalsModel`;
+    - a simulação e a variância por clube (ADR-0021);
+    - o protocolo walk-forward;
+    - a tabela do que entrou e do que foi descartado;
+    - o comparativo entre as competições.
+  - O exemplo do jogo é interativo e marcado como ilustrativo: λ escolhido pelo leitor, com ν, ρ e coeficientes reais lidos do `predictions.json`.
+  - Motor, contratos e números não mudaram.
+- **Evidência:**
+  - `node --test tests/js/*.test.js`: 343 passaram.
+  - `pytest`: 1521 passaram e 6 foram pulados. A paridade JS × Python ficou abaixo de 1e-9 na matriz de placares (4 casos, com e sem dispersão e ρ) e exata na recursão de Kalman.
+  - `ruff` e `mypy` sem erros.
+  - Playwright em 320, 390 e 1280 px, temas claro e escuro, com edição real e com 404 no `predictions.json`: 12 combinações, todas com 0 overflow e 0 erro de JS, sem "chance", "undefined" ou "NaN", com a nota e as atribuições.
+  - Os links aparecem em `#/metodologia` e `#/desempenho`.
+- **Decisões do dono (2026-12-08), aplicadas na página sem tocar em `src/`:**
+  1. A especificação segue o código da `main`:
+     - `max_goals = 10` (matriz 11×11, de 0 a 10 gols de cada lado);
+     - `n_simulations = 100_000` na simulação principal da temporada;
+     - `round_review_simulations = 20_000` citado só na explicação da revisão de impacto da rodada.
+  2. O Dixon-Coles (`rho`) continua ativo no motor. A página o documenta ao lado da dispersão Conway-Maxwell-Poisson (`goal_dispersion`/ν) como ajuste leve de 0×0, 0×1, 1×0 e 1×1. Na tabela de decisões ele aparece como "No motor".
+- **Limitações:**
+  - As métricas da tabela de validação são estáticas, copiadas de `validation.md`.
+  - A página não lê o `metrics.json`.
+- **Próximo responsável:**
+  - 06: conferir os números contra `validation.md` e os ADRs.
+  - 08: revisar os textos.
+  - 00: decidir o merge.

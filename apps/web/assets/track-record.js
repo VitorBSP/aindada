@@ -181,7 +181,8 @@
     const track = trackRecordView(trackRecord);
     const header = `<span class="kicker">Transparência</span>
       <h1>Calibração e desempenho do modelo</h1>
-      <p class="lede">Como o modelo se saiu quando foi testado em temporadas que ele não tinha visto, e quanto dá para confiar nas porcentagens. Probabilidade não é certeza: medir isso é a forma honesta de mostrar o quanto ela vale.</p>`;
+      <p class="lede">Como o modelo se saiu quando foi testado em temporadas que ele não tinha visto, e quanto dá para confiar nas porcentagens. Probabilidade não é certeza: medir isso é a forma honesta de mostrar o quanto ela vale.</p>
+      <p><a class="block-link" href="modelo/">Por dentro do modelo: variáveis, validação e o que descartamos ›</a></p>`;
     if (!view) {
       main.innerHTML = `${header}<div class="tr-empty" role="status"><p>O relatório de testes do modelo não está disponível agora. Nenhum número é mostrado no lugar dele.</p></div>
         <h2>Acerto rodada a rodada em ${track.season}</h2>${trackRecordSection(track)}`;
