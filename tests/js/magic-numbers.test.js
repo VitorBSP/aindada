@@ -27,6 +27,11 @@ const syntheticBlock = () => ({
 
 test("renders the card when magic_numbers is present", () =>
   assert.match(magic.render({ magic_numbers: syntheticBlock() }), /<h2 id="magic-numbers-title">Número mágico da temporada<\/h2>/));
+test("renders the card when cuts are nested under magic_numbers.cuts (backend schema)", () =>
+  assert.match(
+    magic.render({ magic_numbers: { basis: "monte_carlo_empirical", n_simulations: 100000, cuts: syntheticBlock() } }),
+    /<th scope="row">Título<\/th><td>78<\/td><td>81<\/td><td>85<\/td>/,
+  ));
 test("renders one row per goal in the contract order", () => {
   const markup = magic.render({ magic_numbers: syntheticBlock() });
   const labels = [...markup.matchAll(/<th scope="row">([^<]+)<\/th>/g)].map((match) => match[1]);

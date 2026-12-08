@@ -16,8 +16,9 @@
 
   function normalize(block) {
     if (!block || typeof block !== "object" || Array.isArray(block)) return [];
+    const source = block.cuts && typeof block.cuts === "object" && !Array.isArray(block.cuts) ? block.cuts : block;
     return GOALS.flatMap(({ key, label }) => {
-      const entry = block[key];
+      const entry = source[key];
       if (!entry || typeof entry !== "object" || !LEVELS.every((level) => isPoints(entry[level]))) return [];
       if (entry.p50 > entry.p80 || entry.p80 > entry.p95) return [];
       return [{ key, label, p50: entry.p50, p80: entry.p80, p95: entry.p95 }];
