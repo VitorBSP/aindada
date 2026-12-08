@@ -252,6 +252,32 @@ class DataInfo(BaseModel):
         return self
 
 
+class MagicNumberRange(BaseModel):
+    min: int | None
+    max: int | None
+
+
+class MagicNumberCut(BaseModel):
+    """Pontos finais para 50%, 80% e 95% de chance do desfecho (nulo se nenhum total chega ao nível)."""
+
+    p50: int | None
+    p80: int | None
+    p95: int | None
+    min_points_observed: int | None
+    max_points_observed: int | None
+    scenario_range: dict[str, MagicNumberRange] | None = None
+
+
+class MagicNumbersInfo(BaseModel):
+    """Número Mágico probabilístico (card cerebro-operacao#124), empírico das simulações do snapshot."""
+
+    basis: str
+    n_simulations: int
+    reference: str
+    n_scenarios: int
+    cuts: dict[str, MagicNumberCut]
+
+
 class PredictionSnapshot(BaseModel):
     schema_version: str
     season: int
@@ -272,6 +298,7 @@ class PredictionSnapshot(BaseModel):
     standings: list[StandingEntry]
     teams: list[TeamPrediction]
     matches: list[MatchPrediction]
+    magic_numbers: MagicNumbersInfo | None = None
 
 
 ClubMetricValues = dict[str, dict[str, float]]
