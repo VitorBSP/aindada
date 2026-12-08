@@ -624,3 +624,85 @@ pesquisa não entram nos notebooks (decisão B1).
   - o Kalman somado à força global atual das ligas;
   - mais simulações, mais sementes ou todas as rodadas nas ligas (o ruído domina);
   - o custo de execução no runner do Actions.
+| H010b | xG próprio por chute (walk-forward em dois níveis sobre o dataset do H010a) contra `cmp-elo-ad-0.3.0 + SOG (3, 8)` do ADR-0022, substituindo (A) ou somado (B) ao SOG | sem card (pedido do dono, 2026-12-08; sequência do H010a) | **REJEITADA**: o modelo de chute é bom (logística com distância e ângulo, AUC 0,828 e log loss 0,2335 fora da amostra em 2019–2026), mas nenhuma das 6 variantes empatou com o `SOG (3, 8)` na validação 2020–2021 (Δ 1X2 de +0,0020 a +0,0047). No teste 2022–2025, o modo B ganha cerca de −0,0010 no 1X2 com IC 95% cruzando 0 | [`H010b_xg_proprio_vs_sog.ipynb`](H010b_xg_proprio_vs_sog.ipynb) |
+
+## H010b — xG próprio contra `SOG (3, 8)` (2026-12-08)
+
+- **Pré-registro:** commit `17c77b5`, com o notebook ainda não executado e o código em `h010b_xg_proprio.py`. Dados:
+  - tabelas do H010a: chutes `b90ea1b0…` e jogos `d9bdbf2e…`;
+  - gold de pesquisa `brasileirao_dataset@c12621a` (`2bdcddfd…b431f`);
+  - semente 2027, scikit-learn 1.9.1.
+- **Exclusões:** 48 jogos ficam fora do treino e da avaliação do nível 1, e sem leitura de xG no nível 2. Isso cobre
+  953 chutes.
+  - Commentary ÷ boxscore < 0,8: 41 jogos, sendo 32 de 2018.
+  - Gols divergentes do placar: 8 jogos.
+  - *Desvio declarado:* o pedido citava "32 + 8". A regra de 80% foi aplicada a todas as temporadas.
+- **Nível 1:** o modelo de chute tem alvo `is_goal` e não usa `shot_type`. O treino usa só temporadas anteriores a S
+  (2019 ← 2018; …; 2026 ← 2018–2025). Resultados fora da amostra, sem os jogos excluídos:
+
+| Modelo | AUC 2019–26 | Brier | Log loss | ECE | Log loss validação 2019–21 |
+|---|---|---|---|---|---|
+| Logística, só zona/corpo/origem | 0,794 | 0,0676 | 0,2452 | 0,0030 | 0,2402 |
+| **Logística + distância e ângulo (escolhido)** | **0,828** | **0,0650** | **0,2335** | 0,0022 | **0,2299** |
+| HGB calibrado, só zona | 0,793 | 0,0677 | 0,2459 | 0,0021 | 0,2409 |
+| HGB calibrado + distância e ângulo | 0,829 | 0,0652 | 0,2336 | 0,0017 | 0,2319 |
+| Taxa-base do treino | 0,500 | 0,0840 | 0,3085 | 0,0030 | 0,3049 |
+
+  - A AUC do escolhido fica entre 0,820 (2026) e 0,837 (2019).
+  - Calibração por decis: o xG previsto acompanha a taxa observada em todos os decis e temporadas. No decil 10, a
+    média de 2019–26 é 0,431 prevista e 0,429 observada. As curvas estão no notebook.
+  - As coordenadas valem cerca de 0,012 de log loss. O HGB não supera a logística.
+- **Nível 2:**
+  - O xG OOS somado por clube e jogo cobre 3.024 jogos (2019–2026). O SOG por soma de atletas cobre 3.419 jogos
+    (2018–2026).
+  - As médias usam só jogos de data anterior.
+  - Modelo de gols de produção, com treino em max(S − 10, 2006) a S − 1 e imputação pela média do treino.
+  - Validação 2020–2021, teste 2022–2025, 2026 à parte. *Desvio declarado:* 2019 não tem xG no treino.
+  - *Desvio de dados:* o `SOG (3, 8)` foi recalculado dos `summary` de 2018–2026. Os `events_{ano}.csv` do H005, com
+    SOG desde 2010, não estão neste ambiente. Os números absolutos não são os do ADR-0022.
+- **Sanidades, todas iguais a 0,0:**
+  - embaralhar `is_goal` das temporadas ≥ S não muda o xG de S;
+  - embaralhar xG e SOG dos jogos com data ≥ D não muda as features de D (25 jogos × 3 séries);
+  - corromper os placares das temporadas > 2022 não muda as previsões de 2022;
+  - o walk-forward reproduz a produção sem finalizações.
+  - B1: nenhum ID, nome ou apelido de `clubs.csv` aparece nas saídas (busca por palavra inteira); nenhuma coluna de
+    atleta é lida.
+- **Resultados (Δ contra `SOG (3, 8)`; negativo é melhor):**
+
+| Variante | Validação 1X2 | Validação placar | Teste 1X2 (IC 95%) | Teste placar (IC 95%) | 2026 1X2 | 2026 placar |
+|---|---|---|---|---|---|---|
+| A: xG substitui (3, 8) | +0,0045 | +0,0073 | −0,0005 (−0,0028 a +0,0020) | −0,0006 (−0,0047 a +0,0037) | −0,0007 | −0,0023 |
+| A: xG substitui (5, 5) | +0,0047 | +0,0074 | −0,0005 (−0,0029 a +0,0021) | −0,0015 (−0,0056 a +0,0029) | −0,0022 | −0,0029 |
+| A: xG substitui (5, 10) | +0,0043 | +0,0068 | −0,0002 (−0,0025 a +0,0023) | −0,0005 (−0,0045 a +0,0036) | −0,0015 | −0,0024 |
+| B: xG + SOG (3, 8) | +0,0022 | +0,0035 | −0,0011 (−0,0022 a +0,0001) | −0,0003 (−0,0021 a +0,0017) | −0,0011 | −0,0004 |
+| B: xG + SOG (5, 5) | +0,0025 | +0,0038 | −0,0011 (−0,0023 a +0,0003) | −0,0007 (−0,0028 a +0,0015) | −0,0019 | −0,0005 |
+| B: xG + SOG (5, 10) (informativa) | +0,0020 | +0,0033 | −0,0010 (−0,0021 a +0,0002) | −0,0003 (−0,0021 a +0,0017) | −0,0016 | −0,0002 |
+| Sem finalizações (referência) | +0,0027 | +0,0062 | +0,0024 (−0,0002 a +0,0051) | +0,0010 | +0,0028 | +0,0022 |
+
+  - SG da variante informativa no teste:
+    - casa: log loss +0,0005, Brier +0,0003;
+    - fora: log loss −0,0003, Brier −0,0001;
+    - todos os IC 95% cruzam 0.
+  - Desvio de Poisson do xG do jogo: casa −0,0009, fora +0,0003.
+- **Veredito:** **REJEITADA**, pela regra pré-registrada.
+  - Nenhuma variante foi elegível na validação, que exige Δ ≤ 0 no 1X2 e no placar.
+  - Para a variante informativa, também não há ganho consistente no teste: IC do 1X2 de −0,0021 a +0,0002.
+- **Leitura (inferida, não testada):**
+  - Na validação, o coeficiente do xG do modelo de gols é estimado com uma ou duas temporadas de xG (2019; 2019–2020)
+    contra nove imputadas. O sinal muda no teste (Δ 1X2 próximo de −0,001 nos três modos B) e em 2026 (todas as
+    variantes negativas).
+  - Esse padrão é compatível com "o xG ajuda quando há histórico suficiente". Mas foi visto depois do pré-registro e
+    não vale como evidência.
+  - O xG sozinho (modo A) não supera o SOG no 1X2.
+- **O que assumi:**
+  - que o placar da base de pesquisa é o oficial;
+  - que o SOG de 2018–2026 recalculado dos `summary` representa a linha de base de produção para a pergunta "xG em vez
+    de SOG ou além dele". A produção de 2027 tem SOG desde 2010; a comparação aqui é com a mesma cobertura dos dois
+    lados;
+  - que a mediana da zona no treino é um preenchimento razoável para 1% a 5% de chutes sem coordenada.
+- **O que não chequei:**
+  - o desempenho com o SOG desde 2010, porque os arquivos do H005 não estão no ambiente;
+  - modelos de chute com tipo de jogada (cruzamento, contra-ataque etc.) além de `origin`, e interações;
+  - a sensibilidade a `C`, à profundidade do HGB e à calibração sigmoide;
+  - se as 4 temporadas do teste mudam de sinal com mais anos de xG no treino. Isso só se vê prospectivamente ou com
+    um novo pré-registro.
