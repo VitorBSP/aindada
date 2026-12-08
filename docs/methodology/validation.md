@@ -753,6 +753,40 @@ Resultados:
 - Na validação, o coeficiente do xG foi estimado com só uma ou duas temporadas de xG. Esse é o principal limite deste
   teste.
 
+## H011: ritmo de gols e cartão vermelho no modo ao vivo (card cerebro-operacao#89, 2026-12-08) — aprovada (pesquisa)
+
+Notebook `notebooks/hipoteses/H011_ao_vivo_vermelho_e_ritmo.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
+Protocolo pré-registrado no commit `e9c8a76`.
+
+Dados e desenho:
+- `keyEvents` dos 3.419 `summary` da ESPN em cache (2018–2026, sem requisição nova; uso autorizado só para pesquisa).
+  3.389 jogos são utilizáveis.
+- λ pré-jogo de produção em walk-forward.
+- Linha de base: o modelo do navegador, Poisson × (95 − m)/95, sem expulsão.
+- Variantes: curva empírica da fração de gols restante (A), fator do vermelho (B) e os dois (C), estimados só em
+  temporadas anteriores.
+- Janelas: validação 2019–2021, teste 2022–2025, 2026 à parte; 2018 só serve de treino.
+- As 3 sanidades deram 0,0.
+
+Resultados no teste (média dos checkpoints 15/30/45/60/75 por jogo):
+
+| Variante | Δ 1X2 (IC 95%) | Δ placar restante (IC 95%) | 2026 1X2 / placar |
+|---|---|---|---|
+| A: ritmo | −0,0024 (−0,0038 a −0,0010) | −0,0040 (−0,0076 a −0,0007) | −0,0027 / −0,0065 |
+| B: vermelho | −0,0023 (−0,0055 a +0,0009) | −0,0059 (−0,0103 a −0,0015) | −0,0027 / −0,0015 |
+| C: ritmo + vermelho | −0,0044 (−0,0081 a −0,0010) | −0,0087 (−0,0145 a −0,0031) | −0,0054 / −0,0080 |
+
+- As 3 variantes foram aprovadas pela regra pré-registrada. Pela parcimônia, recomenda-se **C**: contra A, o placar
+  restante melhora −0,0047 (IC −0,0087 a −0,0006).
+- Fatores de 2026, estimados em 2018–2025:
+  - fração restante no minuto 45 de 0,554, contra 0,526 do modelo atual; no minuto 75, 0,239 contra 0,211;
+  - com um a menos, a taxa vira 0,69×; a do adversário, 1,56×.
+- O modelo atual subestima os gols restantes em todos os checkpoints (no minuto 75, 0,51 previsto contra 0,58
+  observado). A e C corrigem a média.
+
+**Integração pendente de decisão** (Agentes 00 e 05; modelo sombra do ADR-0018). O feed ao vivo precisa trazer os
+cartões vermelhos para B e C. `src/` e `apps/web/` não mudaram.
+
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 
 Notebook `notebooks/hipoteses/H006b_backtest_calendario_copas.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
