@@ -908,7 +908,12 @@ chave antiga mudou.
 - **Produção 2027:** a mesma, mais o SOG (3, 8) e a variância por clube do H003b (0,08; 0,5; 0,01).
 - **Treino:** max(S−10, 2011)…S−1. Ratings, SOG e variância usam só jogos encerrados até a data de referência.
 - **Temporada:** rodadas 10, 19 e 28; 2.000 simulações; semente 7; `PYTHONHASHSEED=0`.
-- **Código:** `production_backtest` em `src/brasileirao/validation/report.py`.
+- **Código:** `production_backtest` em `src/brasileirao/validation/report.py`. Para refazer:
+  `brasileirao backtest-production [--simulations 2000 --seed 7 --report data/gold/backtest_report.json]`.
+  Sem o cache da ESPN, o comando recusa rodar e não grava nada.
+- **S1 (`sog_only_2027`, 2026-12-09):** só o SOG, com a variância por clube zerada. É o sombra S1 do critério
+  prospectivo de 2027. A configuração entra na mesma seção; refeitas com a mesma semente, `reference_2026` e
+  `production_2027` saíram idênticas às do PR #63 (diferença 0 em 160 valores).
 
 | Teste 2019–2025 | Número atual (fonte) | Referência 2026 (nesta medição) | Produção 2027 | Δ |
 |---|---|---|---|---|
@@ -935,6 +940,24 @@ chave antiga mudou.
   - com 21 checkpoints e 2.000 simulações, a cobertura tem resolução de cerca de 1 p.p.;
   - a confirmação limpa é prospectiva (ADR-0018).
 - A ressalva da seção ADR-0022, "o backtest de produção com a flag não foi rodado", fica atendida por esta medição.
+
+**S1, só o SOG** (mesmo teste 2019–2025, mesma semente)
+
+| Teste 2019–2025 | Referência 2026 | S1: só SOG | Produção 2027 (SOG + Kalman) |
+|---|---|---|---|
+| log loss 1X2 | 1,020926 | 1,018547 | 1,018547 |
+| cobertura do IC 90% | 83,1% | 83,6% | 86,4% |
+| log loss de posição | 2,2419 | 2,2373 | 2,2197 |
+| MAE dos pontos | 5,117 | 5,063 | 5,058 |
+| Brier título / G4 / Z4 | 0,0293 / 0,0684 / 0,0915 | 0,0299 / 0,0690 / 0,0913 | 0,0293 / 0,0684 / 0,0893 |
+
+- **1X2:** o log loss do S1 e o da produção são iguais (1,018547012314348 nos dois). A variância por clube só entra
+  na simulação da temporada, então a comparação do SOG nas partidas é `published` × S0, como previa o critério
+  prospectivo.
+- **Temporada, efeito de cada parte:**
+  - SOG: −0,0046 no log loss de posição e +0,5 p.p. de cobertura;
+  - Kalman: −0,0176 no log loss de posição, +2,9 p.p. de cobertura e Brier de título e G4 de volta ao nível da
+    referência.
 
 ## H005: proxy de xG por finalizações SHOT/SOG da ESPN (card cerebro-operacao#93, 2026-12-07) — rejeitada (com sinal)
 
