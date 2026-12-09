@@ -188,6 +188,54 @@ def command_backtest(arguments: argparse.Namespace) -> None:
     print(json.dumps({key: report[key] for key in ("chosen_feature_set", "validation_log_loss")}, indent=2))
 
 
+def command_record_prospective(arguments: argparse.Namespace) -> int:
+    """Grava numa pasta local os três snapshots do critério prospectivo (published, S0 e S1) de uma rodada."""
+    from brasileirao.pipeline import load_inputs, shot_data_for  # noqa: PLC0415
+    from brasileirao.prospective_run import (  # noqa: PLC0415
+        ProspectiveRunError,
+        RoundInputs,
+        record_prospective_round,
+    )
+    from brasileirao.storage.prospective_archive import (  # noqa: PLC0415
+        ArchiveError,
+        ArchiveExistsError,
+        ProspectiveArchive,
+    )
+
+    try:
+        matches_data, cards_by_match, rules, registry, data_info, _ = load_inputs(
+            arguments.season, _composition_mode(arguments)
+        )
+        model_config = load_model_config()
+        inputs = RoundInputs(
+            matches_data,
+            rules,
+            registry,
+            model_config,
+            data_info,
+            cards_by_match,
+            shot_data_for(model_config, arguments.season, matches_data, registry),
+            {
+                "matches_model.csv": PATHS.gold / "matches_model.csv",
+                "model_config.json": PATHS.gold / "model_config.json",
+            },
+        )
+        paths = record_prospective_round(
+            ProspectiveArchive(Path(arguments.root)),
+            inputs,
+            arguments.season,
+            arguments.round,
+            arguments.simulations,
+            arguments.seed,
+        )
+    except (ArchiveExistsError, ArchiveError, ProspectiveRunError, ProvenanceError) as error:
+        print(f"record-prospective falhou: {error}")
+        return 1
+    for label, path in paths.items():
+        print(f"{label}: {path}")
+    return 0
+
+
 def _composition_mode(arguments: argparse.Namespace) -> CompositionMode:
     return CompositionMode.RESEARCH if arguments.research else CompositionMode.PUBLICATION
 
@@ -558,6 +606,20 @@ def build_parser() -> argparse.ArgumentParser:
     backtest.add_argument("--rules-season", type=int, default=2026)
     backtest.add_argument("--simulations", type=int, default=2000)
     backtest.set_defaults(handler=command_backtest)
+
+    prospective = commands.add_parser(
+        "record-prospective",
+        help="grava numa pasta local os snapshots published, S0 e S1 de uma rodada (ADR-0018; não publica nada)",
+    )
+    prospective.add_argument("--root", required=True, help="pasta do registro prospectivo")
+    prospective.add_argument("--season", type=int, required=True)
+    prospective.add_argument("--round", type=int, required=True)
+    prospective.add_argument("--simulations", type=int, default=SimulationConfig().n_simulations)
+    prospective.add_argument("--seed", type=int, default=SimulationConfig().seed)
+    prospective.add_argument(
+        "--research", action="store_true", help="aceita composição de pesquisa (fora da publicação)"
+    )
+    prospective.set_defaults(handler=command_record_prospective)
 
     simulate = commands.add_parser("simulate", help="gera snapshots de previsão")
     simulate.add_argument("--season", type=int, default=2026)
