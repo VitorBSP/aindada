@@ -98,7 +98,8 @@ class RatingEngine:
         elo_params = self.params.elo
         ad_params = self.params.attack_defense
         existing = self.state.ratings
-        leavers = [existing[club] for club in previous_clubs - clubs_in_season if club in existing]
+        # Ordem fixa: somas sobre conjuntos seguiriam a semente de hash do processo (card cerebro-operacao#151).
+        leavers = [existing[club] for club in sorted(previous_clubs - clubs_in_season) if club in existing]
         if leavers:
             promoted_prior = ClubRating(
                 elo=float(np.mean([rating.elo for rating in leavers])) + elo_params.promoted_offset,
@@ -109,7 +110,7 @@ class RatingEngine:
         else:
             promoted_prior = ClubRating(elo=elo_params.initial_rating, attack=0.0, defense=0.0, form=0.0)
         season_ratings: dict[str, ClubRating] = {}
-        for club in clubs_in_season:
+        for club in sorted(clubs_in_season):
             if club in previous_clubs and club in existing:
                 season_ratings[club] = existing[club]
             else:
