@@ -20,20 +20,21 @@ import subprocess
 import time
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
 
 from brasileirao.competition_rules.season_rules import SeasonRules
-from brasileirao.config import PATHS, ClubStrengthVariance, ShotFeatures
+from brasileirao.config import PATHS
 from brasileirao.data_pipeline.clubs import ClubRegistry
 from brasileirao.data_pipeline.team_shots import TeamShotData
 from brasileirao.exports.track_record import RoundSchedule, round_schedules
 from brasileirao.pipeline import ModelConfig, build_snapshot
 from brasileirao.storage.prospective_archive import ArchivedSnapshot, ArchiveExistsError, ProspectiveArchive
 from brasileirao.storage.schema import DataInfo, PredictionSnapshot
+from brasileirao.validation.report import configuration_variants
 
 COMPETITION = "serie-a"
 SNAPSHOT_FILE = "predictions.json"
@@ -59,13 +60,13 @@ class RoundInputs:
     input_files: Mapping[str, Path] | None = None
 
 
+VARIANT_OF = {PUBLISHED: "production_2027", SHADOW_S0: "reference_2026", SHADOW_S1: "sog_only_2027"}
+
+
 def prospective_configs(model_config: ModelConfig) -> dict[str, ModelConfig]:
-    """`published`, S0 e S1 a partir da configuração de produção; nenhum parâmetro muda além das duas chaves."""
-    return {
-        PUBLISHED: model_config,
-        SHADOW_S0: replace(model_config, club_variance=ClubStrengthVariance(), shot_features=ShotFeatures()),
-        SHADOW_S1: replace(model_config, club_variance=ClubStrengthVariance()),
-    }
+    """`published`, S0 e S1: as mesmas configurações do backtest de produção (`configuration_variants`)."""
+    variants = configuration_variants(model_config)
+    return {label: variants[variant] for label, variant in VARIANT_OF.items()}
 
 
 def snapshot_bytes(snapshot: PredictionSnapshot) -> bytes:

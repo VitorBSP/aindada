@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from brasileirao.prospective_run import (
     ProspectiveRunError,
     RoundInputs,
     entries_by_model,
+    prospective_configs,
     record_prospective_round,
     reference_date_for,
     round_schedule,
@@ -33,6 +35,8 @@ from brasileirao.prospective_run import (
 )
 from brasileirao.storage.prospective_archive import ArchiveExistsError, ProspectiveArchive, eligible_by_round
 from brasileirao.storage.schema import DataInfo
+from brasileirao.validation import report as report_module
+from brasileirao.validation.report import configuration_variants
 
 SEASON, ROUND, SIMULATIONS, SEED = 2032, 20, 200, 11
 DATA_INFO = DataInfo(
@@ -310,4 +314,41 @@ def test_command_is_registered() -> None:
         "x",
         2027,
         1,
+    )
+
+
+# --- fonte única das configurações (backtest de produção × registro prospectivo) ----------------------------
+
+GATED = replace(
+    CONFIG,
+    club_variance=replace(CONFIG.club_variance, from_season=2027),
+    shot_features=replace(CONFIG.shot_features, from_season=2027),
+)
+
+
+def test_prospective_configs_match_the_backtest_variants() -> None:
+    variants = configuration_variants(GATED)
+    assert prospective_configs(GATED) == {
+        PUBLISHED: variants["production_2027"],
+        SHADOW_S0: variants["reference_2026"],
+        SHADOW_S1: variants["sog_only_2027"],
+    }
+
+
+def test_backtest_measures_the_same_variants_without_from_season() -> None:
+    ungated = replace(
+        GATED,
+        club_variance=replace(GATED.club_variance, from_season=None),
+        shot_features=replace(GATED.shot_features, from_season=None),
+    )
+    assert report_module._measured(GATED) == configuration_variants(ungated)
+
+
+def test_s1_is_production_without_club_variance() -> None:
+    s0, s1 = prospective_configs(GATED)[SHADOW_S0], prospective_configs(GATED)[SHADOW_S1]
+    assert (s0.club_variance.enabled, s0.shot_features.enabled, s1.club_variance.enabled, s1.shot_features) == (
+        False,
+        False,
+        False,
+        GATED.shot_features,
     )
