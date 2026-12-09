@@ -439,8 +439,8 @@ SEASON_METRICS = (
 )
 
 
-def _measured(model_config: ModelConfig) -> tuple[ModelConfig, ModelConfig]:
-    """(referência 2026, produção 2027): a mesma configuração, com e sem SOG e variância por clube.
+def _measured(model_config: ModelConfig) -> dict[str, ModelConfig]:
+    """Referência 2026, só o SOG (S1 do critério prospectivo) e produção 2027, da mesma configuração.
 
     `from_season` sai para que as temporadas de teste usem a configuração de 2027; nenhum parâmetro muda.
     """
@@ -449,8 +449,11 @@ def _measured(model_config: ModelConfig) -> tuple[ModelConfig, ModelConfig]:
         club_variance=replace(model_config.club_variance, from_season=None),
         shot_features=replace(model_config.shot_features, from_season=None),
     )
-    reference = replace(model_config, club_variance=ClubStrengthVariance(), shot_features=ShotFeatures())
-    return reference, production
+    return {
+        "reference_2026": replace(model_config, club_variance=ClubStrengthVariance(), shot_features=ShotFeatures()),
+        "sog_only_2027": replace(production, club_variance=ClubStrengthVariance()),
+        "production_2027": production,
+    }
 
 
 def _match_level(
@@ -488,7 +491,8 @@ def production_backtest(
 
     if not shot_data.available:
         raise ValueError("sem leituras de SOG da ESPN: a configuração de 2027 não pode ser medida")
-    reference_config, production_config = _measured(model_config)
+    configs = _measured(model_config)
+    production_config = configs["production_2027"]
     shot_params = production_config.shot_features
     features = compute_features(matches_data, model_config.rating_params)
     last_date = matches_data["match_date"].max().date()
@@ -497,7 +501,10 @@ def production_backtest(
     sog_feature_set = SHOT_FEATURE_SETS[model_config.feature_set]
     match_level: dict[str, Any] = {}
     match_by_season: dict[str, Any] = {}
-    for label, feature_set in (("reference_2026", model_config.feature_set), ("production_2027", sog_feature_set)):
+    # A variância por clube só entra na simulação da temporada: S1 e produção usam o mesmo modelo de partidas, e
+    # o S1 é recalculado (não copiado) para que a igualdade seja uma verificação.
+    for label, config in configs.items():
+        feature_set = sog_feature_set if config.shot_features.enabled else model_config.feature_set
         match_level[label], match_by_season[label] = _match_level(
             features, feature_set, seasons, model_config.goal_dispersion
         )
@@ -508,7 +515,7 @@ def production_backtest(
         rules = replace(rules_template, season=checkpoint.season)
         season_matches = matches_data[matches_data["season"] == checkpoint.season]
         actual_order, actual_points = actual_final_order(season_matches, rules), _final_points(season_matches, rules)
-        for label, config in (("reference_2026", reference_config), ("production_2027", production_config)):
+        for label, config in configs.items():
             prepared = prepare_simulation(
                 matches_data,
                 checkpoint.season,
@@ -544,6 +551,13 @@ def production_backtest(
                 "dynamic_ratings": False,
                 "club_strength_variance": None,
                 "shot_features": None,
+            },
+            "sog_only_2027": {
+                "feature_set": sog_feature_set,
+                "goal_dispersion": model_config.goal_dispersion,
+                "dynamic_ratings": False,
+                "club_strength_variance": None,
+                "shot_features": {key: value for key, value in asdict(shot_params).items() if key != "from_season"},
             },
             "production_2027": {
                 "feature_set": sog_feature_set,

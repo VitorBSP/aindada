@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from brasileirao import cli
 from brasileirao.competition_rules.season_rules import SeasonRules
 from brasileirao.config import ClubStrengthVariance, RatingParams, ShotFeatures
 from brasileirao.data_pipeline.team_shots import TeamShotData
@@ -180,12 +181,13 @@ def test_report_without_the_section_keeps_nothing(tmp_path: Path) -> None:
 # --- conteúdo da seção --------------------------------------------------------------------------------------
 
 
-def test_section_compares_the_two_configurations(section: dict[str, Any]) -> None:
+def test_section_compares_the_three_configurations(section: dict[str, Any]) -> None:
     assert (
         set(section["match_level"])
         == set(section["season_level"]["overall"])
         == {
             "reference_2026",
+            "sog_only_2027",
             "production_2027",
         }
     )
@@ -253,3 +255,86 @@ def test_later_season_changes_nothing_in_the_tested_season(
         section["match_level"],
         section["season_level"]["overall"],
     )
+
+
+# --- S1: só o SOG (critério prospectivo, commit 5dee9b4) ----------------------------------------------------
+
+
+def test_sog_only_has_the_same_match_level_as_production(section: dict[str, Any]) -> None:
+    assert section["match_level"]["sog_only_2027"] == section["match_level"]["production_2027"]
+
+
+def test_sog_only_has_the_same_match_level_by_season_as_production(section: dict[str, Any]) -> None:
+    by_season = section["match_level_by_season"]
+    assert by_season["sog_only_2027"] == by_season["production_2027"]
+
+
+def test_sog_only_has_no_club_variance(section: dict[str, Any]) -> None:
+    assert section["configs"]["sog_only_2027"]["club_strength_variance"] is None
+
+
+def test_sog_only_keeps_the_shot_features(section: dict[str, Any]) -> None:
+    configs = section["configs"]
+    assert configs["sog_only_2027"]["shot_features"] == configs["production_2027"]["shot_features"]
+
+
+def test_kalman_changes_only_the_season_level(section: dict[str, Any]) -> None:
+    overall = section["season_level"]["overall"]
+    assert overall["sog_only_2027"] != overall["production_2027"]
+
+
+def test_sog_only_adds_nothing_to_the_existing_configurations(
+    synthetic_matches: pd.DataFrame, synthetic_rules: SeasonRules, section: dict[str, Any]
+) -> None:
+    labels = {"reference_2026", "production_2027"}
+    overall = section["season_level"]["overall"]
+    rerun = _section(synthetic_matches, synthetic_rules, _synthetic_shots(synthetic_matches))["season_level"]["overall"]
+    assert {label: overall[label] for label in labels} == {label: rerun[label] for label in labels}
+
+
+# --- subcomando backtest-production -------------------------------------------------------------------------
+
+
+def _cli_arguments(report: Path) -> Any:
+    return cli.argparse.Namespace(report=str(report), rules_season=2026, simulations=10, seed=7)
+
+
+def test_command_refuses_without_the_espn_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, synthetic_matches: pd.DataFrame, synthetic_rules: SeasonRules
+) -> None:
+    from brasileirao.data_pipeline import team_shots  # noqa: PLC0415
+
+    report = tmp_path / "backtest_report.json"
+    report.write_text(json.dumps(_legacy_report()), encoding="utf-8")
+    monkeypatch.setattr(cli, "read_matches", lambda _path: synthetic_matches)
+    monkeypatch.setattr(cli, "load_model_config", lambda: CONFIG)
+    monkeypatch.setattr(cli, "load_season_rules", lambda _season: synthetic_rules)
+    empty = TeamShotData(pd.DataFrame(columns=["match_id", "sog_home", "sog_away"]))
+    monkeypatch.setattr(team_shots, "load_team_shot_data", lambda _matches, _registry: empty)
+    assert cli.command_backtest_production(_cli_arguments(report)) == 1
+
+
+def test_refused_command_leaves_the_report_untouched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, synthetic_matches: pd.DataFrame, synthetic_rules: SeasonRules
+) -> None:
+    from brasileirao.data_pipeline import team_shots  # noqa: PLC0415
+
+    report = tmp_path / "backtest_report.json"
+    report.write_text(json.dumps(_legacy_report()), encoding="utf-8")
+    monkeypatch.setattr(cli, "read_matches", lambda _path: synthetic_matches)
+    monkeypatch.setattr(cli, "load_model_config", lambda: CONFIG)
+    monkeypatch.setattr(cli, "load_season_rules", lambda _season: synthetic_rules)
+    empty = TeamShotData(pd.DataFrame(columns=["match_id", "sog_home", "sog_away"]))
+    monkeypatch.setattr(team_shots, "load_team_shot_data", lambda _matches, _registry: empty)
+    cli.command_backtest_production(_cli_arguments(report))
+    assert json.loads(report.read_text(encoding="utf-8")) == _legacy_report()
+
+
+def test_command_refuses_without_a_report(tmp_path: Path) -> None:
+    assert cli.command_backtest_production(_cli_arguments(tmp_path / "ausente.json")) == 1
+
+
+def test_command_is_registered() -> None:
+    parser = cli.build_parser()
+    arguments = parser.parse_args(["backtest-production", "--simulations", "50"])
+    assert (arguments.handler, arguments.simulations, arguments.seed) == (cli.command_backtest_production, 50, 7)
