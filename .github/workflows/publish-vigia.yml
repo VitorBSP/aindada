@@ -1,0 +1,106 @@
+# Vigia da publicação (ADR-0007; docs/architecture/deploy.md, "Vigia da publicação").
+#
+# Uma vez por dia, só lê: procura o último job `deploy` do publish-site.yml que terminou com sucesso na main.
+# Se ele tiver mais de 26 horas (ou não existir entre as últimas execuções com sucesso), o job FALHA (vermelho no
+# Actions) e abre uma issue no repositório; se já houver uma aberta, só comenta nela. O vigia NUNCA dispara a
+# publicação: o dono decide o que vai ao ar.
+#
+# Sem segredo e sem checkout: só o GITHUB_TOKEN, com `actions: read` (ler execuções) e `issues: write` (avisar).
+# O agendamento só roda com a publicação ligada (`PUBLISH_ENABLED = 'true'`); sem ela não há deploy a vigiar.
+#
+# Ensaio manual: `workflow_dispatch` com `simulated_last_deploy` (ISO 8601, UTC) troca a leitura da API por essa
+# data, e `simulated_now` troca o relógio. No ensaio, a falha não abre issue.
+name: publish-vigia
+
+on:
+  schedule:
+    # Todo dia, 09:29 em Brasília: depois das execuções das 01:47 e 06:17; fora do minuto 0.
+    - cron: "29 12 * * *"
+  workflow_dispatch:
+    inputs:
+      simulated_last_deploy:
+        description: "Ensaio: data do último deploy (ISO 8601 UTC, ex. 2026-12-08T21:21:00Z). Vazio = API"
+        required: false
+        default: ""
+      simulated_now:
+        description: "Ensaio: data de agora (ISO 8601 UTC). Vazio = relógio do runner"
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: publish-vigia
+  cancel-in-progress: false
+
+jobs:
+  vigia:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.PUBLISH_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    env:
+      MAX_AGE_HOURS: "26"
+      GH_TOKEN: ${{ github.token }}
+      SIMULATED_LAST_DEPLOY: ${{ inputs.simulated_last_deploy }}
+      SIMULATED_NOW: ${{ inputs.simulated_now }}
+    steps:
+      - name: Idade do último deploy com sucesso
+        id: age
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${SIMULATED_LAST_DEPLOY:-}" ]; then
+            last="$SIMULATED_LAST_DEPLOY"
+            origin="simulado"
+          else
+            last=""
+            origin="API"
+            runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-site.yml/runs?branch=main&status=success&per_page=20" --jq '.workflow_runs[].id')"
+            for run_id in $runs; do
+              last="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.name == "deploy" and .conclusion == "success") | .completed_at] | first // empty')"
+              if [ -n "$last" ]; then break; fi
+            done
+          fi
+          now="${SIMULATED_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          if [ -z "$last" ]; then
+            message="nenhum deploy com sucesso entre as últimas 20 execuções do publish-site com sucesso na main"
+            stale="true"
+          else
+            age_seconds=$(( $(date -u -d "$now" +%s) - $(date -u -d "$last" +%s) ))
+            age_hours=$(awk -v s="$age_seconds" 'BEGIN { printf "%.1f", s / 3600 }')
+            message="último deploy com sucesso em ${last} (${origin}), ${age_hours} h antes de ${now}"
+            if [ "$age_seconds" -gt $(( MAX_AGE_HOURS * 3600 )) ]; then stale="true"; else stale="false"; fi
+          fi
+          echo "message=${message}" >> "$GITHUB_OUTPUT"
+          echo "### Vigia da publicação" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ${message}; limite ${MAX_AGE_HOURS} h" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$stale" = "true" ]; then
+            echo "::error title=Publicação parada::${message} (limite ${MAX_AGE_HOURS} h)"
+            exit 1
+          fi
+          echo "ok: ${message}"
+
+      - name: Avisar por issue
+        if: failure() && steps.age.outcome == 'failure' && env.SIMULATED_LAST_DEPLOY == '' && env.SIMULATED_NOW == ''
+        shell: bash
+        env:
+          MESSAGE: ${{ steps.age.outputs.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="[vigia] publish-site sem deploy há mais de ${MAX_AGE_HOURS} h"
+          body="$(printf '%s\n\n%s\n\n%s' "${MESSAGE:-sem detalhe (ver a execução)}." "Execução do vigia: ${RUN_URL}" "O vigia não publica. Conferir o publish-site no Actions e disparar à mão, se for o caso.")"
+          number="$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.pull_request == null and .title == \"${title}\") | .number] | first // empty")"
+          if [ -n "$number" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${number}/comments" -f body="$body" > /dev/null
+            echo "comentado na issue #${number}"
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="$title" -f body="$body" --jq '.html_url'
+          fi
