@@ -99,6 +99,8 @@ jobs:
           FOOTBALL_DATA_ORG_TOKEN: ${{ secrets.FOOTBALL_DATA_ORG_TOKEN }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # Expulsões (H011) só com a migração 0011 aplicada e a variável do repositório = 1.
+          LIVE_WRITE_RED_CARDS: ${{ vars.LIVE_WRITE_RED_CARDS }}
           PYTHONUTF8: "1"
         run: |
           [[ "$COMPETITION_INPUT" =~ ^(BSA|PL|PD|SA|BL1|FL1|CL)$ ]] || { echo "competition inválida"; exit 1; }
