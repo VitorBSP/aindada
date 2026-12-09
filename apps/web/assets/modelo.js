@@ -140,6 +140,23 @@
     ["attack_defense_only", "Ataque/defesa"],
     ["elo_attack_defense", "Elo + ataque/defesa"],
   ];
+  /* Linhas de produção (dispersão de 2026 e SOG de 2027), lidas pelas chaves explícitas de
+     production_2027.match_level. Sem a seção, ou com outras temporadas de teste, nenhuma das duas aparece. */
+  const PRODUCTION_ROWS = [
+    ["reference_2026", "+ dispersão de gols (produção 2026)"],
+    ["production_2027", "+ SOG (motor de 2027)"],
+  ];
+  const sameSeasons = (left, right) =>
+    Array.isArray(left) && Array.isArray(right) && left.length > 0 && left.length === right.length && left.every((season, index) => season === right[index]);
+  function productionRows(metrics) {
+    const section = metrics && metrics.production_2027;
+    const level = section && typeof section === "object" ? section.match_level : null;
+    if (!level || typeof level !== "object" || !sameSeasons(section.test_seasons, metrics.test_seasons)) return [];
+    return PRODUCTION_ROWS.flatMap(([key, label]) => {
+      const row = level[key];
+      return row && typeof row.log_loss === "number" && Number.isFinite(row.log_loss) ? [{ key, label, logLoss: decimal(row.log_loss, 4) }] : [];
+    });
+  }
   function validationTable(metrics, trackRecord = root.AIndaDaTrackRecord) {
     if (!trackRecord || !metrics) return null;
     const baseline = trackRecord.testMetric(metrics, "base_rate");
@@ -149,6 +166,7 @@
       const row = trackRecord.testMetric(metrics, key);
       return row ? [{ key, label, logLoss: decimal(row.log_loss, 4) }] : [];
     });
+    rows.push(...productionRows(metrics));
     const seasons = Array.isArray(metrics.test_seasons) && metrics.test_seasons.length ? metrics.test_seasons : null;
     const period = seasons ? ` ${seasons[0]}–${seasons[seasons.length - 1]}` : "";
     const games = Number.isFinite(chosen.n_matches) ? `, ${chosen.n_matches.toLocaleString("pt-BR")} jogos` : "";
@@ -160,7 +178,7 @@
     };
   }
 
-  const api = { MAX_GOALS, KALMAN, goalPmf, scoreMatrix, summarize, afterMatches, kalmanSd, smoothingAlpha, eloExpected, goalMultiplier, share, decimal, VALIDATION_ROWS, validationTable };
+  const api = { MAX_GOALS, KALMAN, goalPmf, scoreMatrix, summarize, afterMatches, kalmanSd, smoothingAlpha, eloExpected, goalMultiplier, share, decimal, VALIDATION_ROWS, PRODUCTION_ROWS, productionRows, validationTable };
   root.AIndaDaModelo = api;
   if (typeof document === "undefined") return;
 
@@ -279,6 +297,9 @@
         <tbody>${body}</tbody>
       </table>`;
     $("validation-source").textContent = table.source ? ` (${table.source})` : "";
+    if (table.rows.some((row) => PRODUCTION_ROWS.some(([key]) => key === row.key))) {
+      $("validation-outside").textContent = "As duas últimas linhas vêm da seção production_2027 do mesmo arquivo, medida nas mesmas temporadas de teste.";
+    }
   }
 
   async function loadValidation() {

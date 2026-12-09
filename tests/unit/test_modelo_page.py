@@ -57,5 +57,23 @@ def test_validation_table_shows_the_published_log_loss() -> None:
     }
     keys = [key for key, _label in cast(list[list[str]], _node("m.VALIDATION_ROWS"))]
     rows = cast(list[dict[str, str]], _node(f"m.validationTable({json.dumps(published)}).rows"))
-    expected = {key: f"{report['test_metrics'][key]['log_loss']:.4f}".replace(".", ",") for key in keys}
+    expected = {key: _comma(report["test_metrics"][key]["log_loss"]) for key in keys}
     assert {row["key"]: row["logLoss"] for row in rows} == expected
+
+
+@node_required
+@pytest.mark.skipif(not REPORT.exists(), reason="relatório de backtest ausente")
+def test_production_rows_show_the_published_section() -> None:
+    report = json.loads(REPORT.read_text(encoding="utf-8"))
+    section = report.get("production_2027")
+    if not isinstance(section, dict):
+        pytest.skip("relatório sem a seção production_2027")
+    keys = [key for key, _label in cast(list[list[str]], _node("m.PRODUCTION_ROWS"))]
+    published = {"test_seasons": report["test_seasons"], "production_2027": section}
+    rows = cast(list[dict[str, str]], _node(f"m.productionRows({json.dumps(published)})"))
+    expected = {key: _comma(section["match_level"][key]["log_loss"]) for key in keys}
+    assert {row["key"]: row["logLoss"] for row in rows} == expected
+
+
+def _comma(value: float) -> str:
+    return f"{value:.4f}".replace(".", ",")
