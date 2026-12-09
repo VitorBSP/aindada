@@ -898,6 +898,44 @@ da ESPN no ambiente, o motor cai no modelo base com aviso. Achado anterior a est
 entre execuções (ordem de iteração de conjuntos de clubes nas somas), então "bit a bit" entre processos vale com
 `PYTHONHASHSEED` fixo.
 
+## Backtest de produção 2027: ADR-0021 + ADR-0022 (2026-12-09)
+
+Medição, não seleção: os parâmetros congelados de `data/gold/model_config.json` foram medidos nas temporadas de teste
+2019–2025, sem reescolher nada. O resultado está na seção nova `production_2027` do `backtest_report.json`; nenhuma
+chave antiga mudou.
+
+- **Referência 2026:** `elo_attack_defense`, dispersão, ratings fixos.
+- **Produção 2027:** a mesma, mais o SOG (3, 8) e a variância por clube do H003b (0,08; 0,5; 0,01).
+- **Treino:** max(S−10, 2011)…S−1. Ratings, SOG e variância usam só jogos encerrados até a data de referência.
+- **Temporada:** rodadas 10, 19 e 28; 2.000 simulações; semente 7; `PYTHONHASHSEED=0`.
+- **Código:** `production_backtest` em `src/brasileirao/validation/report.py`.
+
+| Teste 2019–2025 | Número atual (fonte) | Referência 2026 (nesta medição) | Produção 2027 | Δ |
+|---|---|---|---|---|
+| log loss 1X2 (2.660 jogos) | 1,02093 sem SOG / 1,01855 com SOG (seção ADR-0022) | 1,02093 | 1,01855 | −0,00238 |
+| Brier 1X2 | — | 0,61240 | 0,61086 | −0,00154 |
+| RPS | — | 0,20766 | 0,20689 | −0,00077 |
+| log loss de placar | — | 2,73445 | 2,73205 | −0,00239 |
+| cobertura do IC 90% dos pontos | 83,1% (backtest curto do PR #62) | 83,1% | 86,4% | +3,3 p.p. |
+| cobertura nas rodadas 10 / 19 / 28 | — | 77,9% / 81,4% / 90,0% | 82,1% / 87,1% / 90,0% | — |
+| log loss de posição | — | 2,2419 | 2,2197 | −0,0222 |
+| MAE dos pontos finais | — | 5,117 | 5,058 | −0,060 |
+| Brier título / G4 / Z4 | — | 0,0293 / 0,0684 / 0,0915 | 0,0293 / 0,0684 / 0,0893 | +0,00004 / +0,00007 / −0,0022 |
+
+- A medição reproduz os números já registrados: 1,02093 e 1,01855 do H005b e os 83,1% do backtest curto.
+- O SOG mexe no 1X2 e no placar.
+- A variância por clube, somada ao SOG, mexe na tabela final:
+  - a cobertura sobe 3,3 p.p.;
+  - o log loss de posição cai 0,022;
+  - os Brier de título e G4 ficam iguais;
+  - o de rebaixamento melhora.
+- A cobertura continua abaixo de 90% na rodada 10 (82,1%).
+- **Ressalvas:**
+  - o teste do SOG já tinha sido visto no H005;
+  - com 21 checkpoints e 2.000 simulações, a cobertura tem resolução de cerca de 1 p.p.;
+  - a confirmação limpa é prospectiva (ADR-0018).
+- A ressalva da seção ADR-0022, "o backtest de produção com a flag não foi rodado", fica atendida por esta medição.
+
 ## H005: proxy de xG por finalizações SHOT/SOG da ESPN (card cerebro-operacao#93, 2026-12-07) — rejeitada (com sinal)
 
 Notebook `notebooks/hipoteses/H005_xg_proxy_shot_sog.ipynb`; detalhes em `notebooks/hipoteses/INDEX.md`. Média com
