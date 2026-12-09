@@ -132,7 +132,35 @@
     return decimal(value * 100) + "%";
   }
 
-  const api = { MAX_GOALS, KALMAN, goalPmf, scoreMatrix, summarize, afterMatches, kalmanSd, smoothingAlpha, eloExpected, goalMultiplier, share, decimal };
+  /* Tabela de validação lida do metrics.json (via AIndaDaTrackRecord.testMetric). null quando o relatório não serve:
+     a página mostra estado vazio, nunca número copiado ou inventado. */
+  const VALIDATION_ROWS = [
+    ["base_rate", "Taxa-base (frequências do treino)"],
+    ["elo_only", "Elo"],
+    ["attack_defense_only", "Ataque/defesa"],
+    ["elo_attack_defense", "Elo + ataque/defesa"],
+  ];
+  function validationTable(metrics, trackRecord = root.AIndaDaTrackRecord) {
+    if (!trackRecord || !metrics) return null;
+    const baseline = trackRecord.testMetric(metrics, "base_rate");
+    const chosen = trackRecord.testMetric(metrics, metrics.chosen_feature_set);
+    if (!baseline || !chosen) return null;
+    const rows = VALIDATION_ROWS.flatMap(([key, label]) => {
+      const row = trackRecord.testMetric(metrics, key);
+      return row ? [{ key, label, logLoss: decimal(row.log_loss, 4) }] : [];
+    });
+    const seasons = Array.isArray(metrics.test_seasons) && metrics.test_seasons.length ? metrics.test_seasons : null;
+    const period = seasons ? ` ${seasons[0]}–${seasons[seasons.length - 1]}` : "";
+    const games = Number.isFinite(chosen.n_matches) ? `, ${chosen.n_matches.toLocaleString("pt-BR")} jogos` : "";
+    const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(metrics.generated_at || "");
+    return {
+      caption: `Log loss 1X2 no teste${period}${games} (menor é melhor)`,
+      rows,
+      source: [day ? `gerado em ${day[3]}/${day[2]}/${day[1]}` : "", metrics.model_version ? `versão ${metrics.model_version}` : ""].filter(Boolean).join(", "),
+    };
+  }
+
+  const api = { MAX_GOALS, KALMAN, goalPmf, scoreMatrix, summarize, afterMatches, kalmanSd, smoothingAlpha, eloExpected, goalMultiplier, share, decimal, VALIDATION_ROWS, validationTable };
   root.AIndaDaModelo = api;
   if (typeof document === "undefined") return;
 
@@ -237,8 +265,30 @@
     }
   }
 
+  function renderValidation(metrics) {
+    const table = validationTable(metrics);
+    const slot = $("validation-table");
+    if (!table) {
+      slot.innerHTML = `<p class="md-empty">Relatório de validação indisponível agora (<code>data/api/models/metrics.json</code>). Nenhum número é mostrado no lugar.</p>`;
+      return;
+    }
+    const body = table.rows.map((row) => `<tr><th scope="row" class="left">${esc(row.label)}</th><td>${row.logLoss}</td></tr>`).join("");
+    slot.innerHTML = `<table>
+        <caption class="left">${esc(table.caption)}</caption>
+        <thead><tr><th scope="col" class="left">Modelo</th><th scope="col">Log loss</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>`;
+    $("validation-source").textContent = table.source ? ` (${table.source})` : "";
+  }
+
+  async function loadValidation() {
+    const trackRecord = root.AIndaDaTrackRecord;
+    renderValidation(trackRecord ? await trackRecord.fetchMetrics("../data/api/models/metrics.json") : null);
+  }
+
   ["lambda-home", "lambda-away"].forEach((id) => $(id).addEventListener("input", renderExample));
   renderKalman();
   renderExample();
   load();
+  loadValidation();
 })(typeof window !== "undefined" ? window : globalThis);
