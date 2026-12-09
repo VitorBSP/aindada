@@ -836,6 +836,46 @@ Veredito:
 - **REJEITADA** caso contrário.
 - O padrão da flag continua `atual`; trocar o padrão é decisão do dono.
 
+#### H011c: resultado — aprovada
+
+Script `notebooks/hipoteses/h011c_curva_por_minuto.py`; agregados em `notebooks/hipoteses/h011c_resultados.json`, sem ID
+nem nome (B1).
+
+Dados:
+- Recoleta de 2026-12-09: 3.419 `summary` de 3.419 jogos esperados, sem falha. O hash concatenado está no JSON.
+- 3.389 jogos utilizáveis, a mesma contagem do H011, e nenhum sem λ. A tabela de chutes dá 86.874 linhas, a mesma
+  contagem do H010a.
+- Gold de pesquisa com SHA-256 `1163f2d6…`. É diferente do gold do H011 (`2bdcddfd…`): mesma revisão da fonte, código
+  mais novo.
+- As 2 sanidades deram 0,0.
+
+Média por jogo nos minutos 1–89 (C completa − C atual, IC 95%):
+
+| Janela | Jogos | Δ log loss 1X2 | Δ log loss placar restante |
+|---|---|---|---|
+| Teste 2022–2025 | 1.519 | −0,00026 (−0,00045 a −0,00007) | −0,00022 (−0,00072 a +0,00024) |
+| 2026 (amostra nova) | 380 | −0,00040 (−0,00081 a +0,00003) | −0,00099 (−0,00207 a +0,00009) |
+
+- Veredito: **APROVADA**. Nas duas janelas e nas duas métricas, a diferença fica abaixo do limite de +0,001.
+- O ganho está entre os pontos de controle: no 1X2 do teste, −0,00082 nos minutos 31–44 e −0,00077 nos minutos
+  76–89. Nos checkpoints 15/30/45/60/75 as duas variantes empatam (+0,00002 no 1X2 do teste).
+- **Minuto 90 (informativo):** a C completa piora, com +0,0078 no 1X2 do teste e +0,0091 em 2026. Nessa avaliação, o
+  estado no 90 já inclui todos os gols do acréscimo, e a C completa deixa 0,0763 de fração restante, contra 0,0672 da
+  C atual.
+  - No feed ao vivo, porém, a ESPN mostra 90' durante todo o acréscimo, e essa amostra não diz qual fração vale no meio
+    dele.
+  - A regra de 90 a 95 foi a do pré-registro e não foi reajustada.
+- Ajuste de 2026 (treino 2018–2025, 3.009 jogos utilizáveis):
+  - curva com 96 valores, um por minuto (0,5538 no intervalo);
+  - κ com a curva por minuto como exposição: 0,665 com um a menos e 1,515 para o adversário. Antes eram 0,686 e
+    1,559; os novos são re-estimados pelo mesmo procedimento, com a nova exposição.
+
+**Integração:**
+- `apps/web/assets/live-model.js` e `src/brasileirao/live_model.py` passam a usar, só atrás da flag `h011c`, a curva
+  por minuto arredondada a 4 casas, com os novos κ.
+- A paridade JS × Python é de no máximo 1e-9 na curva e na probabilidade final, conferida por teste.
+- O padrão da flag continua `atual`.
+
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 
 Notebook `notebooks/hipoteses/H006b_backtest_calendario_copas.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
