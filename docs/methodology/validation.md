@@ -787,6 +787,55 @@ Resultados no teste (média dos checkpoints 15/30/45/60/75 por jogo):
 **Integração pendente de decisão** (Agentes 00 e 05; modelo sombra do ADR-0018). O feed ao vivo precisa trazer os
 cartões vermelhos para B e C. `src/` e `apps/web/` não mudaram.
 
+### H011c: curva de ritmo minuto a minuto na Variante C (card cerebro-operacao#89, 2026-12-09) — pré-registro
+
+Escrito e versionado antes de rodar. Não reescolhe a variante: compara a Variante C como está na `main` com a mesma
+Variante C usando a curva por minuto.
+
+Dados:
+- `keyEvents` dos `summary` da ESPN da Série A 2018–2026 (jogos encerrados). Recoleta do card #189, guardada fora do
+  repositório no acervo privado. Leitura de gols e vermelhos, regra de jogo utilizável e λ pré-jogo de produção em
+  walk-forward: iguais ao H011 (`notebooks/hipoteses/h011_ao_vivo.py`).
+- Placar oficial: gold de pesquisa reconstruído do `brasileirao_dataset@c12621ae` com o código da `main` desta
+  branch. O SHA-256 vai no notebook e pode diferir do gold do H011.
+
+Modelos comparados (gols restantes ~ Poisson independente por lado):
+- **C atual:** a curva da `main` (`apps/web/assets/live-model.js`). Os pontos 15/30/45/60/75 vêm da curva empírica do
+  treino. As âncoras são 1,0 no minuto 0 e o piso de 0,01 no minuto 95, com interpolação linear entre os pontos.
+- **C completa:** uma fração restante por minuto inteiro, de 0 a 95, tirada da mesma curva empírica do treino.
+  - Minutos 1 a 89: a regra do checkpoint do H011, que inclui os gols com minuto-base ≤ m do seu tempo; no 45, entram
+    os acréscimos do 1º tempo.
+  - Minuto 0: 1,0.
+  - Minutos 90 a 95: interpolação linear do valor do minuto 89 até o piso de 0,01 no 95, o mesmo fim da C atual. O
+    feed da ESPN mostra todo o acréscimo do 2º tempo como 90', então zerar a curva no 90 exigiria uma regra nova.
+  - Entre minutos inteiros: interpolação linear.
+- **Suavização:** nenhuma além da própria acumulação. A curva é a distribuição acumulada empírica dos gols, monotônica
+  por construção, sem parâmetro livre.
+- **Vermelho:** κ re-estimado em cada variante com a própria curva como exposição, como na Variante C do H011.
+
+Janelas (walk-forward):
+- Treino 2018–2025. Curva e κ da temporada S usam só jogos utilizáveis de temporadas < S.
+- Teste: 2022–2025. **2026** é a amostra nova, com a curva e os κ de 2018–2025.
+
+Métricas:
+- Log loss do 1X2 final e do placar restante exato.
+- No minuto m, o estado (placar e vermelhos) só usa eventos até m, pela regra do checkpoint.
+- **Métrica principal:** média por jogo nos minutos inteiros de 1 a 89, pareada C completa − C atual. IC 95% por
+  reamostragem de 2.000 jogos, semente 2027.
+- Relatados à parte: os checkpoints 15/30/45/60/75 do H011 e o minuto 90.
+
+Sanidades (as duas têm de dar 0,0):
+1. Corromper os eventos das temporadas ≥ S não muda a curva nem os κ de S.
+2. Embaralhar os eventos depois de m não muda as taxas previstas em m.
+
+Paridade: a curva e a probabilidade final do JS e do Python diferem no máximo 1e-9, conferido por teste.
+
+Veredito:
+- **APROVADA** se, no teste 2022–2025 e em 2026, a diferença média da C completa contra a C atual for ≤ +0,001 no log
+  loss do 1X2 e também no do placar restante.
+- **REJEITADA** caso contrário.
+- O padrão da flag continua `atual`; trocar o padrão é decisão do dono.
+
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 
 Notebook `notebooks/hipoteses/H006b_backtest_calendario_copas.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
