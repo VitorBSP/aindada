@@ -11,6 +11,7 @@ O cálculo roda no navegador; este módulo é a referência testável da Variant
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -91,3 +92,33 @@ def remaining_rates(
     return RemainingRates(
         rate_home * fraction * home_factor, rate_away * fraction * away_factor, "h011c" if known else "h011a"
     )
+
+
+MAX_GOALS = 15
+
+
+def _poisson_pmf(rate: float) -> list[float]:
+    pmf = [math.exp(-rate)]
+    for goals in range(1, MAX_GOALS + 1):
+        pmf.append(pmf[goals - 1] * rate / goals)
+    return pmf
+
+
+def outcome_probabilities(
+    remaining_home: float, remaining_away: float, goals_home: int = 0, goals_away: int = 0
+) -> tuple[float, float, float]:
+    """Probabilidade do resultado final (mandante, empate, visitante): placar atual + Poisson dos gols que faltam."""
+    home_pmf, away_pmf = _poisson_pmf(remaining_home), _poisson_pmf(remaining_away)
+    home = draw = away = 0.0
+    for left in range(MAX_GOALS + 1):
+        for right in range(MAX_GOALS + 1):
+            probability = home_pmf[left] * away_pmf[right]
+            difference = goals_home + left - goals_away - right
+            if difference > 0:
+                home += probability
+            elif difference == 0:
+                draw += probability
+            else:
+                away += probability
+    total = home + draw + away
+    return home / total, draw / total, away / total

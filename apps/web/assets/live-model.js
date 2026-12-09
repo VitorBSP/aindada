@@ -82,6 +82,35 @@
     return { home: rateHome * fraction * homeFactor, away: rateAway * fraction * awayFactor, variant: known ? "h011c" : "h011a" };
   }
 
-  root.AIndaDaLiveModel = { CURVE, RED_DOWN, RED_UP, MATCH_MINUTES, MIN_REMAINING_FRACTION, variantFromFlag, linearRemaining, curveRemaining, redMultipliers, remainingRates };
+  /* Probabilidade do resultado final [mandante, empate, visitante] dado o placar atual e os gols esperados que faltam
+     (Poisson independente por lado, até MAX_GOALS gols restantes, renormalizada). */
+  const MAX_GOALS = 15;
+
+  function poissonPmf(rate) {
+    const pmf = [Math.exp(-rate)];
+    for (let goals = 1; goals <= MAX_GOALS; goals += 1) pmf.push(pmf[goals - 1] * rate / goals);
+    return pmf;
+  }
+
+  function outcomeProbabilities(remainingHome, remainingAway, goalsHome = 0, goalsAway = 0) {
+    const homePmf = poissonPmf(remainingHome);
+    const awayPmf = poissonPmf(remainingAway);
+    let home = 0;
+    let draw = 0;
+    let away = 0;
+    for (let left = 0; left <= MAX_GOALS; left += 1) {
+      for (let right = 0; right <= MAX_GOALS; right += 1) {
+        const probability = homePmf[left] * awayPmf[right];
+        const difference = goalsHome + left - goalsAway - right;
+        if (difference > 0) home += probability;
+        else if (difference === 0) draw += probability;
+        else away += probability;
+      }
+    }
+    const total = home + draw + away;
+    return [home / total, draw / total, away / total];
+  }
+
+  root.AIndaDaLiveModel = { CURVE, MAX_GOALS, outcomeProbabilities, RED_DOWN, RED_UP, MATCH_MINUTES, MIN_REMAINING_FRACTION, variantFromFlag, linearRemaining, curveRemaining, redMultipliers, remainingRates };
   if (typeof module !== "undefined" && module.exports) module.exports = root.AIndaDaLiveModel;
 })(typeof window !== "undefined" ? window : globalThis);
