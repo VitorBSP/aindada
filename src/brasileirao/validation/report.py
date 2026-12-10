@@ -439,21 +439,28 @@ SEASON_METRICS = (
 )
 
 
-def _measured(model_config: ModelConfig) -> dict[str, ModelConfig]:
-    """Referência 2026, só o SOG (S1 do critério prospectivo) e produção 2027, da mesma configuração.
+def configuration_variants(model_config: ModelConfig) -> dict[str, ModelConfig]:
+    """Fonte única das três configurações do critério de 2027 (backtest de produção e registro prospectivo).
 
-    `from_season` sai para que as temporadas de teste usem a configuração de 2027; nenhum parâmetro muda.
+    `reference_2026` sem variância por clube e sem SOG (S0), `sog_only_2027` só com o SOG (S1) e `production_2027`
+    como está. Nenhum outro parâmetro muda; `from_season` é mantido.
     """
-    production = replace(
-        model_config,
-        club_variance=replace(model_config.club_variance, from_season=None),
-        shot_features=replace(model_config.shot_features, from_season=None),
-    )
     return {
         "reference_2026": replace(model_config, club_variance=ClubStrengthVariance(), shot_features=ShotFeatures()),
-        "sog_only_2027": replace(production, club_variance=ClubStrengthVariance()),
-        "production_2027": production,
+        "sog_only_2027": replace(model_config, club_variance=ClubStrengthVariance()),
+        "production_2027": model_config,
     }
+
+
+def _measured(model_config: ModelConfig) -> dict[str, ModelConfig]:
+    """`configuration_variants` sem `from_season`, para que as temporadas de teste usem a configuração de 2027."""
+    return configuration_variants(
+        replace(
+            model_config,
+            club_variance=replace(model_config.club_variance, from_season=None),
+            shot_features=replace(model_config.shot_features, from_season=None),
+        )
+    )
 
 
 def _match_level(
