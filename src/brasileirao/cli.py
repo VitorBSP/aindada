@@ -188,6 +188,37 @@ def command_backtest(arguments: argparse.Namespace) -> None:
     print(json.dumps({key: report[key] for key in ("chosen_feature_set", "validation_log_loss")}, indent=2))
 
 
+def command_backtest_production(arguments: argparse.Namespace) -> int:
+    """Refaz a seção `production_2027` do backtest_report.json (ADR-0021 + ADR-0022); sem o cache da ESPN, recusa."""
+    from brasileirao.data_pipeline.team_shots import load_team_shot_data  # noqa: PLC0415
+    from brasileirao.validation.report import add_production_section, production_backtest  # noqa: PLC0415
+
+    report_path = Path(arguments.report)
+    if not report_path.exists():
+        print(f"backtest-production falhou: {report_path} ausente (rode `brasileirao backtest` antes)")
+        return 1
+    matches_data = read_matches(PATHS.gold / "matches_model.csv")
+    try:
+        section = production_backtest(
+            matches_data,
+            load_season_rules(arguments.rules_season),
+            load_model_config(),
+            load_team_shot_data(matches_data, load_club_registry()),
+            n_simulations=arguments.simulations,
+            seed=arguments.seed,
+        )
+    except ValueError as error:
+        print(f"backtest-production falhou: {error}")
+        return 1
+    add_production_section(report_path, section)
+    print(
+        json.dumps(
+            {"match_level": section["match_level"], "season_level": section["season_level"]["overall"]}, indent=2
+        )
+    )
+    return 0
+
+
 def _composition_mode(arguments: argparse.Namespace) -> CompositionMode:
     return CompositionMode.RESEARCH if arguments.research else CompositionMode.PUBLICATION
 
@@ -558,6 +589,16 @@ def build_parser() -> argparse.ArgumentParser:
     backtest.add_argument("--rules-season", type=int, default=2026)
     backtest.add_argument("--simulations", type=int, default=2000)
     backtest.set_defaults(handler=command_backtest)
+
+    production = commands.add_parser(
+        "backtest-production",
+        help="mede a configuração de 2027 (ADR-0021 + ADR-0022) e grava a seção production_2027 do backtest_report",
+    )
+    production.add_argument("--rules-season", type=int, default=2026)
+    production.add_argument("--simulations", type=int, default=2000)
+    production.add_argument("--seed", type=int, default=7)
+    production.add_argument("--report", default=str(PATHS.gold / "backtest_report.json"))
+    production.set_defaults(handler=command_backtest_production)
 
     simulate = commands.add_parser("simulate", help="gera snapshots de previsão")
     simulate.add_argument("--season", type=int, default=2026)
