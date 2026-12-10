@@ -147,3 +147,42 @@ test("page starts the validation slot in a loading state", () => assert.match(ht
 test("page loads the shared metrics loader before modelo.js", () =>
   assert.ok(html.indexOf("../assets/track-record.js") > 0 && html.indexOf("../assets/track-record.js") < html.indexOf("../assets/modelo.js")));
 test("empty state says no number is shown", () => assert.match(script, /Nenhum número é mostrado no lugar/));
+
+/* Seção production_2027 sintética (synthetic), no formato do backtest_report do PR #63. As chaves vêm fora de ordem de
+   propósito: a página lê pelas chaves explícitas. */
+const productionSection = () => ({
+  model_version: "synthetic-model-1+kalman-h003b+sog-h005b",
+  test_seasons: [2090, 2091, 2092],
+  match_level: {
+    production_2027: { n_matches: 1140, log_loss: 1.01855555 },
+    unknown_config: { n_matches: 1140, log_loss: 0.5 },
+    reference_2026: { n_matches: 1140, log_loss: 1.02093333 },
+  },
+  season_level: { overall: { coverage_reference_2026: 0.8295, coverage_production_2027: 0.8634 } },
+});
+const withProduction = (section = productionSection()) => ({ ...metricsFixture, production_2027: section });
+const rowsOf = (metrics) => Object.fromEntries(validation(metrics).rows.map((row) => [row.label, row.logLoss]));
+
+test("production rows render the two log losses from the fixture", () => {
+  const rows = rowsOf(withProduction());
+  assert.deepEqual([rows["+ dispersão de gols (produção 2026)"], rows["+ SOG (motor de 2027)"]], ["1,0209", "1,0186"]);
+});
+test("production rows come after the base models, by key and not by order", () =>
+  assert.deepEqual(validation(withProduction()).rows.map((row) => row.key).slice(-2), ["reference_2026", "production_2027"]));
+test("production rows ignore configs outside the two explicit keys", () =>
+  assert.equal(validation(withProduction()).rows.length, 6));
+test("without the section the table keeps only the base models", () =>
+  assert.deepEqual(validation(metricsFixture).rows.map((row) => row.key), ["base_rate", "elo_only", "attack_defense_only", "elo_attack_defense"]));
+test("production rows stay out when the test seasons differ", () =>
+  assert.equal(modelo.productionRows(withProduction({ ...productionSection(), test_seasons: [2090, 2091] })).length, 0));
+test("production rows stay out without match_level", () =>
+  assert.equal(modelo.productionRows(withProduction({ test_seasons: [2090, 2091, 2092] })).length, 0));
+test("a production row without a numeric log loss is skipped alone", () => {
+  const section = productionSection();
+  section.match_level.reference_2026 = { log_loss: "1.02" };
+  assert.deepEqual(modelo.productionRows(withProduction(section)).map((row) => row.key), ["production_2027"]);
+});
+test("the coverage comparison is never shown", () =>
+  assert.doesNotMatch(JSON.stringify(validation(withProduction())) + script, /82,9|86,3|coverage_/));
+test("the current note stays in the page for reports without the section", () =>
+  assert.match(html, /<span id="validation-outside">A dispersão de gols \(produção 2026, 1,02093\) e o SOG \(motor de 2027, 1,01855\) não estão nesse arquivo/));
