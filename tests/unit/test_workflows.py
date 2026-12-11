@@ -335,3 +335,45 @@ def test_espn_preclose_runs_the_collector_module_isolated() -> None:
 
 def test_espn_preclose_cron_avoids_minute_zero_every_15_minutes() -> None:
     assert re.findall(r'cron:\s*"([^"]+)"', _text(ESPN_PRECLOSE)) == ["7,22,37,52 * * * *"]
+
+
+# --- Painel de frescor dos dados: issue fixa reescrita, sem segredo ------------------------------------------
+
+FRESHNESS = ACTIVE / "painel-frescor.yml"
+FRESHNESS_SCRIPT = ROOT / "infrastructure" / "scripts" / "painel_frescor.py"
+
+
+def test_freshness_uses_no_secret() -> None:
+    assert "secrets." not in _text(FRESHNESS)
+
+
+def test_freshness_has_no_workflow_level_permissions() -> None:
+    assert "\npermissions: {}\n" in _text(FRESHNESS)
+
+
+def test_freshness_job_permissions_are_read_contents_and_write_issues() -> None:
+    assert "    permissions:\n      contents: read\n      issues: write\n    steps:" in _text(FRESHNESS)
+
+
+def test_freshness_runs_after_publish_site_daily_and_on_demand() -> None:
+    text = _text(FRESHNESS)
+    expected = ("  workflow_run:\n    workflows: [publish-site]\n    types: [completed]\n", "  workflow_dispatch:\n")
+    assert all(trigger in text for trigger in expected)
+
+
+def test_freshness_cron_is_daily_and_avoids_minute_zero() -> None:
+    crons = re.findall(r'cron:\s*"([^"]+)"', _text(FRESHNESS))
+    assert [cron.split()[0] != "0" and cron.endswith(" * * *") for cron in crons] == [True]
+
+
+def test_freshness_runs_script_isolated() -> None:
+    assert "python3 -I infrastructure/scripts/painel_frescor.py" in _text(FRESHNESS)
+
+
+def test_freshness_never_dispatches_publish_site() -> None:
+    code = _text(FRESHNESS) + _text(FRESHNESS_SCRIPT)
+    assert re.search(r"dispatches|actions: write|gh workflow run", code) is None
+
+
+def test_freshness_script_never_comments() -> None:
+    assert "/comments" not in _text(FRESHNESS_SCRIPT)
