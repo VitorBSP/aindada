@@ -1,0 +1,27 @@
+{
+ "synthetic": true,
+ "reference_date": "2099-03-19",
+ "generated_at": "2099-03-19T09:40:00+00:00",
+ "model_version": "synthetic-ucl",
+ "observed_matches": 8,
+ "remaining_matches": 1,
+ "remaining": [
+  {
+   "match_date": "2099-04-01"
+  }
+ ],
+ "knockout": [
+  {
+   "legs": [
+    {
+     "match_date": "2099-03-11",
+     "status": "finished"
+    },
+    {
+     "match_date": "2099-04-08",
+     "status": "scheduled"
+    }
+   ]
+  }
+ ]
+}

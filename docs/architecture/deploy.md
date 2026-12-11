@@ -188,6 +188,32 @@ tornar o repositório público, escolher "GitHub Actions" como fonte do Pages e 
   No ensaio, a falha não abre issue.
 - Ao fechar o problema, feche a issue à mão. O vigia não fecha issue sozinho.
 
+## Painel de frescor (2026-12-11)
+
+- O `painel-frescor.yml` roda depois de cada `publish-site` concluído (`workflow_run`), todo dia às 14:41 UTC e à
+  mão.
+  - Lê os JSON publicados no github.io da Série A, Série B, Premier League, LaLiga, Champions League e Mundial de
+    LoL.
+  - **Reescreve** o corpo da issue fixa `[painel] frescor dos dados`. Cria a issue se não existir e nunca comenta.
+  - Nunca dispara a publicação.
+- Uma linha por competição: `reference_date`, último jogo encerrado, encerrados/total, `generated_at`,
+  `model_version` e estado. São só metadados: nenhuma probabilidade, nome ou dado bruto. Quando o JSON da
+  competição não traz o dado, aparece `n/d`.
+- Estados (o pior manda):
+  - `fora do ar`: JSON ausente;
+  - `parada`: `reference_date` há mais de 3 dias, com jogo agendado no intervalo;
+  - `mantida do ar`: `reference_date` igual à da execução anterior, guardada num comentário HTML no corpo da
+    issue, com jogo encerrado novo esperado;
+  - `ok`.
+  - Qualquer estado diferente de `ok` deixa o job vermelho (`::error`).
+  - A Série B não tem datas de jogo no JSON, então ali só `fora do ar` é avaliável.
+- Permissões: `permissions: {}` no topo e, no job, `contents: read` e `issues: write`. Sem segredo. Código em
+  `infrastructure/scripts/painel_frescor.py`; testes em `tests/unit/test_painel_frescor.py`.
+- Ensaio: `workflow_dispatch` com `simulated_today` não escreve a issue.
+  - Com a fonte `sinteticos` (padrão) e `2099-03-20`, os JSON de `tests/fixtures/painel_frescor/` mostram os 4
+    estados.
+  - Com a fonte `site`, o painel lê o site de verdade com a data simulada.
+
 ## Atualização depois de cada jogo (ADR-0009, Decisão 1) — runbook
 
 Estado em 2026-10-28: `atualizar-rodada.yml` e `infrastructure/scripts/match_updates.py` na branch
