@@ -5300,3 +5300,38 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
   recusados, `anon` lê e não escreve.
 - **Limitação**: a curva por minuto do estudo só foi publicada nos pontos 15/30/45/60/75; entre eles (e de 75 a 95,
   com piso 0,01) a interpolação é linear. A curva completa exige rodar o ajuste com os `summary` em cache.
+
+## Rodada de merges do Agente 00 (#60–#69) e auditoria do 06 (2026-12-09 a 2026-12-11)
+
+1. **O que mudou** (merges autorizados pelo dono; detalhes de cada handoff no corpo do PR)
+
+| PR | Entrega | Merge |
+|---|---|---|
+| #62 | priors reprodutíveis entre processos (ordem fixa dos clubes na virada) | `5ad7090f` |
+| #61 | ADR-0018: manifesto, layout e gravador do registro prospectivo | `641f0b9c` |
+| #60 | `/modelo/`: tabela de validação lida do `metrics.json` | `74aee059` |
+| #63 | backtest de produção 2027 (ADR-0021 + ADR-0022) | `b340bb1d` |
+| #65 | `backtest-production` na CLI e configuração S1 | `2dcbbd5f` |
+| #69 | `record-prospective`: published, S0 e S1 numa pasta local | `6a240266` |
+| #64 | `/modelo/`: linhas de dispersão e SOG lidas de `production_2027` | `080fef6e` |
+| #66 | ao vivo: `LIVE_WRITE_RED_CARDS` vindo da variável do repositório | `961aadfd` |
+| #67 | terceiro horário no `publish-site` e vigia de deploy com mais de 26 h | `a7ea972f` |
+
+2. **Evidência**: na `main` em `a7ea972`, `pytest -q` deu 1679 passaram e 6 pulados; `node --test tests/js/*.test.js` deu
+   412 passaram e 0 falhas; o CI `quality` passou. Cada PR teve CI verde no head antes do merge.
+3. **Auditoria do 06 (2026-12-10, só leitura)**
+   - PR #68 (H011c): aprovado com ressalvas. A flag pode entrar. O padrão `h011c` fica bloqueado até a avaliação dos
+     acréscimos (o relógio do produto vai até 48 e 95, minutos nunca avaliados).
+   - Critério prospectivo de 2027: aprovado com ressalvas. A ressalva bloqueante era a transcrição das regras do
+     ADR-0021 e do ADR-0022, que o texto mudava. Ela foi corrigida em `62c0b8b`. A decisão do dono sobre o horizonte
+     de avaliação está em `validation.md`.
+   - A igualdade do log loss 1X2 entre S1 e produção no backtest acontece por construção e não serve de evidência.
+     A evidência de que o Kalman não entra nas partidas está em `pipeline.py`.
+4. **Premissas e limitações**: nenhuma publicação foi disparada pelo 00. O número de temporadas da avaliação da faixa
+   de 90% depende de o 06 medir a correlação entre registros do mesmo clube no backtest 2019–2025.
+5. **Próximos responsáveis**
+   - 02 (chat Ao Vivo): ajustes de texto do H011c e pré-registro H011d (acréscimos).
+   - 07 (chat Dados): painel de frescor das competições (`ops/painel-frescor`).
+   - 06: medir a correlação para o tamanho de amostra.
+   - Dono: migração `0011_live_red_cards.sql` e variável `LIVE_WRITE_RED_CARDS=1`; tolerância do SOG (sem decisão,
+     vale o texto do ADR-0022).
