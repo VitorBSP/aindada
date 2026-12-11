@@ -5301,6 +5301,34 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
 - **Limitação**: a curva por minuto do estudo só foi publicada nos pontos 15/30/45/60/75; entre eles (e de 75 a 95,
   com piso 0,01) a interpolação é linear. A curva completa exige rodar o ajuste com os `summary` em cache.
 
+## Painel de frescor dos dados publicados (Agente 07, 2026-12-11)
+
+- **O que mudou**:
+  - `.github/workflows/painel-frescor.yml` e o espelho em `infrastructure/github-workflows/`. Gatilhos:
+    `workflow_run` do `publish-site` (completed), cron `41 14 * * *` e `workflow_dispatch`.
+  - `infrastructure/scripts/painel_frescor.py`: só biblioteca padrão.
+  - `tests/unit/test_painel_frescor.py`: 15 testes.
+  - `tests/fixtures/painel_frescor/`: JSON marcados `synthetic`, temporada 2099.
+  - Seção "Painel de frescor" em `docs/architecture/deploy.md`.
+  - A issue fixa `[painel] frescor dos dados` é reescrita a cada execução e nunca recebe comentário.
+- **Evidência**:
+  - espelhos idênticos (`diff -q`) e `yaml.safe_load` sem erro;
+  - `pytest tests/unit/test_workflows.py tests/unit/test_painel_frescor.py` verde;
+  - ensaio local do passo do workflow com `SIMULATED_TODAY=2099-03-20` e fonte `sinteticos`: Série A, Série B e
+    Champions `ok`, Premier League `parada`, LaLiga `mantida do ar`, Mundial de LoL `fora do ar`, saída 1.
+- **Limitações**:
+  - o github.io é recusado pelo proxy deste ambiente (403, 2026-12-11), então a leitura real só foi testada com HTTP
+    falso;
+  - a Série B não traz datas no JSON (só `fora do ar` é avaliável);
+  - nas ligas europeias não há data do último jogo encerrado (`n/d`);
+  - jogo remarcado que fica `scheduled` com a data antiga pode acusar `parada`;
+  - o `workflow_dispatch` só aparece no Actions depois do merge na `main`.
+- **Próximo**:
+  - dono: mergear e rodar o ensaio no Actions (`simulated_today = 2099-03-20`) e uma execução real;
+  - Agente 06: revisar as regras dos estados;
+  - Agente 01: se quiser `parada` na Série B, acrescentar `match_date` ao `remaining` do `forecast.json` da B
+    (mudança de schema).
+
 ## Rodada de merges do Agente 00 (#60–#69) e auditoria do 06 (2026-12-09 a 2026-12-11)
 
 1. **O que mudou** (merges autorizados pelo dono; detalhes de cada handoff no corpo do PR)

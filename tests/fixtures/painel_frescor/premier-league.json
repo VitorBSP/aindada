@@ -1,0 +1,18 @@
+{
+ "synthetic": true,
+ "reference_date": "2099-03-12",
+ "generated_at": "2099-03-12T09:30:00+00:00",
+ "model_version": "synthetic-pl",
+ "observed_matches": 20,
+ "remaining_matches": 2,
+ "remaining": [
+  {
+   "match_date": "2099-03-15",
+   "status": "scheduled"
+  },
+  {
+   "match_date": "2099-03-28",
+   "status": "scheduled"
+  }
+ ]
+}
