@@ -16,11 +16,14 @@ run-name: "publish-site (${{ inputs.trigger || github.event_name }}${{ inputs.ma
 
 on:
   schedule:
-    # Todo dia, 06:17 e 01:47 em Brasília: cobre os jogos da noite anterior em todas as competições. Fora
-    # do minuto 0, em que a fila de agendamentos do GitHub costuma atrasar ou pular execuções; o segundo
-    # horário existe porque o GitHub já atrasou o primeiro em até 10 horas.
+    # Todo dia, 06:17, 01:47 e 15:53 em Brasília: cobre os jogos da noite anterior em todas as competições.
+    # Fora do minuto 0, em que a fila de agendamentos do GitHub costuma atrasar ou pular execuções. O
+    # segundo horário existe porque o GitHub já atrasou o primeiro em até 10 horas; o terceiro, porque em
+    # 2026-12-09 os dois primeiros foram pulados no mesmo dia. O vigia (publish-vigia.yml) avisa se nenhum
+    # deploy der certo em 26 horas.
     - cron: "17 9 * * *"
     - cron: "47 4 * * *"
+    - cron: "53 18 * * *"
   workflow_dispatch:
     inputs:
       season:

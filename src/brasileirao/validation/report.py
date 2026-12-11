@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -16,28 +16,41 @@ from brasileirao.competition_rules.season_rules import SeasonRules
 from brasileirao.config import (
     MODEL_VERSION,
     AttackDefenseParams,
+    ClubStrengthVariance,
     EloParams,
     FormParams,
+    ModelTrainingConfig,
     RatingParams,
+    ShotFeatures,
     SimulationUncertainty,
 )
+from brasileirao.data_pipeline.team_shots import TeamShotData
 from brasileirao.frame_values import as_int
 from brasileirao.logging_utils import get_logger
-from brasileirao.prediction.goals_model import GoalsModel
+from brasileirao.prediction.goals_model import SHOT_FEATURE_SETS, GoalsModel
+from brasileirao.ratings.shots import SOG_MODEL_SUFFIX, build_shot_state_as_of
+from brasileirao.simulation.club_variance import KALMAN_MODEL_SUFFIX
 from brasileirao.validation.backtest import (
     DYNAMIC_VS_FIXED,
     PreparedCheckpoint,
     SimulationVariant,
+    _final_points,
+    _score_checkpoint,
+    actual_final_order,
     calibration_report,
     compute_features,
     evaluate_predictions,
     goal_distribution_diagnostic,
     prepare_checkpoints,
     score_simulation_variants,
+    season_checkpoints,
     training_window,
     tune_rating_params,
     walk_forward_predictions,
 )
+
+if TYPE_CHECKING:
+    from brasileirao.pipeline import ModelConfig
 
 LOGGER = get_logger(__name__)
 
@@ -384,9 +397,9 @@ def run_backtest_report(
         "tuning_records": tuning_records,
     }
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "backtest_report.json").write_text(
-        json.dumps(report, indent=2, ensure_ascii=False, default=_json_default), encoding="utf-8"
-    )
+    report_path = output_dir / "backtest_report.json"
+    report.update(kept_production_section(report_path))
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=_json_default), encoding="utf-8")
     config_path = output_dir / "model_config.json"
     previous_config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
     # A variância por clube (ADR-0021) e o SOG (ADR-0022) foram escolhidos fora deste backtest (H003b, H005b):
@@ -411,6 +424,194 @@ def run_backtest_report(
     )
     LOGGER.info("backtest_report_written", extra={"chosen": chosen_feature_set})
     return report
+
+
+PRODUCTION_SECTION = "production_2027"
+PRODUCTION_FIRST_TRAINING_SEASON = 2011
+PRODUCTION_ROUNDS = (10, 19, 28)
+SEASON_METRICS = (
+    "title_brier",
+    "top4_brier",
+    "relegation_brier",
+    "position_log_loss",
+    "points_mae",
+    "points_interval_90_coverage",
+)
+
+
+def configuration_variants(model_config: ModelConfig) -> dict[str, ModelConfig]:
+    """Fonte única das três configurações do critério de 2027 (backtest de produção e registro prospectivo).
+
+    `reference_2026` sem variância por clube e sem SOG (S0), `sog_only_2027` só com o SOG (S1) e `production_2027`
+    como está. Nenhum outro parâmetro muda; `from_season` é mantido.
+    """
+    return {
+        "reference_2026": replace(model_config, club_variance=ClubStrengthVariance(), shot_features=ShotFeatures()),
+        "sog_only_2027": replace(model_config, club_variance=ClubStrengthVariance()),
+        "production_2027": model_config,
+    }
+
+
+def _measured(model_config: ModelConfig) -> dict[str, ModelConfig]:
+    """`configuration_variants` sem `from_season`, para que as temporadas de teste usem a configuração de 2027."""
+    return configuration_variants(
+        replace(
+            model_config,
+            club_variance=replace(model_config.club_variance, from_season=None),
+            shot_features=replace(model_config.shot_features, from_season=None),
+        )
+    )
+
+
+def _match_level(
+    features: pd.DataFrame, feature_set: str, seasons: tuple[int, ...], goal_dispersion: bool
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    predictions = walk_forward_predictions(
+        features,
+        seasons,
+        feature_set,
+        first_season=PRODUCTION_FIRST_TRAINING_SEASON,
+        goal_dispersion=goal_dispersion,
+    )
+    by_season = {
+        str(as_int(season)): asdict(evaluate_predictions(frame)) for season, frame in predictions.groupby("season")
+    }
+    return asdict(evaluate_predictions(predictions)), by_season
+
+
+def production_backtest(
+    matches_data: pd.DataFrame,
+    rules_template: SeasonRules,
+    model_config: ModelConfig,
+    shot_data: TeamShotData,
+    seasons: tuple[int, ...] = TEST_SEASONS,
+    rounds: tuple[int, ...] = PRODUCTION_ROUNDS,
+    n_simulations: int = 2000,
+    seed: int = 7,
+) -> dict[str, Any]:
+    """Backtest da configuração que vai ao ar em 2027 (ADR-0021 + ADR-0022), lado a lado com a de 2026.
+
+    Medição, não seleção: parâmetros congelados de `model_config`. Walk-forward com treino max(S − 10, 2011)…S − 1;
+    ratings, SOG e variância por clube só com jogos encerrados até a data de referência. Só agregados (B1).
+    """
+    from brasileirao.pipeline import prepare_simulation  # noqa: PLC0415 (pipeline importa este módulo)
+
+    if not shot_data.available:
+        raise ValueError("sem leituras de SOG da ESPN: a configuração de 2027 não pode ser medida")
+    configs = _measured(model_config)
+    production_config = configs["production_2027"]
+    shot_params = production_config.shot_features
+    features = compute_features(matches_data, model_config.rating_params)
+    last_date = matches_data["match_date"].max().date()
+    _, shot_features = build_shot_state_as_of(matches_data, shot_data.linked, last_date, shot_params)
+    features = features.merge(shot_features, on="match_id", how="left")
+    sog_feature_set = SHOT_FEATURE_SETS[model_config.feature_set]
+    match_level: dict[str, Any] = {}
+    match_by_season: dict[str, Any] = {}
+    # A variância por clube só entra na simulação da temporada: S1 e produção usam o mesmo modelo de partidas, e
+    # o S1 é recalculado (não copiado) para que a igualdade seja uma verificação.
+    for label, config in configs.items():
+        feature_set = sog_feature_set if config.shot_features.enabled else model_config.feature_set
+        match_level[label], match_by_season[label] = _match_level(
+            features, feature_set, seasons, model_config.goal_dispersion
+        )
+
+    training = ModelTrainingConfig(first_training_season=PRODUCTION_FIRST_TRAINING_SEASON)
+    records: list[dict[str, Any]] = []
+    for checkpoint in season_checkpoints(matches_data, seasons, rounds):
+        rules = replace(rules_template, season=checkpoint.season)
+        season_matches = matches_data[matches_data["season"] == checkpoint.season]
+        actual_order, actual_points = actual_final_order(season_matches, rules), _final_points(season_matches, rules)
+        for label, config in configs.items():
+            prepared = prepare_simulation(
+                matches_data,
+                checkpoint.season,
+                checkpoint.reference_date,
+                rules,
+                config,
+                training=training,
+                shot_data=shot_data if config.shot_features.enabled else None,
+            )
+            result = prepared.simulator.run(n_simulations, seed, False, config.uncertainty, prepared.club_sd)
+            score = _score_checkpoint(checkpoint, False, result, actual_order, actual_points)
+            records.append({"config": label, **{key: score[key] for key in ("season", "round", *SEASON_METRICS)}})
+    season_frame = pd.DataFrame(records)
+
+    def summary(frame: pd.DataFrame) -> dict[str, float]:
+        return {metric: float(frame[metric].mean()) for metric in SEASON_METRICS}
+
+    linked = shot_data.linked
+    return {
+        "description": (
+            "configuração de 2027 (ADR-0021 + ADR-0022) medida nas temporadas de teste, ao lado da de 2026; "
+            "medição, sem reescolha de hiperparâmetros"
+        ),
+        "generated_at": datetime.now(tz=UTC).isoformat(),
+        "model_version": f"{MODEL_VERSION}+{KALMAN_MODEL_SUFFIX}+{SOG_MODEL_SUFFIX}",
+        "reference_model_version": MODEL_VERSION,
+        "test_seasons": list(seasons),
+        "training_window": f"max(S - 10, {PRODUCTION_FIRST_TRAINING_SEASON}) .. S - 1",
+        "configs": {
+            "reference_2026": {
+                "feature_set": model_config.feature_set,
+                "goal_dispersion": model_config.goal_dispersion,
+                "dynamic_ratings": False,
+                "club_strength_variance": None,
+                "shot_features": None,
+            },
+            "sog_only_2027": {
+                "feature_set": sog_feature_set,
+                "goal_dispersion": model_config.goal_dispersion,
+                "dynamic_ratings": False,
+                "club_strength_variance": None,
+                "shot_features": {key: value for key, value in asdict(shot_params).items() if key != "from_season"},
+            },
+            "production_2027": {
+                "feature_set": sog_feature_set,
+                "goal_dispersion": model_config.goal_dispersion,
+                "dynamic_ratings": False,
+                "club_strength_variance": {
+                    key: value for key, value in asdict(production_config.club_variance).items() if key != "from_season"
+                },
+                "shot_features": {key: value for key, value in asdict(shot_params).items() if key != "from_season"},
+            },
+        },
+        "match_level": match_level,
+        "match_level_by_season": match_by_season,
+        "season_level": {
+            "rounds": list(rounds),
+            "n_simulations": n_simulations,
+            "seed": seed,
+            "dynamic_ratings": False,
+            "overall": {label: summary(frame) for label, frame in season_frame.groupby("config")},
+            "by_round": {
+                label: {str(as_int(number)): summary(group) for number, group in frame.groupby("round")}
+                for label, frame in season_frame.groupby("config")
+            },
+        },
+        "shot_data": {
+            "source": "espn_summary_athlete_shots",
+            "redistribution": False,
+            "linked_matches": len(linked),
+            "matches_with_a_missing_reading": int(linked[["sog_home", "sog_away"]].isna().any(axis=1).sum()),
+        },
+    }
+
+
+def kept_production_section(report_path: Path) -> dict[str, Any]:
+    """A seção `production_2027` do relatório já gravado, para não apagá-la ao reescrever (medida fora do backtest)."""
+    if not report_path.exists():
+        return {}
+    previous = json.loads(report_path.read_text(encoding="utf-8"))
+    return {PRODUCTION_SECTION: previous[PRODUCTION_SECTION]} if PRODUCTION_SECTION in previous else {}
+
+
+def add_production_section(report_path: Path, section: dict[str, Any]) -> dict[str, Any]:
+    """Acrescenta `production_2027` ao `backtest_report.json`; nenhuma outra chave muda."""
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    updated = {**report, PRODUCTION_SECTION: section}
+    report_path.write_text(json.dumps(updated, indent=2, ensure_ascii=False, default=_json_default), encoding="utf-8")
+    return updated
 
 
 def _json_default(value: Any) -> Any:

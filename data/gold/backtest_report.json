@@ -3167,5 +3167,428 @@
       "score_log_loss": 2.725381625560294,
       "total_goals_log_loss": 1.795514902407737
     }
-  ]
+  ],
+  "production_2027": {
+    "description": "configuração de 2027 (ADR-0021 + ADR-0022) medida nas temporadas de teste, ao lado da de 2026; medição, sem reescolha de hiperparâmetros",
+    "generated_at": "2026-12-09T14:09:17.916308+00:00",
+    "model_version": "cmp-elo-ad-0.3.0+kalman-h003b+sog-h005b",
+    "reference_model_version": "cmp-elo-ad-0.3.0",
+    "test_seasons": [
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "training_window": "max(S - 10, 2011) .. S - 1",
+    "configs": {
+      "reference_2026": {
+        "feature_set": "elo_attack_defense",
+        "goal_dispersion": true,
+        "dynamic_ratings": false,
+        "club_strength_variance": null,
+        "shot_features": null
+      },
+      "sog_only_2027": {
+        "feature_set": "elo_attack_defense_sog",
+        "goal_dispersion": true,
+        "dynamic_ratings": false,
+        "club_strength_variance": null,
+        "shot_features": {
+          "source": "espn_sog",
+          "h_for": 3,
+          "h_against": 8
+        }
+      },
+      "production_2027": {
+        "feature_set": "elo_attack_defense_sog",
+        "goal_dispersion": true,
+        "dynamic_ratings": false,
+        "club_strength_variance": {
+          "s_off": 0.08,
+          "r": 0.5,
+          "q_round": 0.01
+        },
+        "shot_features": {
+          "source": "espn_sog",
+          "h_for": 3,
+          "h_against": 8
+        }
+      }
+    },
+    "match_level": {
+      "reference_2026": {
+        "n_matches": 2660,
+        "log_loss": 1.0209262349731776,
+        "brier": 0.6124009120331849,
+        "rps": 0.20766475812109417,
+        "home_goal_deviance": 1.0412274403019592,
+        "away_goal_deviance": 1.097311751838432,
+        "score_log_loss": 2.7344463296176267,
+        "total_goals_log_loss": 1.781413940585999
+      },
+      "sog_only_2027": {
+        "n_matches": 2660,
+        "log_loss": 1.018547012314348,
+        "brier": 0.6108579752731843,
+        "rps": 0.2068918601569358,
+        "home_goal_deviance": 1.0373741368014393,
+        "away_goal_deviance": 1.0968477390095386,
+        "score_log_loss": 2.7320546717945793,
+        "total_goals_log_loss": 1.7817826830890335
+      },
+      "production_2027": {
+        "n_matches": 2660,
+        "log_loss": 1.018547012314348,
+        "brier": 0.6108579752731843,
+        "rps": 0.2068918601569358,
+        "home_goal_deviance": 1.0373741368014393,
+        "away_goal_deviance": 1.0968477390095386,
+        "score_log_loss": 2.7320546717945793,
+        "total_goals_log_loss": 1.7817826830890335
+      }
+    },
+    "match_level_by_season": {
+      "reference_2026": {
+        "2019": {
+          "n_matches": 380,
+          "log_loss": 0.9788453146438847,
+          "brier": 0.5832406998120132,
+          "rps": 0.19720121507871377,
+          "home_goal_deviance": 1.0349777380677916,
+          "away_goal_deviance": 1.028390901189015,
+          "score_log_loss": 2.6421379823780433,
+          "total_goals_log_loss": 1.764150360924462
+        },
+        "2020": {
+          "n_matches": 380,
+          "log_loss": 1.0442469241795815,
+          "brier": 0.6302283508922744,
+          "rps": 0.21224079939889354,
+          "home_goal_deviance": 0.9957973732240875,
+          "away_goal_deviance": 1.1518323310316567,
+          "score_log_loss": 2.7867562919875355,
+          "total_goals_log_loss": 1.8033189188176808
+        },
+        "2021": {
+          "n_matches": 380,
+          "log_loss": 1.0387155213318309,
+          "brier": 0.6261272822377546,
+          "rps": 0.2085424963029015,
+          "home_goal_deviance": 1.0645934912657702,
+          "away_goal_deviance": 1.1346321956316558,
+          "score_log_loss": 2.666579561209044,
+          "total_goals_log_loss": 1.7617801561591953
+        },
+        "2022": {
+          "n_matches": 380,
+          "log_loss": 1.0246658499954973,
+          "brier": 0.6135348612600268,
+          "rps": 0.20660728721805616,
+          "home_goal_deviance": 1.0353353014215336,
+          "away_goal_deviance": 0.9700782668116684,
+          "score_log_loss": 2.67307423014156,
+          "total_goals_log_loss": 1.7508603469750847
+        },
+        "2023": {
+          "n_matches": 380,
+          "log_loss": 1.0369806808346915,
+          "brier": 0.6223657218037077,
+          "rps": 0.21625200050456705,
+          "home_goal_deviance": 1.1159383477062892,
+          "away_goal_deviance": 1.211881126183548,
+          "score_log_loss": 2.8520954450247666,
+          "total_goals_log_loss": 1.8376967270173048
+        },
+        "2024": {
+          "n_matches": 380,
+          "log_loss": 1.0226688935975943,
+          "brier": 0.6127461356813861,
+          "rps": 0.20943212986703627,
+          "home_goal_deviance": 0.9528467278071573,
+          "away_goal_deviance": 1.0301255103306033,
+          "score_log_loss": 2.7062748813281465,
+          "total_goals_log_loss": 1.7421398189442465
+        },
+        "2025": {
+          "n_matches": 380,
+          "log_loss": 1.0003604602291623,
+          "brier": 0.5985633325451308,
+          "rps": 0.20337737847749068,
+          "home_goal_deviance": 1.089103102621087,
+          "away_goal_deviance": 1.1542419316908787,
+          "score_log_loss": 2.814205915254291,
+          "total_goals_log_loss": 1.809951255264021
+        }
+      },
+      "sog_only_2027": {
+        "2019": {
+          "n_matches": 380,
+          "log_loss": 0.9788200772914876,
+          "brier": 0.5835040518157599,
+          "rps": 0.197355924487917,
+          "home_goal_deviance": 1.0296044641872248,
+          "away_goal_deviance": 1.0311981568782784,
+          "score_log_loss": 2.640673779230894,
+          "total_goals_log_loss": 1.763229869640351
+        },
+        "2020": {
+          "n_matches": 380,
+          "log_loss": 1.0433811584221282,
+          "brier": 0.6298021056643002,
+          "rps": 0.2119320382812527,
+          "home_goal_deviance": 0.9889126015212893,
+          "away_goal_deviance": 1.1567652247446432,
+          "score_log_loss": 2.7853584135901843,
+          "total_goals_log_loss": 1.803802870708026
+        },
+        "2021": {
+          "n_matches": 380,
+          "log_loss": 1.0313319612795095,
+          "brier": 0.620791439913044,
+          "rps": 0.2064743197794624,
+          "home_goal_deviance": 1.0454547693862224,
+          "away_goal_deviance": 1.130753765142963,
+          "score_log_loss": 2.654092191073715,
+          "total_goals_log_loss": 1.7540721310695475
+        },
+        "2022": {
+          "n_matches": 380,
+          "log_loss": 1.0250602317113489,
+          "brier": 0.6140473382562858,
+          "rps": 0.2065473764858458,
+          "home_goal_deviance": 1.0463579347343808,
+          "away_goal_deviance": 0.9659404725680223,
+          "score_log_loss": 2.6766690438390945,
+          "total_goals_log_loss": 1.7566748427334082
+        },
+        "2023": {
+          "n_matches": 380,
+          "log_loss": 1.0338180509456925,
+          "brier": 0.6201611062344583,
+          "rps": 0.21519898633630494,
+          "home_goal_deviance": 1.1173364619992259,
+          "away_goal_deviance": 1.2148924879106766,
+          "score_log_loss": 2.8548259387472075,
+          "total_goals_log_loss": 1.843597450148861
+        },
+        "2024": {
+          "n_matches": 380,
+          "log_loss": 1.0183159787910872,
+          "brier": 0.6098793718860177,
+          "rps": 0.20802478070393704,
+          "home_goal_deviance": 0.9489524408470295,
+          "away_goal_deviance": 1.0326913219138483,
+          "score_log_loss": 2.7051961897471335,
+          "total_goals_log_loss": 1.74261076445574
+        },
+        "2025": {
+          "n_matches": 380,
+          "log_loss": 0.9991016277591838,
+          "brier": 0.5978204131424248,
+          "rps": 0.20270959502383107,
+          "home_goal_deviance": 1.0850002849347036,
+          "away_goal_deviance": 1.1456927439083386,
+          "score_log_loss": 2.8075671463338248,
+          "total_goals_log_loss": 1.8084908528673012
+        }
+      },
+      "production_2027": {
+        "2019": {
+          "n_matches": 380,
+          "log_loss": 0.9788200772914876,
+          "brier": 0.5835040518157599,
+          "rps": 0.197355924487917,
+          "home_goal_deviance": 1.0296044641872248,
+          "away_goal_deviance": 1.0311981568782784,
+          "score_log_loss": 2.640673779230894,
+          "total_goals_log_loss": 1.763229869640351
+        },
+        "2020": {
+          "n_matches": 380,
+          "log_loss": 1.0433811584221282,
+          "brier": 0.6298021056643002,
+          "rps": 0.2119320382812527,
+          "home_goal_deviance": 0.9889126015212893,
+          "away_goal_deviance": 1.1567652247446432,
+          "score_log_loss": 2.7853584135901843,
+          "total_goals_log_loss": 1.803802870708026
+        },
+        "2021": {
+          "n_matches": 380,
+          "log_loss": 1.0313319612795095,
+          "brier": 0.620791439913044,
+          "rps": 0.2064743197794624,
+          "home_goal_deviance": 1.0454547693862224,
+          "away_goal_deviance": 1.130753765142963,
+          "score_log_loss": 2.654092191073715,
+          "total_goals_log_loss": 1.7540721310695475
+        },
+        "2022": {
+          "n_matches": 380,
+          "log_loss": 1.0250602317113489,
+          "brier": 0.6140473382562858,
+          "rps": 0.2065473764858458,
+          "home_goal_deviance": 1.0463579347343808,
+          "away_goal_deviance": 0.9659404725680223,
+          "score_log_loss": 2.6766690438390945,
+          "total_goals_log_loss": 1.7566748427334082
+        },
+        "2023": {
+          "n_matches": 380,
+          "log_loss": 1.0338180509456925,
+          "brier": 0.6201611062344583,
+          "rps": 0.21519898633630494,
+          "home_goal_deviance": 1.1173364619992259,
+          "away_goal_deviance": 1.2148924879106766,
+          "score_log_loss": 2.8548259387472075,
+          "total_goals_log_loss": 1.843597450148861
+        },
+        "2024": {
+          "n_matches": 380,
+          "log_loss": 1.0183159787910872,
+          "brier": 0.6098793718860177,
+          "rps": 0.20802478070393704,
+          "home_goal_deviance": 0.9489524408470295,
+          "away_goal_deviance": 1.0326913219138483,
+          "score_log_loss": 2.7051961897471335,
+          "total_goals_log_loss": 1.74261076445574
+        },
+        "2025": {
+          "n_matches": 380,
+          "log_loss": 0.9991016277591838,
+          "brier": 0.5978204131424248,
+          "rps": 0.20270959502383107,
+          "home_goal_deviance": 1.0850002849347036,
+          "away_goal_deviance": 1.1456927439083386,
+          "score_log_loss": 2.8075671463338248,
+          "total_goals_log_loss": 1.8084908528673012
+        }
+      }
+    },
+    "season_level": {
+      "rounds": [
+        10,
+        19,
+        28
+      ],
+      "n_simulations": 2000,
+      "seed": 7,
+      "dynamic_ratings": false,
+      "overall": {
+        "production_2027": {
+          "title_brier": 0.02930699880952381,
+          "top4_brier": 0.06843681547619047,
+          "relegation_brier": 0.0893034642857143,
+          "position_log_loss": 2.219699269828094,
+          "points_mae": 5.057716666666667,
+          "points_interval_90_coverage": 0.8642857142857141
+        },
+        "reference_2026": {
+          "title_brier": 0.029264601190476188,
+          "top4_brier": 0.06837051666666667,
+          "relegation_brier": 0.09153018095238094,
+          "position_log_loss": 2.24191013620854,
+          "points_mae": 5.117307142857142,
+          "points_interval_90_coverage": 0.8309523809523809
+        },
+        "sog_only_2027": {
+          "title_brier": 0.029856107142857146,
+          "top4_brier": 0.06901731904761904,
+          "relegation_brier": 0.0912556488095238,
+          "position_log_loss": 2.2372683739670443,
+          "points_mae": 5.06275238095238,
+          "points_interval_90_coverage": 0.8357142857142856
+        }
+      },
+      "by_round": {
+        "production_2027": {
+          "10": {
+            "title_brier": 0.034894239285714286,
+            "top4_brier": 0.09312463214285716,
+            "relegation_brier": 0.12315565000000002,
+            "position_log_loss": 2.5766339968314997,
+            "points_mae": 6.853421428571428,
+            "points_interval_90_coverage": 0.8214285714285715
+          },
+          "19": {
+            "title_brier": 0.019441689285714287,
+            "top4_brier": 0.0639126,
+            "relegation_brier": 0.07980279642857144,
+            "position_log_loss": 2.1463063449470923,
+            "points_mae": 4.7796964285714285,
+            "points_interval_90_coverage": 0.8714285714285716
+          },
+          "28": {
+            "title_brier": 0.03358506785714286,
+            "top4_brier": 0.04827321428571429,
+            "relegation_brier": 0.06495194642857142,
+            "position_log_loss": 1.9361574677056903,
+            "points_mae": 3.540032142857143,
+            "points_interval_90_coverage": 0.9000000000000001
+          }
+        },
+        "reference_2026": {
+          "10": {
+            "title_brier": 0.035812142857142855,
+            "top4_brier": 0.09334073928571429,
+            "relegation_brier": 0.125169475,
+            "position_log_loss": 2.622841083134374,
+            "points_mae": 6.9718107142857155,
+            "points_interval_90_coverage": 0.7785714285714285
+          },
+          "19": {
+            "title_brier": 0.018284121428571425,
+            "top4_brier": 0.06399436071428573,
+            "relegation_brier": 0.08293692142857143,
+            "position_log_loss": 2.168787579714957,
+            "points_mae": 4.800964285714286,
+            "points_interval_90_coverage": 0.8142857142857142
+          },
+          "28": {
+            "title_brier": 0.03369753928571429,
+            "top4_brier": 0.047776450000000005,
+            "relegation_brier": 0.06648414642857142,
+            "position_log_loss": 1.9341017457762884,
+            "points_mae": 3.579146428571429,
+            "points_interval_90_coverage": 0.9000000000000001
+          }
+        },
+        "sog_only_2027": {
+          "10": {
+            "title_brier": 0.035537092857142856,
+            "top4_brier": 0.09462665000000002,
+            "relegation_brier": 0.12751694285714285,
+            "position_log_loss": 2.602238484679443,
+            "points_mae": 6.869549999999999,
+            "points_interval_90_coverage": 0.7857142857142858
+          },
+          "19": {
+            "title_brier": 0.01895891785714286,
+            "top4_brier": 0.06437926785714286,
+            "relegation_brier": 0.08064028214285714,
+            "position_log_loss": 2.1732598356589783,
+            "points_mae": 4.780078571428571,
+            "points_interval_90_coverage": 0.8285714285714285
+          },
+          "28": {
+            "title_brier": 0.0350723107142857,
+            "top4_brier": 0.04804603928571429,
+            "relegation_brier": 0.06560972142857142,
+            "position_log_loss": 1.936306801562713,
+            "points_mae": 3.5386285714285717,
+            "points_interval_90_coverage": 0.892857142857143
+          }
+        }
+      }
+    },
+    "shot_data": {
+      "source": "espn_summary_athlete_shots",
+      "redistribution": false,
+      "linked_matches": 6458,
+      "matches_with_a_missing_reading": 12
+    }
+  }
 }

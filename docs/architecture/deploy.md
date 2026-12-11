@@ -18,7 +18,7 @@ docker compose run --rm pipeline   # atualiza dados e gera novo snapshot
 
 ## Operação
 
-- Agendamento: `publish-site.yml` (seção seguinte), todo dia às 09:17 UTC, só com a publicação ligada;
+- Agendamento: `publish-site.yml` (seção seguinte), todo dia às 09:17, 04:47 e 18:53 UTC, só com a publicação ligada;
   `atualizar-rodada.yml` às 15:37 e 21:37 UTC (seção "Atualização depois de cada jogo").
 - Rollback local: os snapshots são imutáveis. Para voltar, basta apagar o snapshot mais recente ou
   servir um banco anterior (`BRASILEIRAO_SNAPSHOT_DB`).
@@ -48,7 +48,8 @@ checkout -> pip install -> pytest (sem dados) -> SQLite isolado em $RUNNER_TEMP
   -> visibilidade do repositório -> upload-pages-artifact -> deploy-pages
 ```
 
-- Gatilhos: `schedule` diário às 09:17 e às 04:47 UTC (06:17 e 01:47 em Brasília, depois dos jogos da noite;
+- Gatilhos: `schedule` diário às 09:17, 04:47 e 18:53 UTC (06:17, 01:47 e 15:53 em Brasília; o terceiro desde
+  2026-12-09, quando os dois primeiros foram pulados no mesmo dia; ver "Vigia da publicação";
   fora do minuto 0, em que o GitHub costuma atrasar ou pular agendamentos; o segundo horário existe porque o
   primeiro já atrasou até 10 horas em 31/10–02/11/2026) e `workflow_dispatch` (entrada
   opcional `season`). Só na `main`. Nunca em `pull_request` nem `pull_request_target`.
@@ -167,6 +168,25 @@ tornar o repositório público, escolher "GitHub Actions" como fonte do Pages e 
 - Execuções agendadas do GitHub podem atrasar ou ser puladas em horários de pico.
 - Limites do Pages (~1 GB por site, ~100 GB/mês de banda, cache de ~10 min) e do Actions (6 h por
   job) estão "a verificar" na data da implantação.
+
+## Vigia da publicação (2026-12-09)
+
+- Motivo: o `publish-site.yml` não rodou entre 2026-12-08 21:21 UTC e a tarde de 2026-12-09. O GitHub pulou as
+  execuções das 04:47 e 09:17 UTC. Na entressafra, o `atualizar-rodada.yml` não dispara a publicação, porque não há
+  jogo encerrado.
+- O `publish-site.yml` ganhou um terceiro horário, às 18:53 UTC, longe dos outros dois e fora do minuto 0. Nada
+  publica a cada merge: o dono continua decidindo o que vai ao ar.
+- O `publish-vigia.yml` roda todo dia às 12:29 UTC, só com `PUBLISH_ENABLED = 'true'` (ou à mão).
+  - Lê pela API o último job `deploy` com sucesso do `publish-site.yml` na `main`.
+  - Se ele tiver **mais de 26 horas**, ou não existir entre as 20 últimas execuções com sucesso, o job fica
+    vermelho e abre a issue `[vigia] publish-site sem deploy há mais de 26 h`. Se a issue já estiver aberta, só
+    comenta nela.
+  - **Nunca dispara a publicação.**
+- Permissões: `permissions: {}` no topo e, no job, só `actions: read` e `issues: write`. Sem segredo e sem
+  checkout.
+- Ensaio: `workflow_dispatch` com `simulated_last_deploy` e `simulated_now` (ISO 8601 UTC) troca a API e o relógio.
+  No ensaio, a falha não abre issue.
+- Ao fechar o problema, feche a issue à mão. O vigia não fecha issue sozinho.
 
 ## Atualização depois de cada jogo (ADR-0009, Decisão 1) — runbook
 
