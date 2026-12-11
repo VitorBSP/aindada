@@ -1,0 +1,61 @@
+# Painel de frescor dos dados publicados (card de operação; ver docs/architecture/deploy.md).
+#
+# Lê os JSON públicos do GitHub Pages (Série A, Série B, Premier League, LaLiga, Champions League e Mundial de LoL)
+# e REESCREVE o corpo da issue fixa "[painel] frescor dos dados" (cria se não existir; nunca comenta). Uma linha por
+# competição: reference_date, último jogo encerrado, encerrados/total, generated_at, model_version e estado.
+# Estado diferente de `ok` deixa o job vermelho (::error). Só metadados: nenhuma probabilidade, nome ou dado bruto.
+#
+# Sem segredo: só o GITHUB_TOKEN do job, com `issues: write`. Nunca dispara o publish-site.
+#
+# Ensaio: workflow_dispatch com `simulated_today` (AAAA-MM-DD) usa essa data como hoje e NÃO escreve na issue (só o
+# resumo do job). `simulated_previous=same` supõe que a execução anterior viu as mesmas reference_dates;
+# `simulated_offline` trata as competições listadas como sem JSON. Os dois só valem com `simulated_today`.
+name: painel-frescor
+
+on:
+  workflow_run:
+    workflows: [publish-site]
+    types: [completed]
+  schedule:
+    # Todo dia, 10:47 em Brasília (fora do minuto 0).
+    - cron: "47 13 * * *"
+  workflow_dispatch:
+    inputs:
+      simulated_today:
+        description: "Ensaio: data de hoje (AAAA-MM-DD). Com ela, a issue não é escrita."
+        required: false
+        default: ""
+      simulated_previous:
+        description: "Ensaio: 'same' supõe que a execução anterior viu as mesmas reference_dates."
+        required: false
+        default: ""
+      simulated_offline:
+        description: "Ensaio: competições sem JSON, separadas por vírgula (ex.: mundial-lol)."
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: painel-frescor
+  cancel-in-progress: false
+
+jobs:
+  painel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Reescrever o painel de frescor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIMULATED_TODAY: ${{ inputs.simulated_today }}
+          SIMULATED_PREVIOUS: ${{ inputs.simulated_previous }}
+          SIMULATED_OFFLINE: ${{ inputs.simulated_offline }}
+        run: python3 -I infrastructure/scripts/painel_frescor.py --summary "$GITHUB_STEP_SUMMARY"
