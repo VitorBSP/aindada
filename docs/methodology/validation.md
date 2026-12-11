@@ -710,6 +710,79 @@ teste nas séries já jogadas do Mundial 2026 (até 29/10). Log loss (menor é m
 - Simulação com dados reais (20.000, semente 2026): somas 8, 4, 2 e 1 por fase; gate com 0 achados.
 - `pytest tests/unit/test_esports.py`: 19 testes sintéticos (parser, Elo, série, simulação, gate).
 
+## Critério de avaliação prospectiva de 2027 (ADR-0018, pendência 1; Agente 00, 2026-12-09) — revisado pelo 06 em 2026-12-10 (aprovado com ressalvas, ajustes aplicados)
+
+Registrado **antes** de qualquer previsão de 2027. Vale para a Série A 2027. Nas outras competições, a avaliação
+de 2027 é só descritiva (página de desempenho), sem decisão de modelo, salvo critério próprio registrado aqui
+antes do início da temporada delas. Nenhum número abaixo foi calculado: é a regra, não o resultado.
+
+**Modelos comparados** (mesma rodada, mesmos jogos, mesma semente e mesmo número de simulações):
+
+| Papel | Configuração | Para quê |
+|---|---|---|
+| `published` | `cmp-elo-ad-0.3.0+kalman-h003b+sog-h005b` (ADR-0021 e ADR-0022) | o que o site mostrou |
+| `shadow` S0 | `cmp-elo-ad-0.3.0` sem as duas chaves (produção de 2026) | "produção anterior" do ADR-0021; referência do SOG |
+| `shadow` S1 | só o SOG (`shot_features` ligado, variância por clube zerada) | diagnóstico: isola o efeito do Kalman (não decide) |
+
+Configurações de S0 e S1: `configuration_variants` em `src/brasileirao/validation/report.py` (`reference_2026` e
+`sog_only_2027`), a mesma fonte usada por `src/brasileirao/prospective_run.py`.
+
+Se o 02 precisar de menos simulações nos sombras (ADR-0018, item 3), registra antes o erro de Monte Carlo de cada
+métrica de temporada. Diferença menor que duas vezes esse erro conta como empate.
+
+**Unidade e elegibilidade**
+- Uma gravação por rodada e modelo, escolhida pelas regras de `eligible_by_round`
+  (`src/brasileirao/storage/prospective_archive.py`): `reconstructed = false`, `reference_date` antes do dia do
+  primeiro jogo e `generated_at` antes do primeiro pontapé inicial. Além disso, a leitura exige `kind = official`
+  e identifica S0 e S1 pelo sufixo `+shadow-s0`/`+shadow-s1` do `model_version` (o manifesto não tem campo próprio).
+- O jogo é avaliado com a gravação da rodada dele, mesmo que tenha sido adiado. Jogo sem placar `finished` fica
+  fora. Nenhum resultado é imputado.
+- Comparação pareada: rodada sem gravação elegível de algum dos três modelos sai dos três. Se mais de 10% das
+  rodadas saírem, a comparação da temporada é **inconclusiva**, e o 06 registra as lacunas.
+
+**Métricas de partidas** (isolam o SOG: a variância do Kalman só vai para a simulação da temporada, nunca para as
+probabilidades de partida; verificado pelo 06 em `src/brasileirao/pipeline.py:266,316` e `:507-571`)
+- Log loss 1X2, log loss de placar e log loss de clean sheet (ADR-0022, item 9). Descritivas: Brier e RPS.
+- Estatística: diferença média por jogo, `published − S0`, com IC 95% por bootstrap em blocos de rodada
+  (10.000 reamostragens, semente 2027).
+- Regra do SOG, transcrita do ADR-0022, item 9, e aplicada na virada para 2028: se o `published` for pior que S0 nas
+  três métricas, a chave `shot_features` sai do `model_config.json`. Caso contrário, fica.
+- O IC é informativo e não muda a regra. "Confirmado" (IC inteiro abaixo de 0 no 1X2) é só rótulo de relatório.
+
+**Métricas de temporada** (isolam o Kalman: `published` × S1)
+- Faixa de 90% dos pontos finais: coberta quando os pontos finais do clube ficam dentro da faixa publicada naquela
+  rodada. Taxa pelas rodadas 1–37 × 20 clubes, no geral e por fase (1–12, 13–25, 26–37).
+- Log loss da posição final; Brier de título, G4 e rebaixamento.
+- IC 95% por bootstrap por clube: os 37 registros de um clube contam como um bloco, porque são correlacionados.
+- Regra do ADR-0021, item 3, transcrita e aplicada na virada para 2028: comparação `published` × S0 ("produção
+  anterior"). A variância volta a zero se a cobertura do `published` ficar **abaixo** da de S0, ou se o log loss de
+  posição dele for **maior** que o de S0. Estimativa pontual, sem tolerância.
+- `published` × S1 é diagnóstico: separa o efeito do Kalman do efeito do SOG nas métricas de temporada. Não decide.
+- Definições: a faixa é um intervalo fechado de pontos inteiros (`points_interval_90`, extremos incluídos). O log loss
+  de posição usa piso de probabilidade 1e-12.
+
+**Critério da faixa de 90%** (integridade da interface, independente da troca de modelo)
+- Alvo: 88–92% no geral e nas rodadas 1–12 (mesma faixa pré-registrada do H003b).
+- Uma temporada não basta para um veredito firme. Estimativa do 06 (inferida, com a correlação entre registros do
+  mesmo clube assumida, não medida): para firmar a faixa 88–92%, cerca de 12–20 temporadas; para detectar uma
+  falha grosseira (cobertura ≤ 84%), cerca de 6–10. Os "2–3 temporadas" do ADR-0018 são otimistas. Antes do primeiro
+  ensaio, o 06 mede essa correlação no backtest 2019–2025 e substitui a estimativa aqui.
+- Com uma temporada, o IC por clube só descreve: ele depende da temporada observada e sai estreito demais para
+  generalizar.
+- Decisão do dono (2026-12-11): 12–20 temporadas é horizonte longo demais para decidir, e 2–3 é pouco. A avaliação
+  da faixa trabalha com um horizonte maior que 2–3 temporadas, acumulado e reavaliado a cada virada. O número de
+  temporadas fica em aberto até o 06 medir a correlação no backtest. Enquanto isso, nenhuma temporada isolada muda a
+  faixa publicada, e as regras de virada do ADR-0021 e do ADR-0022 continuam valendo como estão.
+- Ação durante a temporada, sem mudar o modelo congelado: se a cobertura acumulada do `published` ficar abaixo de
+  88% em qualquer checkpoint a partir da rodada 13, "Como calculamos" e `/modelo/` passam a dar a cobertura medida
+  ao lado do rótulo "90%". Isso é texto, não modelo.
+
+**Proibido durante 2027**
+- Trocar o `MODEL_VERSION` publicado por causa destes números (ADR-0018, item 2). Só bug justifica troca, com as
+  duas versões gravadas.
+- Mudar este critério depois da primeira gravação oficial. Qualquer mudança posterior fica marcada como a
+  posteriori, e a confirmação passa para 2028.
+
 ## H010b: xG próprio por chute contra SOG (3, 8) (sem card, 2026-12-08) — rejeitada
 
 Notebook `notebooks/hipoteses/H010b_xg_proprio_vs_sog.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`. O

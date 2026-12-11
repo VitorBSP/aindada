@@ -26,6 +26,7 @@ Registro de sessão, mantido por quem encontrar bloqueio novo:
 
 - Bloqueados na rede (verificado em 2026-12-04): Cartola, CBF, ClubElo, Kaggle, Wayback Machine, Open-Meteo, termos da ESPN.
 - Recusam acesso de datacenter (verificado em 2026-12-04; vai se repetir no GitHub Actions): FBref, Sofascore, API-Football, Oracle's Elixir.
+- Bloqueados na rede desta sessão (verificado em 2026-12-09): `pt.wikipedia.org` (sem conexão; o publish-site no GitHub Actions continua lendo), `vitorbsp.github.io` (403 do proxy), downloads de artefato do Actions (`*.blob.core.windows.net`, 403 do proxy). `site.api.espn.com/.../bra.2/scoreboard` devolveu 400 duas vezes: não serve para a Série B.
 
 Regras:
 
