@@ -769,6 +769,10 @@ probabilidades de partida; verificado pelo 06 em `src/brasileirao/pipeline.py:26
   ensaio, o 06 mede essa correlação no backtest 2019–2025 e substitui a estimativa aqui.
 - Com uma temporada, o IC por clube só descreve: ele depende da temporada observada e sai estreito demais para
   generalizar.
+- Decisão do dono (2026-12-11): 12–20 temporadas é horizonte longo demais para decidir, e 2–3 é pouco. A avaliação
+  da faixa trabalha com um horizonte maior que 2–3 temporadas, acumulado e reavaliado a cada virada. O número de
+  temporadas fica em aberto até o 06 medir a correlação no backtest. Enquanto isso, nenhuma temporada isolada muda a
+  faixa publicada, e as regras de virada do ADR-0021 e do ADR-0022 continuam valendo como estão.
 - Ação durante a temporada, sem mudar o modelo congelado: se a cobertura acumulada do `published` ficar abaixo de
   88% em qualquer checkpoint a partir da rodada 13, "Como calculamos" e `/modelo/` passam a dar a cobertura medida
   ao lado do rótulo "90%". Isso é texto, não modelo.
