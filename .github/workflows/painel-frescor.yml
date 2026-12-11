@@ -1,0 +1,72 @@
+# Painel de frescor dos dados publicados (docs/architecture/deploy.md, "Painel de frescor").
+#
+# Lê os JSON públicos do site (Série A, Série B, Premier League, LaLiga, Champions League e Mundial de LoL) e
+# REESCREVE o corpo da issue fixa "[painel] frescor dos dados" (cria se não existir; nunca comenta). Uma linha por
+# competição: reference_date, último jogo encerrado, encerrados/total, generated_at, model_version e estado. Só
+# metadados: nenhuma probabilidade, nome de clube ou atleta, nem dado bruto.
+#
+# Estado diferente de `ok` deixa o job vermelho (::error). Este workflow nunca dispara a publicação.
+#
+# Sem segredo: só o GITHUB_TOKEN, com `contents: read` (checkout do script) e `issues: write` (a issue fixa).
+#
+# Ensaio: `workflow_dispatch` com `simulated_today` (AAAA-MM-DD) troca o relógio e não escreve a issue. Com a fonte
+# `sinteticos` (padrão), lê os JSON sintéticos de tests/fixtures/painel_frescor/; com `simulated_today = 2099-03-20`
+# eles mostram os 4 estados. Com a fonte `site`, lê o site de verdade com a data simulada.
+name: painel-frescor
+
+on:
+  workflow_run:
+    workflows: [publish-site]
+    types: [completed]
+  schedule:
+    # Todo dia, 11:41 em Brasília: depois das publicações das 01:47 e 06:17 e do vigia; fora do minuto 0.
+    - cron: "41 14 * * *"
+  workflow_dispatch:
+    inputs:
+      simulated_today:
+        description: "Ensaio: data de hoje (AAAA-MM-DD). Vazio = execução real, que reescreve a issue"
+        required: false
+        default: ""
+      trial_source:
+        description: "Ensaio: de onde ler os JSON (só com simulated_today)"
+        type: choice
+        options: [sinteticos, site]
+        default: sinteticos
+
+permissions: {}
+
+concurrency:
+  group: painel-frescor
+  cancel-in-progress: false
+
+jobs:
+  painel:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Painel de frescor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIMULATED_TODAY: ${{ inputs.simulated_today }}
+          TRIAL_SOURCE: ${{ inputs.trial_source }}
+        run: |
+          set -euo pipefail
+          site="https://${GITHUB_REPOSITORY%%/*}.github.io/${GITHUB_REPOSITORY#*/}"
+          if [ -n "${SIMULATED_TODAY:-}" ]; then
+            if [ "${TRIAL_SOURCE:-sinteticos}" = "site" ]; then
+              python3 -I infrastructure/scripts/painel_frescor.py --site "${site,,}" --today "$SIMULATED_TODAY"
+            else
+              python3 -I infrastructure/scripts/painel_frescor.py --fixtures tests/fixtures/painel_frescor \
+                --today "$SIMULATED_TODAY" --previous "$(cat tests/fixtures/painel_frescor/previous.json)"
+            fi
+          else
+            python3 -I infrastructure/scripts/painel_frescor.py --site "${site,,}" --write-issue
+          fi

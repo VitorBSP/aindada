@@ -1,0 +1,16 @@
+{
+ "synthetic": true,
+ "reference_date": "2099-03-19",
+ "generated_at": "2099-03-19T09:25:00+00:00",
+ "model_version": "synthetic-b",
+ "observed_matches": 10,
+ "remaining_matches": 2,
+ "remaining": [
+  {
+   "match_id": "s1"
+  },
+  {
+   "match_id": "s2"
+  }
+ ]
+}
