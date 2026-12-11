@@ -146,6 +146,7 @@
     ["reference_2026", "+ dispersão de gols (produção 2026)"],
     ["production_2027", "+ SOG (motor de 2027)"],
   ];
+  const PRODUCTION_NOTE = "As duas últimas linhas vêm do mesmo relatório, medidas nas mesmas temporadas de teste.";
   const sameSeasons = (left, right) =>
     Array.isArray(left) && Array.isArray(right) && left.length > 0 && left.length === right.length && left.every((season, index) => season === right[index]);
   function productionRows(metrics) {
@@ -178,7 +179,7 @@
     };
   }
 
-  const api = { MAX_GOALS, KALMAN, goalPmf, scoreMatrix, summarize, afterMatches, kalmanSd, smoothingAlpha, eloExpected, goalMultiplier, share, decimal, VALIDATION_ROWS, PRODUCTION_ROWS, productionRows, validationTable };
+  const api = { MAX_GOALS, KALMAN, goalPmf, scoreMatrix, summarize, afterMatches, kalmanSd, smoothingAlpha, eloExpected, goalMultiplier, share, decimal, VALIDATION_ROWS, PRODUCTION_ROWS, PRODUCTION_NOTE, productionRows, validationTable };
   root.AIndaDaModelo = api;
   if (typeof document === "undefined") return;
 
@@ -298,7 +299,7 @@
       </table>`;
     $("validation-source").textContent = table.source ? ` (${table.source})` : "";
     if (table.rows.some((row) => PRODUCTION_ROWS.some(([key]) => key === row.key))) {
-      $("validation-outside").textContent = "As duas últimas linhas vêm da seção production_2027 do mesmo arquivo, medida nas mesmas temporadas de teste.";
+      $("validation-outside").textContent = PRODUCTION_NOTE;
     }
   }
 

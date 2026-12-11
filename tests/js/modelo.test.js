@@ -186,3 +186,7 @@ test("the coverage comparison is never shown", () =>
   assert.doesNotMatch(JSON.stringify(validation(withProduction())) + script, /82,9|86,3|coverage_/));
 test("the current note stays in the page for reports without the section", () =>
   assert.match(html, /<span id="validation-outside">A dispersão de gols \(produção 2026, 1,02093\) e o SOG \(motor de 2027, 1,01855\) não estão nesse arquivo/));
+test("production note uses reader language", () =>
+  assert.equal(modelo.PRODUCTION_NOTE, "As duas últimas linhas vêm do mesmo relatório, medidas nas mesmas temporadas de teste."));
+test("production note shows no technical key", () => assert.doesNotMatch(modelo.PRODUCTION_NOTE, /production_2027|_|seção/));
+test("script no longer writes the technical key into the note", () => assert.doesNotMatch(script, /seção production_2027 do mesmo arquivo/));
