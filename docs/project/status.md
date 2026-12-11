@@ -5300,3 +5300,42 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
   recusados, `anon` lê e não escreve.
 - **Limitação**: a curva por minuto do estudo só foi publicada nos pontos 15/30/45/60/75; entre eles (e de 75 a 95,
   com piso 0,01) a interpolação é linear. A curva completa exige rodar o ajuste com os `summary` em cache.
+
+## Painel de frescor dos dados (ops, 2026-12-11)
+
+Branch `ops/painel-frescor`, a partir da `main` em `a7ea972`.
+
+**O que mudou**
+- `.github/workflows/painel-frescor.yml`, com espelho idêntico em `infrastructure/github-workflows/`.
+  - Gatilhos: `workflow_run` do `publish-site` (`completed`), cron diário `47 13 * * *` e `workflow_dispatch`.
+  - Permissões: `permissions: {}` no topo; no job, só `contents: read` e `issues: write`. Sem segredo.
+- `infrastructure/scripts/painel_frescor.py`, só com a biblioteca padrão e rodado com `python3 -I`:
+  - lê os JSON do Pages das 6 competições;
+  - reescreve (ou cria, ou reabre) a issue `[painel] frescor dos dados`, **sem comentar**;
+  - grava os estados `ok`, `mantida do ar`, `parada` e `fora do ar`; qualquer um diferente de `ok` dá `::error` e
+    deixa o job vermelho;
+  - ensaio com `simulated_today`, sem escrever na issue.
+- Testes: 28 em `tests/unit/test_painel_frescor.py`, com HTTP falso e JSON sintéticos, e 8 invariantes novos em
+  `tests/unit/test_workflows.py`.
+- `docs/architecture/deploy.md`: seção "Painel de frescor dos dados".
+
+**Evidência**
+- `diff -q` entre o workflow e o espelho: idênticos.
+- `yaml.safe_load` lê o arquivo, com os três gatilhos.
+- `pytest -q tests/unit/test_workflows.py tests/unit/test_painel_frescor.py` verde.
+- Números da suíte completa no PR.
+
+**Limitações**
+- **Ensaio real bloqueado antes do merge.** `POST .../actions/workflows/painel-frescor.yml/dispatches` com
+  `ref=ops/painel-frescor` devolveu 404, porque o GitHub só aceita `workflow_dispatch` de workflow que já está na
+  `main` (uma tentativa). O `github.io` também é recusado pelo proxy deste ambiente (403, uma tentativa), então o
+  script não rodou contra os JSON reais. Os 4 estados estão cobertos só pelos testes com dados sintéticos.
+- A Série B não traz datas de jogos: fica só `ok` ou `fora do ar`.
+- Nas ligas, o JSON não lista os jogos encerrados, então o "último jogo finished" fica `—`.
+- `mantida do ar` depende da execução anterior. Na primeira execução não há anterior, e o estado não aparece.
+
+**Próximos responsáveis**
+- 00/dono: revisar e mesclar o PR (não mesclado aqui).
+- 07, depois do merge: rodar o ensaio com 4 disparos, um por estado (comandos no PR), e conferir o resumo de cada
+  um.
+- 06: revisar o PR.
