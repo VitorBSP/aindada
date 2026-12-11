@@ -188,6 +188,38 @@ tornar o repositório público, escolher "GitHub Actions" como fonte do Pages e 
   No ensaio, a falha não abre issue.
 - Ao fechar o problema, feche a issue à mão. O vigia não fecha issue sozinho.
 
+## Painel de frescor dos dados (2026-12-11)
+
+- **O que faz:** o `painel-frescor.yml` lê os JSON publicados no GitHub Pages:
+  - Série A: `data/api/seasons.json` e o `predictions.json` da temporada mais recente;
+  - Série B, Premier League, LaLiga, Champions League e Mundial de LoL: o `forecast.json` de cada site.
+- **Issue fixa:** o workflow reescreve o corpo da issue `[painel] frescor dos dados`.
+  - Cria a issue se ela não existir e reabre se estiver fechada.
+  - **Nunca comenta.**
+  - Uma linha por competição: `reference_date`, último jogo encerrado, encerrados/total, `generated_at`,
+    `model_version` e estado. Só metadados, sem probabilidade, nome ou dado bruto.
+- **Estados:**
+  - `fora do ar`: JSON ausente ou inválido.
+  - `parada`: a `reference_date` tem mais de 3 dias e há jogo agendado entre ela e hoje.
+  - `mantida do ar`: a `reference_date` é a mesma da execução anterior, que fica guardada num comentário HTML no
+    corpo da issue, e há jogo agendado entre ela e hoje.
+  - `ok`: nenhum dos anteriores.
+  - Qualquer estado diferente de `ok` deixa o job vermelho (`::error`).
+  - A Série B só fica `ok` ou `fora do ar`, porque a fonte não traz as datas dos jogos.
+  - Nas ligas, o JSON não traz os jogos encerrados, então o último encerrado aparece como `—`.
+- **Quando roda:**
+  - depois de cada `publish-site` (`workflow_run`, `completed`);
+  - todo dia às 13:47 UTC;
+  - à mão.
+  - **Nunca dispara a publicação.**
+- **Permissões:** `permissions: {}` no topo; no job, só `contents: read` e `issues: write`. Sem segredo. O script é
+  `infrastructure/scripts/painel_frescor.py`, rodado com `python3 -I`, só com a biblioteca padrão.
+- **Ensaio:** `workflow_dispatch` com `simulated_today` (AAAA-MM-DD) troca o "hoje" e **não escreve na issue**; o
+  resultado sai no resumo do job. Com `simulated_previous=same`, o ensaio supõe que a execução anterior viu as mesmas
+  `reference_date`. Com `simulated_offline`, trata as competições listadas como sem JSON.
+- **Limitação:** o `workflow_dispatch` só aparece depois que o arquivo está na `main`. Por isso o primeiro ensaio
+  real roda após o merge.
+
 ## Atualização depois de cada jogo (ADR-0009, Decisão 1) — runbook
 
 Estado em 2026-10-28: `atualizar-rodada.yml` e `infrastructure/scripts/match_updates.py` na branch
