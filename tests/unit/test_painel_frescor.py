@@ -66,6 +66,14 @@ def test_reference_three_days_old_is_not_yet_stale() -> None:
     assert PF.evaluate("serie-a", "Série A", document, TODAY, None).state == "ok"
 
 
+def test_matches_scheduled_today_do_not_trigger_stale_before_kickoff() -> None:
+    document = {
+        "reference_date": "2099-03-14",
+        "remaining": [{"match_date": "2099-03-20", "status": "scheduled"}],
+    }
+    assert PF.evaluate("premier-league", "Premier League", document, TODAY, None).state == "ok"
+
+
 def test_serie_b_without_dates_is_only_checked_for_presence() -> None:
     document = json.loads((FIXTURES / "serie-b.json").read_text())
     document["reference_date"] = "2099-01-01"

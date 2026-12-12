@@ -131,11 +131,11 @@ def evaluate(
     scheduled = _scheduled_dates(key, document)
     if scheduled is None:
         return Row(**{**asdict(row), "detail": "JSON sem datas de jogo: só fora do ar é avaliável"})
-    pending = [day for day in scheduled if reference < day <= today]
+    pending = [day for day in scheduled if reference < day < today]
     if (today - reference).days > STALE_DAYS and pending:
         detail = f"{(today - reference).days} dias sem atualizar; {len(pending)} jogo(s) agendado(s) desde então"
         return Row(**{**asdict(row), "state": STALE, "detail": detail})
-    expected = [day for day in scheduled if reference < day < today]
+    expected = pending
     if previous_reference == reference_text and expected:
         detail = f"reference_date igual à da execução anterior; {len(expected)} jogo(s) esperado(s) encerrado(s)"
         return Row(**{**asdict(row), "state": KEPT, "detail": detail})
