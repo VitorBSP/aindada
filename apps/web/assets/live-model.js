@@ -2,9 +2,9 @@
    - "atual": Poisson com os gols esperados × fração linear do tempo restante, max(0,01, (95 − min(m, 95)) / 95),
      com m = 45 no intervalo; sem efeito de expulsão. É o padrão.
    - "h011c": Variante C do H011 (notebooks/hipoteses/H011_ao_vivo_vermelho_e_ritmo.ipynb, aprovada em 2026-12-08):
-     curva empírica da fração de gols restante por minuto (pontos de controle do ajuste de 2026, treinado em
-     2018–2025, interpolados linearmente; 0,554 restante no intervalo) e efeito do cartão vermelho no saldo de
-     expulsões: 0,686× para quem está com um a menos e 1,559× para o adversário; um de cada lado se anula.
+     curva empírica da fração de gols restante minuto a minuto (H011c, ajuste de 2026, treino 2018–2025; 0,5538
+     restante no intervalo) e efeito do cartão vermelho no saldo de expulsões: 0,665× para quem está com um a menos
+     e 1,515× para o adversário; um de cada lado se anula. Estudo: notebooks/hipoteses/h011c_curva_por_minuto.py.
      Sem expulsões no feed (campo ausente), conta 0 e a conta vira a Variante A (só a curva).
    A variante sai da flag explícita: `?modelo-ao-vivo=h011c` no endereço ou `window.AINDA_DA_LIVE_MODEL = "h011c"`
    antes deste arquivo. Sem flag, nada muda. Espelho em Python: src/brasileirao/live_model.py (mesmas constantes). */
@@ -14,19 +14,25 @@
   const MATCH_MINUTES = 95;
   const MIN_REMAINING_FRACTION = 0.01;
   const HALF_TIME_MINUTE = 45;
-  // H011, ajuste de 2026 (treino 2018–2025): fração de gols restante em cada ponto de controle. Os pontos 0 (1,0) e
-  // 95 (piso de 0,01, o mesmo fim do modelo atual) são âncoras; entre os pontos, interpolação linear.
+  // H011c, ajuste de 2026 (treino 2018–2025): fração de gols restante em cada minuto inteiro de 0 a 95 (curva
+  // empírica, sem suavização; 90–95 linear do 89 até o piso de 0,01). Entre minutos, interpolação linear.
   const CURVE = [
-    [0, 1.0],
-    [15, 0.873],
-    [30, 0.742],
-    [45, 0.554],
-    [60, 0.398],
-    [75, 0.239],
+    [0, 1.0], [1, 0.9965], [2, 0.9894], [3, 0.9814], [4, 0.9723], [5, 0.9656], [6, 0.9561], [7, 0.9487],
+    [8, 0.9378], [9, 0.9282], [10, 0.9196], [11, 0.9103], [12, 0.9013], [13, 0.8925], [14, 0.883], [15, 0.8735],
+    [16, 0.8669], [17, 0.8581], [18, 0.8495], [19, 0.8393], [20, 0.83], [21, 0.8226], [22, 0.8146], [23, 0.8054],
+    [24, 0.7961], [25, 0.7857], [26, 0.7761], [27, 0.7694], [28, 0.7596], [29, 0.7509], [30, 0.7417], [31, 0.7336],
+    [32, 0.7259], [33, 0.7168], [34, 0.7063], [35, 0.697], [36, 0.6873], [37, 0.6754], [38, 0.6661], [39, 0.656],
+    [40, 0.6459], [41, 0.6356], [42, 0.6247], [43, 0.6167], [44, 0.6058], [45, 0.5538], [46, 0.5488], [47, 0.5418],
+    [48, 0.5322], [49, 0.5217], [50, 0.512], [51, 0.5017], [52, 0.4884], [53, 0.4769], [54, 0.4656], [55, 0.4544],
+    [56, 0.4424], [57, 0.4318], [58, 0.4226], [59, 0.4097], [60, 0.3978], [61, 0.3854], [62, 0.3736], [63, 0.3626],
+    [64, 0.352], [65, 0.3411], [66, 0.3292], [67, 0.3177], [68, 0.3089], [69, 0.3003], [70, 0.2891], [71, 0.2776],
+    [72, 0.2667], [73, 0.2566], [74, 0.2491], [75, 0.239], [76, 0.2291], [77, 0.2186], [78, 0.2063], [79, 0.1981],
+    [80, 0.1867], [81, 0.175], [82, 0.1654], [83, 0.1539], [84, 0.1427], [85, 0.1324], [86, 0.1224], [87, 0.1106],
+    [88, 0.1011], [89, 0.0896], [90, 0.0763], [91, 0.0631], [92, 0.0498], [93, 0.0365], [94, 0.0233],
     [95, MIN_REMAINING_FRACTION],
   ];
-  const RED_DOWN = 0.686;
-  const RED_UP = 1.559;
+  const RED_DOWN = 0.665;
+  const RED_UP = 1.515;
   const VARIANTS = new Set(["atual", "h011c"]);
 
   function variantFromFlag() {
@@ -82,6 +88,35 @@
     return { home: rateHome * fraction * homeFactor, away: rateAway * fraction * awayFactor, variant: known ? "h011c" : "h011a" };
   }
 
-  root.AIndaDaLiveModel = { CURVE, RED_DOWN, RED_UP, MATCH_MINUTES, MIN_REMAINING_FRACTION, variantFromFlag, linearRemaining, curveRemaining, redMultipliers, remainingRates };
+  /* Probabilidade do resultado final [mandante, empate, visitante] dado o placar atual e os gols esperados que faltam
+     (Poisson independente por lado, até MAX_GOALS gols restantes, renormalizada). */
+  const MAX_GOALS = 15;
+
+  function poissonPmf(rate) {
+    const pmf = [Math.exp(-rate)];
+    for (let goals = 1; goals <= MAX_GOALS; goals += 1) pmf.push(pmf[goals - 1] * rate / goals);
+    return pmf;
+  }
+
+  function outcomeProbabilities(remainingHome, remainingAway, goalsHome = 0, goalsAway = 0) {
+    const homePmf = poissonPmf(remainingHome);
+    const awayPmf = poissonPmf(remainingAway);
+    let home = 0;
+    let draw = 0;
+    let away = 0;
+    for (let left = 0; left <= MAX_GOALS; left += 1) {
+      for (let right = 0; right <= MAX_GOALS; right += 1) {
+        const probability = homePmf[left] * awayPmf[right];
+        const difference = goalsHome + left - goalsAway - right;
+        if (difference > 0) home += probability;
+        else if (difference === 0) draw += probability;
+        else away += probability;
+      }
+    }
+    const total = home + draw + away;
+    return [home / total, draw / total, away / total];
+  }
+
+  root.AIndaDaLiveModel = { CURVE, MAX_GOALS, outcomeProbabilities, RED_DOWN, RED_UP, MATCH_MINUTES, MIN_REMAINING_FRACTION, variantFromFlag, linearRemaining, curveRemaining, redMultipliers, remainingRates };
   if (typeof module !== "undefined" && module.exports) module.exports = root.AIndaDaLiveModel;
 })(typeof window !== "undefined" ? window : globalThis);
