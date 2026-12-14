@@ -115,6 +115,29 @@ captura `ArchiveError` ou `ArchiveExistsError` não muda.
 O `track_record`, ao ler do registro, levanta `TrackRecordError` quando a gravação não tem `predictions.json` ou
 quando o snapshot discorda do manifesto em temporada ou `reference_date`.
 
+## Ressalvas da auditoria do PR #61
+
+Fonte: auditoria do Agente 00 do PR #61, 2026-12-09. O texto foi recebido pela sessão do coordenador em 2026-12-14
+(não há cópia dele no repositório):
+
+2. Gravação simultânea: se duas gravações caírem no mesmo segundo, a segunda falha com uma mensagem confusa, em vez
+   de "gravação já existe".
+3. Manifesto com campo desconhecido: a leitura quebra com erro técnico do Python, e não com mensagem clara.
+4. Regra de elegibilidade duplicada entre o arquivo e o `track_record`: unificar.
+
+Como ficaram (card [cerebro-operacao#185](https://github.com/VitorBSP/cerebro-operacao/issues/185), PR #75):
+
+- **2:** a segunda gravação recebe `ArchiveExistsError` ("gravação já existe"), seja na conferência inicial, seja na
+  reserva com `mkdir` exclusivo. **Resíduo:** se a segunda chegar enquanto a primeira só reservou a pasta (ainda
+  vazia), o erro é `ArchiveEmptyDirectoryError`. É um `ArchiveExistsError`, mas a mensagem sugere remover a pasta à
+  mão, o que não se aplica a uma gravação em andamento. Corrigir a mensagem exige mudança de código, fora desta
+  revisão de documentação.
+- **3:** resolvida com erro explícito. Um manifesto com campo novo **continua sendo recusado**, agora com
+  `ArchiveManifestError` ("campos faltando … ou desconhecidos …"), que cita o arquivo. Aceitar campos novos exigiria
+  subir o `schema_version`.
+- **4:** a regra está só em `src/brasileirao/exports/round_eligibility.py` (seção "Leitura e elegibilidade por
+  rodada").
+
 ## Limites conhecidos
 
 - A biblioteca não guarda histórico do Git nem assina os arquivos. A imutabilidade contra exclusão depende do
