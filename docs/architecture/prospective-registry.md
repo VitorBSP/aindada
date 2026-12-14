@@ -74,6 +74,18 @@ model_version=…, data_version=…, seed=…, **opcionais)`:
    entre a reserva e a troca, sobra uma pasta vazia: o leitor a ignora e uma nova gravação no mesmo caminho a
    recusa com `ArchiveEmptyDirectoryError`.
 
+### Pasta vazia no destino
+
+A pasta temporária leva o nome do destino (`.tmp-<destino>-<uuid>`) e marca a reserva. Quando o destino existe vazio,
+`ArchiveEmptyDirectoryError.in_progress` separa os dois casos:
+
+| Caso | Como é reconhecido | `in_progress` | Mensagem |
+|---|---|---|---|
+| gravação em andamento | há `.tmp-<destino>-*` de outra gravação, mexida há menos de `RESERVATION_STALE_AFTER_SECONDS` (600 s) | `True` | "gravação em andamento … não remova a pasta" |
+| pasta vazia esquecida | sem temporária ao lado, ou com temporária mais velha que o limite (processo que morreu) | `False` | "pasta vazia esquecida … remova-a à mão" |
+
+A própria temporária de quem grava não conta. Os dois casos continuam sendo `ArchiveExistsError`.
+
 Correção não sobrescreve: vira gravação nova com `supersedes` apontando para a anterior (ADR-0018).
 
 ## Leitura e elegibilidade por rodada
@@ -128,10 +140,9 @@ Fonte: auditoria do Agente 00 do PR #61, 2026-12-09. O texto foi recebido pela s
 Como ficaram (card [cerebro-operacao#185](https://github.com/VitorBSP/cerebro-operacao/issues/185), PR #75):
 
 - **2:** a segunda gravação recebe `ArchiveExistsError` ("gravação já existe"), seja na conferência inicial, seja na
-  reserva com `mkdir` exclusivo. **Resíduo:** se a segunda chegar enquanto a primeira só reservou a pasta (ainda
-  vazia), o erro é `ArchiveEmptyDirectoryError`. É um `ArchiveExistsError`, mas a mensagem sugere remover a pasta à
-  mão, o que não se aplica a uma gravação em andamento. Corrigir a mensagem exige mudança de código, fora desta
-  revisão de documentação.
+  reserva com `mkdir` exclusivo. Se ela chegar enquanto a primeira só reservou a pasta (ainda vazia), o erro é
+  `ArchiveEmptyDirectoryError` com `in_progress=True` e a mensagem "gravação em andamento … não remova a pasta"
+  (resíduo corrigido em 2026-12-14, branch `fix/archive-reserva-em-andamento`). Veja "Pasta vazia no destino".
 - **3:** resolvida com erro explícito. Um manifesto com campo novo **continua sendo recusado**, agora com
   `ArchiveManifestError` ("campos faltando … ou desconhecidos …"), que cita o arquivo. Aceitar campos novos exigiria
   subir o `schema_version`.
