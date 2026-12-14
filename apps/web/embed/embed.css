@@ -48,6 +48,8 @@ body { margin: 0; font-size: 15px; line-height: 1.45; }
 .em-short { display: none; }
 @media (max-width: 459px) {
   .em-full { display: none; }
+  /* O nome completo some da tela, mas continua sendo o rótulo da linha para leitor de tela. */
+  .em-name .em-full { display: inline; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .em-short { display: inline; }
   .em-table .em-pts { width: 30px; }
   .em-table thead th:not(.em-pos):not(.em-name):not(.em-pts), .em-table tbody td:not(.em-pos):not(.em-pts) { width: 46px; }

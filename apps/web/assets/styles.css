@@ -833,6 +833,8 @@ a.mc-team { text-decoration: none; }
 .round-mc .mc-team > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; }
 /* No claro, #D9381E sobre o fundo dá 4,43:1: links curtos ficam em tinta, com o vermelho só no sublinhado. */
 :root[data-theme="light"] .block-link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--signal); text-underline-offset: 3px; }
+/* No claro, #6B6F76 sobre --surface-2 (#F1F0EA) dá 4,42:1: metadado em camada secundária usa --ink-soft. */
+:root[data-theme="light"] .sim-live-probs, :root[data-theme="light"] .live-personal-chart > .note, :root[data-theme="light"] .cx-hl-meta { color: var(--ink-soft); }
 /* Tabela: colunas da visão logo depois de Pts; o fio separa o resto (J · V · SG · projeções) */
 .standings th.view-start, .standings td.view-start { border-left: 1px solid var(--rule); padding-left: 10px; }
 .standings th.rest-start, .standings td.rest-start { border-left: 1px solid var(--rule); padding-left: 10px; }

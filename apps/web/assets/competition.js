@@ -128,11 +128,11 @@
       ? `<p class="mc-caption">Probabilidade do modelo</p><div class="mc-odds">${pill(match.p_home, shortOf(match.home_id))}${pill(match.p_draw, "Empate")}${pill(match.p_away, shortOf(match.away_id))}</div>` : "";
     const side = (id) => `<span class="mc-team" data-club="${escapeHtml(id)}">${crest(id, 38)}<span class="mc-team-name">${escapeHtml(nameOf(id))}</span></span>`;
     const spoken = `${nameOf(match.home_id)} contra ${nameOf(match.away_id)}, ${when}${values.every(isProbability) ? `. Probabilidade do modelo: ${nameOf(match.home_id)} ${pct(match.p_home)}, empate ${pct(match.p_draw)}, ${nameOf(match.away_id)} ${pct(match.p_away)}` : ""}. Ver detalhes`;
-    return `<article class="mc" data-match-id="${escapeHtml(match.match_id)}" tabindex="0" role="button" aria-label="${escapeHtml(spoken)}">
+    return `<div class="mc" data-match-id="${escapeHtml(match.match_id)}" tabindex="0" role="button" aria-label="${escapeHtml(spoken)}">
         <div class="mc-top"><span>${round}${escapeHtml(when)}</span><span class="mc-top-end"><span class="mc-go" aria-hidden="true">›</span></span></div>
         <div class="mc-teams" aria-hidden="true">${side(match.home_id)}<span class="mc-center is-vs">VS</span>${side(match.away_id)}</div>
         <div aria-hidden="true">${odds}</div>
-      </article>`;
+      </div>`;
   }
 
   const matchList = (matches) => `<div class="mc-list">${matches.map(matchCard).join("")}</div>`;
