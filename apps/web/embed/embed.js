@@ -200,7 +200,7 @@
       : params.compact
         ? races(view, config, manifest)
         : table(view, config, manifest, "");
-    return `<header class="em-head">
+    return `<h1 class="em-sr">Probabilidades, ${escapeHtml(view.competition)}</h1><header class="em-head">
         ${external(config.site, `<img class="logo-dark" src="../assets/brand/ainda-da-assinatura-compacta-reversa.svg" alt="AInda dá?" width="125" height="24"><img class="logo-light" src="../assets/brand/ainda-da-assinatura-compacta.svg" alt="AInda dá?" width="125" height="24">`, ' class="em-brand" aria-label="AInda dá?, abrir o site em nova aba"')}
         <p class="em-edition">${escapeHtml(edition(view))}</p>
       </header>
@@ -211,7 +211,7 @@
 
   function errorHtml(params) {
     const config = COMPETITIONS[params.comp];
-    return `<header class="em-head">${external(config.site, "AInda dá?", ' class="em-brand em-brand-text"')}</header>
+    return `<h1 class="em-sr">AInda dá? · Probabilidades</h1><header class="em-head">${external(config.site, "AInda dá?", ' class="em-brand em-brand-text"')}</header>
       <p class="em-notice" role="alert">Não deu para carregar as probabilidades agora. ${external(config.site, "Abrir o AInda dá?")}</p>`;
   }
 

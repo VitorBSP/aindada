@@ -69,3 +69,5 @@ test("ignores a manifest entry with an unsafe file name", () => assert.equal(htm
 test("draws a neutral marker without a crest", () => assert.match(html(""), /em-crest-none em-size-18/));
 test("does not use inline styles (strict CSP)", () => assert.equal(/style=/.test(html("?clube=alfa")), false));
 test("shows an error state with a link to the site", () => assert.match(embed.errorHtml(embed.parseParams("")), /Não deu para carregar as probabilidades agora/));
+test("gives the widget a single heading level one", () => assert.equal((html("").match(/<h1\b/g) || []).length, 1));
+test("gives the error state a heading level one", () => assert.match(embed.errorHtml(embed.parseParams("")), /<h1 class="em-sr">/));

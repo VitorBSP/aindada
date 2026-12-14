@@ -87,6 +87,8 @@ main p.rr-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 
 .rr-node-go { grid-area: go; font-size: 20px; color: var(--ink-faint); }
 .rr-all { margin: 10px 0 0; }
 .rr-all > summary { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; color: var(--signal); cursor: pointer; }
+/* Mesmo critério do .block-link: no claro, o vermelho fica só no sublinhado (4,42:1 no texto). */
+:root[data-theme="light"] .rr-all > summary { color: var(--ink); text-decoration: underline; text-decoration-color: var(--signal); text-underline-offset: 3px; }
 .rr-all h3 { margin: 20px 0 6px; font-size: 16px; }
 .rr-round-chips { margin-bottom: 6px; }
 main p.rr-step { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 12px; font-family: var(--sans); font-size: 13px; color: var(--ink-faint); }

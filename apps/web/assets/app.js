@@ -1380,12 +1380,12 @@
     const result = scored ? `${nameOf(match.home_id)} ${status.home}, ${nameOf(match.away_id)} ${status.away}, ${finished ? "placar final" : "placar ao vivo"}` : `${nameOf(match.home_id)} contra ${nameOf(match.away_id)}`;
     const model = isProbability(match.p_home) && !finished ? `. Probabilidade do modelo: ${nameOf(match.home_id)} ${pct(match.p_home)}, empate ${pct(match.p_draw)}, ${nameOf(match.away_id)} ${pct(match.p_away)}` : "";
     const pick = pickLine(match, status);
-    return `<article class="mc" data-match-id="${escapeHtml(match.match_id)}" tabindex="0" role="button" aria-label="${escapeHtml(`Rodada ${match.round ?? "?"}, ${when}. ${result}${model}. Ver detalhes`)}">
+    return `<div class="mc" data-match-id="${escapeHtml(match.match_id)}" tabindex="0" role="button" aria-label="${escapeHtml(`Rodada ${match.round ?? "?"}, ${when}. ${result}${model}. Ver detalhes`)}">
         <div class="mc-top"><span>R${match.round ?? "?"} · ${when}</span><span class="mc-go" aria-hidden="true">›</span></div>
         <div class="mc-teams" aria-hidden="true">${cardTeam(match.home_id)}${center}${cardTeam(match.away_id)}</div>
         <div aria-hidden="true">${odds}</div>
         ${pick}
-      </article>`;
+      </div>`;
   }
 
   /* ---------------- Jogos por dia */
