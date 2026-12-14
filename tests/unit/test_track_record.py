@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, cast
 
@@ -11,13 +11,25 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from brasileirao.competition_rules.season_rules import SeasonRules
+from brasileirao.config import RatingParams
+from brasileirao.data_pipeline.clubs import ClubRegistry
+from brasileirao.exports.round_eligibility import round_schedules
 from brasileirao.exports.track_record import (
+    ARCHIVE_COMPETITION,
+    ARCHIVE_SNAPSHOT_FILE,
     FrozenSnapshot,
     TrackRecordError,
     build_track_record,
     export_track_record,
+    export_track_record_from_archive,
+    load_archive_candidates,
+    load_candidates,
 )
-from brasileirao.storage.schema import MatchPrediction, ModelInfo, PredictionSnapshot
+from brasileirao.pipeline import ModelConfig, build_snapshot
+from brasileirao.prospective_run import snapshot_bytes
+from brasileirao.storage.prospective_archive import ArchiveIntegrityError, ProspectiveArchive
+from brasileirao.storage.schema import DataInfo, MatchPrediction, ModelInfo, PredictionSnapshot
 from brasileirao.storage.snapshots import SnapshotRecord, SnapshotStore
 
 SEASON = 2099
@@ -217,3 +229,225 @@ def test_export_without_rounds_removes_a_stale_file(tmp_path: Path) -> None:
     stale.write_text("{}", encoding="utf-8")
     export_track_record(cast(SnapshotStore, _FakeStore([])), _results(), SEASON, tmp_path, NOW)
     assert not stale.exists()
+
+
+# --- leitor do registro prospectivo (card #185): paridade com a loja SQLite ---------------------------------
+# Snapshots completos, gerados pelo pipeline sobre a fixture sintética de 2032 (tests/fixtures/synthetic.py).
+
+ARCHIVE_SEASON = 2032
+ARCHIVE_NOW = datetime(2033, 1, 1, tzinfo=UTC)
+ARCHIVE_ROUNDS = (27, 28, 29, 30)
+ARCHIVE_CONFIG = ModelConfig("elo_attack_defense", RatingParams(), False, goal_dispersion=True)
+ARCHIVE_DATA = DataInfo(
+    source="synthetic-fixture",
+    version="synthetic",
+    license_status="synthetic",
+    retrieved_at="2032-10-01T00:00:00",
+    warnings=["dados sintéticos de teste"],
+)
+
+
+@pytest.fixture(scope="module")
+def archived_snapshots(
+    synthetic_matches: pd.DataFrame, synthetic_rules: SeasonRules, synthetic_registry: ClubRegistry
+) -> list[PredictionSnapshot]:
+    """Um snapshot na véspera de cada rodada, gravado ao meio-dia UTC da véspera (horário fixo, sem relógio)."""
+    schedules = {
+        schedule.round_number: schedule
+        for schedule in round_schedules(synthetic_matches[synthetic_matches["season"] == ARCHIVE_SEASON])
+    }
+    snapshots = []
+    for round_number in ARCHIVE_ROUNDS:
+        eve = schedules[round_number].first_day - timedelta(days=1)
+        snapshot = build_snapshot(
+            synthetic_matches,
+            ARCHIVE_SEASON,
+            eve,
+            100,
+            5,
+            synthetic_rules,
+            synthetic_registry,
+            ARCHIVE_CONFIG,
+            ARCHIVE_DATA,
+        )
+        generated_at = datetime.combine(eve, datetime.min.time(), tzinfo=UTC) + timedelta(hours=12)
+        snapshots.append(snapshot.model_copy(update={"generated_at": generated_at.isoformat()}))
+    return snapshots
+
+
+def _sources(
+    tmp_path: Path, snapshots: list[PredictionSnapshot], round_numbers: tuple[int, ...] = ARCHIVE_ROUNDS
+) -> tuple[SnapshotStore, ProspectiveArchive]:
+    store = SnapshotStore(tmp_path / "snapshots.sqlite", include_research=True)
+    archive = ProspectiveArchive(tmp_path / "registro")
+    for round_number, snapshot in zip(round_numbers, snapshots, strict=True):
+        store.save(snapshot, reconstructed=False)
+        archive.record(
+            {ARCHIVE_SNAPSHOT_FILE: snapshot_bytes(snapshot)},
+            competition=ARCHIVE_COMPETITION,
+            season=snapshot.season,
+            round_number=round_number,
+            reference_date=date.fromisoformat(snapshot.reference_date),
+            generated_at=datetime.fromisoformat(snapshot.generated_at),
+            model_version=snapshot.model.model_version,
+            data_version=snapshot.data.version,
+            seed=snapshot.seed,
+        )
+    return store, archive
+
+
+def _both(tmp_path: Path, snapshots: list[PredictionSnapshot], matches: pd.DataFrame, **kwargs: Any) -> tuple[Any, Any]:
+    store, archive = _sources(tmp_path, snapshots, **kwargs)
+    from_store = build_track_record(load_candidates(store, ARCHIVE_SEASON), matches, ARCHIVE_SEASON, ARCHIVE_NOW)
+    from_archive = build_track_record(
+        load_archive_candidates(archive, ARCHIVE_SEASON), matches, ARCHIVE_SEASON, ARCHIVE_NOW
+    )
+    return from_store, from_archive
+
+
+def test_archive_and_store_give_the_same_document(
+    tmp_path: Path, archived_snapshots: list[PredictionSnapshot], synthetic_matches: pd.DataFrame
+) -> None:
+    from_store, from_archive = _both(tmp_path, archived_snapshots, synthetic_matches)
+    assert from_store is not None and from_archive == from_store
+
+
+def test_parity_covers_every_recorded_round(
+    tmp_path: Path, archived_snapshots: list[PredictionSnapshot], synthetic_matches: pd.DataFrame
+) -> None:
+    _, from_archive = _both(tmp_path, archived_snapshots, synthetic_matches)
+    assert [entry["round"] for entry in from_archive["rounds"]] == list(ARCHIVE_ROUNDS)
+
+
+def test_archive_and_store_export_byte_identical_files(
+    tmp_path: Path, archived_snapshots: list[PredictionSnapshot], synthetic_matches: pd.DataFrame
+) -> None:
+    store, archive = _sources(tmp_path, archived_snapshots)
+    from_store = export_track_record(store, synthetic_matches, ARCHIVE_SEASON, tmp_path / "loja", ARCHIVE_NOW)
+    from_archive = export_track_record_from_archive(
+        archive, synthetic_matches, ARCHIVE_SEASON, tmp_path / "arquivo", ARCHIVE_NOW
+    )
+    assert from_store is not None and from_archive is not None
+    assert from_archive.read_bytes() == from_store.read_bytes()
+
+
+def test_late_snapshot_falls_back_to_the_previous_one_in_both_readers(
+    tmp_path: Path, archived_snapshots: list[PredictionSnapshot], synthetic_matches: pd.DataFrame
+) -> None:
+    schedule = {
+        item.round_number: item
+        for item in round_schedules(synthetic_matches[synthetic_matches["season"] == ARCHIVE_SEASON])
+    }[28]
+    late = archived_snapshots[1].model_copy(update={"generated_at": schedule.first_kickoff.astimezone(UTC).isoformat()})
+    snapshots = [archived_snapshots[0], late, *archived_snapshots[2:]]
+    from_store, from_archive = _both(tmp_path, snapshots, synthetic_matches)
+    round_28 = next(entry for entry in from_archive["rounds"] if entry["round"] == 28)
+    assert from_archive == from_store and round_28["reference_date"] == archived_snapshots[0].reference_date
+
+
+def test_parity_holds_with_offsets_other_than_utc(
+    tmp_path: Path, archived_snapshots: list[PredictionSnapshot], synthetic_matches: pd.DataFrame
+) -> None:
+    brasilia = timezone(timedelta(hours=-3))
+    shifted = [
+        snapshot.model_copy(
+            update={"generated_at": datetime.fromisoformat(snapshot.generated_at).astimezone(brasilia).isoformat()}
+        )
+        for snapshot in archived_snapshots
+    ]
+    from_store, from_archive = _both(tmp_path, shifted, synthetic_matches)
+    assert from_archive == from_store
+
+
+def test_parity_holds_when_two_recordings_compete_for_a_round(
+    tmp_path: Path, archived_snapshots: list[PredictionSnapshot], synthetic_matches: pd.DataFrame
+) -> None:
+    later = archived_snapshots[0].model_copy(
+        update={
+            "generated_at": (
+                datetime.fromisoformat(archived_snapshots[0].generated_at) + timedelta(hours=3)
+            ).isoformat()
+        }
+    )
+    snapshots = [archived_snapshots[0], later, *archived_snapshots[1:]]
+    rounds = (ARCHIVE_ROUNDS[0], ARCHIVE_ROUNDS[0], *ARCHIVE_ROUNDS[1:])
+    from_store, from_archive = _both(tmp_path, snapshots, synthetic_matches, round_numbers=rounds)
+    assert from_archive == from_store
+
+
+def test_empty_archive_gives_no_document(tmp_path: Path, synthetic_matches: pd.DataFrame) -> None:
+    candidates = load_archive_candidates(ProspectiveArchive(tmp_path), ARCHIVE_SEASON)
+    assert build_track_record(candidates, synthetic_matches, ARCHIVE_SEASON, ARCHIVE_NOW) is None
+
+
+def test_archive_reader_skips_shadow_recordings(tmp_path: Path, archived_snapshots: list[PredictionSnapshot]) -> None:
+    archive = ProspectiveArchive(tmp_path)
+    snapshot = archived_snapshots[0]
+    archive.record(
+        {ARCHIVE_SNAPSHOT_FILE: snapshot_bytes(snapshot)},
+        competition=ARCHIVE_COMPETITION,
+        season=ARCHIVE_SEASON,
+        round_number=ARCHIVE_ROUNDS[0],
+        reference_date=date.fromisoformat(snapshot.reference_date),
+        generated_at=datetime.fromisoformat(snapshot.generated_at),
+        model_version="m+shadow-s0",
+        data_version="synthetic",
+        seed=1,
+        model_role="shadow",
+    )
+    assert load_archive_candidates(archive, ARCHIVE_SEASON) == []
+
+
+def test_archive_candidate_disagreeing_with_its_manifest_is_refused(
+    tmp_path: Path, archived_snapshots: list[PredictionSnapshot]
+) -> None:
+    archive = ProspectiveArchive(tmp_path)
+    snapshot = archived_snapshots[0]
+    archive.record(
+        {ARCHIVE_SNAPSHOT_FILE: snapshot_bytes(snapshot)},
+        competition=ARCHIVE_COMPETITION,
+        season=ARCHIVE_SEASON,
+        round_number=1,
+        reference_date=date.fromisoformat(snapshot.reference_date) - timedelta(days=1),
+        generated_at=datetime.fromisoformat(snapshot.generated_at),
+        model_version="m",
+        data_version="synthetic",
+        seed=1,
+    )
+    with pytest.raises(TrackRecordError, match="discordam"):
+        load_archive_candidates(archive, ARCHIVE_SEASON)
+
+
+def test_archive_recording_without_the_snapshot_file_is_refused(tmp_path: Path) -> None:
+    archive = ProspectiveArchive(tmp_path)
+    archive.record(
+        {"outro.json": b"{}"},
+        competition=ARCHIVE_COMPETITION,
+        season=ARCHIVE_SEASON,
+        round_number=1,
+        reference_date=date(2032, 4, 1),
+        generated_at=datetime(2032, 4, 1, 12, tzinfo=UTC),
+        model_version="m",
+        data_version="synthetic",
+        seed=1,
+    )
+    with pytest.raises(TrackRecordError, match=r"predictions\.json"):
+        load_archive_candidates(archive, ARCHIVE_SEASON)
+
+
+def test_tampered_archive_snapshot_is_refused(
+    tmp_path: Path, archived_snapshots: list[PredictionSnapshot], synthetic_matches: pd.DataFrame
+) -> None:
+    _, archive = _sources(tmp_path, archived_snapshots)
+    next(archive.root.rglob(ARCHIVE_SNAPSHOT_FILE)).write_bytes(b"{}")
+    with pytest.raises(ArchiveIntegrityError):
+        load_archive_candidates(archive, ARCHIVE_SEASON)
+
+
+def test_sqlite_reader_still_accepts_naive_timestamps_as_utc() -> None:
+    naive = _candidate(generated_at="2099-03-06T12:00:00")
+    assert naive.generated_at == datetime(2099, 3, 6, 12, tzinfo=UTC)
+
+
+def test_frozen_snapshot_exposes_the_reconstruction_flag() -> None:
+    assert (_candidate(reconstructed=None).reconstructed, _candidate().reconstructed) == (None, False)

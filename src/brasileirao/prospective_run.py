@@ -30,7 +30,7 @@ from brasileirao.competition_rules.season_rules import SeasonRules
 from brasileirao.config import PATHS
 from brasileirao.data_pipeline.clubs import ClubRegistry
 from brasileirao.data_pipeline.team_shots import TeamShotData
-from brasileirao.exports.track_record import RoundSchedule, round_schedules
+from brasileirao.exports.round_eligibility import RoundSchedule, round_schedules
 from brasileirao.pipeline import ModelConfig, build_snapshot
 from brasileirao.storage.prospective_archive import ArchivedSnapshot, ArchiveExistsError, ProspectiveArchive
 from brasileirao.storage.schema import DataInfo, PredictionSnapshot
