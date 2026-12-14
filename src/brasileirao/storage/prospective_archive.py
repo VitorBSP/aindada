@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import time
 import uuid
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
@@ -59,7 +60,16 @@ class ArchiveExistsError(ProspectiveArchiveError, FileExistsError):
 
 
 class ArchiveEmptyDirectoryError(ArchiveExistsError):
-    """O caminho da gravação existe como pasta vazia (resto de interrupção ou criação manual); não é reaproveitado."""
+    """O caminho da gravação existe como pasta vazia; não é reaproveitado.
+
+    `in_progress` separa os dois casos: `True` quando outra gravação reservou a pasta e ainda está escrevendo (a pasta
+    temporária dela, `.tmp-<destino>-<uuid>`, existe e foi mexida há menos de `RESERVATION_STALE_AFTER_SECONDS`);
+    `False` quando a pasta ficou esquecida (sem temporária ao lado, ou com temporária antiga de processo que morreu).
+    """
+
+    def __init__(self, message: str, in_progress: bool) -> None:
+        super().__init__(message)
+        self.in_progress = in_progress
 
 
 class ArchiveIntegrityError(ArchiveError):
@@ -241,16 +251,50 @@ def _check_types(document: Mapping[str, Any]) -> None:
             raise ArchiveManifestError(f"{name}: só nomes e SHA-256 em texto")
 
 
-def _exists_error(target: Path, relative: Path) -> ArchiveExistsError:
+RESERVATION_STALE_AFTER_SECONDS = 600
+
+
+def _staging_prefix(target: Path) -> str:
+    """Prefixo da pasta temporária de uma gravação: o nome do destino marca a reserva em andamento."""
+    return f".tmp-{target.name}-"
+
+
+def _active_staging(target: Path, own_staging: Path | None, now: float) -> Path | None:
+    """Pasta temporária de outra gravação para o mesmo destino, mexida há menos de `RESERVATION_STALE_AFTER_SECONDS`."""
+    try:
+        siblings = sorted(target.parent.glob(f"{_staging_prefix(target)}*"))
+    except OSError:
+        return None
+    for sibling in siblings:
+        if own_staging is not None and sibling == own_staging:
+            continue
+        try:
+            age = now - sibling.stat().st_mtime
+        except OSError:
+            continue
+        if age < RESERVATION_STALE_AFTER_SECONDS:
+            return sibling
+    return None
+
+
+def _exists_error(target: Path, relative: Path, own_staging: Path | None = None) -> ArchiveExistsError:
     try:
         empty = target.is_dir() and not any(target.iterdir())
     except OSError:
         empty = False
-    if empty:
+    if not empty:
+        return ArchiveExistsError(f"gravação já existe: {relative}")
+    if _active_staging(target, own_staging, time.time()) is not None:
         return ArchiveEmptyDirectoryError(
-            f"pasta vazia pré-existente no caminho da gravação: {relative} (remova-a à mão se for resto de interrupção)"
+            f"gravação em andamento no mesmo caminho: {relative} (outra gravação reservou a pasta e ainda está "
+            "escrevendo; não remova a pasta)",
+            in_progress=True,
         )
-    return ArchiveExistsError(f"gravação já existe: {relative}")
+    return ArchiveEmptyDirectoryError(
+        f"pasta vazia esquecida no caminho da gravação: {relative} (resto de gravação interrompida ou criação manual; "
+        "remova-a à mão)",
+        in_progress=False,
+    )
 
 
 def _write_new(path: Path, content: bytes) -> None:
@@ -305,7 +349,7 @@ class ProspectiveArchive:
         target = self.root / relative
         if target.exists():
             raise _exists_error(target, relative)
-        staging = target.parent / f".tmp-{uuid.uuid4().hex}"
+        staging = target.parent / f"{_staging_prefix(target)}{uuid.uuid4().hex}"
         claimed = False
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -318,7 +362,7 @@ class ProspectiveArchive:
             try:
                 target.mkdir()
             except FileExistsError:
-                raise _exists_error(target, relative) from None
+                raise _exists_error(target, relative, staging) from None
             claimed = True
             staging.rename(target)
             claimed = False
