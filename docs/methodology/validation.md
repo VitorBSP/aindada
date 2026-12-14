@@ -1103,10 +1103,11 @@ temporada com `summary`; em 2020 entram os 268 jogos do calendário de 2020.
   - 10 não são citados na narração. Isso é compatível com banco ou comissão técnica (inferido, não verificado).
   - 7 caíram no acréscimo e 3 no minuto do apito final (nenhum depois dele). Não há indício de vermelho "pós-apito" no
     sentido de depois do fim registrado.
-- **Filtro determinístico proposto para `espn_red_cards`:** contar um item de
-  `competitions[0].details[]` só se `redCard` for verdadeiro e `athletesInvolved` não estiver vazio; o lado vem de
-  `team.id`. Em `scripts/update_live_scores.py` (`espn_red_cards`), basta acrescentar
-  `and detail.get("athletesInvolved")` à condição. Isso fica fora do escopo desta branch e é decisão do dono.
+- **Filtro determinístico para `espn_red_cards`, adotado pelo dono em 2026-12-14:** só conta um item de
+  `competitions[0].details[]` quando `redCard` é verdadeiro e `athletesInvolved` não está vazio; o lado vem de
+  `team.id`. Implementado em `scripts/update_live_scores.py`, com testes sintéticos em
+  `tests/unit/test_live_model.py` para três casos: vermelho com atleta, vermelho sem atleta e vermelho anulado pelo
+  VAR sem atleta. Só passa a valer em produção quando a migração 0011 e `LIVE_WRITE_RED_CARDS=1` forem aplicadas.
 
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 

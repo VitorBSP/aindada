@@ -162,13 +162,32 @@ def _competition(details: list[dict[str, Any]] | None) -> dict[str, Any]:
     return comp
 
 
+def _red(team: str, athlete: str | None, **extra: Any) -> dict[str, Any]:
+    """Vermelho sintético (synthetic) do `details[]`; `athlete=None` deixa `athletesInvolved` vazio."""
+    involved = [{"id": athlete, "displayName": "Atleta Sintético"}] if athlete else []
+    return {"redCard": True, "team": {"id": team}, "athletesInvolved": involved, **extra}
+
+
 def test_espn_red_cards_counted_by_side() -> None:
     details = [
-        {"redCard": True, "team": {"id": "20"}},
-        {"redCard": False, "yellowCard": True, "team": {"id": "10"}},
-        {"redCard": True, "team": {"id": "20"}},
+        _red("20", "901"),
+        {"redCard": False, "yellowCard": True, "team": {"id": "10"}, "athletesInvolved": [{"id": "902"}]},
+        _red("20", "903"),
     ]
     assert live.espn_red_cards(_competition(details)) == (0, 2)
+
+
+def test_espn_red_card_with_athlete_counts() -> None:
+    assert live.espn_red_cards(_competition([_red("10", "904")])) == (1, 0)
+
+
+def test_espn_red_card_without_athlete_is_ignored() -> None:
+    assert live.espn_red_cards(_competition([_red("10", None)])) == (0, 0)
+
+
+def test_espn_red_card_overturned_by_var_without_athlete_is_ignored() -> None:
+    details = [_red("20", None, clock={"displayValue": "58'"}), {"type": {"text": "VAR Decision: No Red Card"}}]
+    assert live.espn_red_cards(_competition(details)) == (0, 0)
 
 
 def test_espn_without_details_is_unknown() -> None:

@@ -725,6 +725,8 @@ def _resolve_espn_club(competitor: Mapping[str, Any], aliases: Mapping[str, str]
 def espn_red_cards(comp: Mapping[str, Any]) -> tuple[int, int] | None:
     """Expulsões por lado nos `details` do scoreboard da ESPN (`redCard: true`, inclui o segundo amarelo).
 
+    Só conta o vermelho com `athletesInvolved` preenchido: sem atleta, a ESPN registra banco, comissão técnica e
+    vermelho anulado pelo VAR, que não tiram jogador de campo (auditoria H011d, `docs/methodology/validation.md`).
     None quando o jogo não traz `details` (a fonte não informou); (0, 0) quando traz e não há vermelho.
     """
     details = comp.get("details")
@@ -735,7 +737,7 @@ def espn_red_cards(comp: Mapping[str, Any]) -> tuple[int, int] | None:
     }
     counts = {"home": 0, "away": 0}
     for detail in details:
-        if isinstance(detail, Mapping) and detail.get("redCard") is True:
+        if isinstance(detail, Mapping) and detail.get("redCard") is True and detail.get("athletesInvolved"):
             side = sides.get(str((detail.get("team") or {}).get("id")))
             if side in counts:
                 counts[side] += 1
