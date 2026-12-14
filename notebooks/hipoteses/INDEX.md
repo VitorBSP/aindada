@@ -803,3 +803,62 @@ pesquisa não entram nos notebooks (decisão B1).
   - o produto com o avanço do minuto pelo `clockMinute` (até 95), porque a R0 usa o valor do feed;
   - se o feed de produção traz o `+k` em todos os jogos ao vivo;
   - uma suavização da cauda de `E[L − k | L ≥ k]` para acréscimos acima de 10 minutos.
+| H013a | Cobertura de `SHOT`/`SOG` pela soma de atletas e do `commentary[].play` (zona e `fieldPositionX/Y`) da ESPN na Premier League (`eng.1`, 2010-11 a 2026-27) e na LaLiga (`esp.1`, 2012-13 a 2026-27), contra o silver de produção; mais uma sonda do `commentary` da Série A 2015–2017 | [cerebro-operacao#208](https://github.com/VitorBSP/cerebro-operacao/issues/208), [#209](https://github.com/VitorBSP/cerebro-operacao/issues/209) | **APROVADA, com recorte de temporadas (critérios a posteriori, limiares do H004b/H010a)**: SOG apto na Premier League em 2010-11 e 2014-15 a 2025-26 (13 de 16) e na LaLiga em 2012-13 a 2014-15, 2017-18 a 2021-22 e 2023-24 a 2025-26 (11 de 14); `commentary` apto para um H010c de 2014-15 a 2026-27 nas duas ligas; sonda da Série A 2015–2017: sim, 45/45 jogos com finalizações, zona e x/y | [`H013a_cobertura_sog_ligas_europeias.ipynb`](H013a_cobertura_sog_ligas_europeias.ipynb) |
+
+## H013a — Cobertura de SOG e do `commentary` nas ligas europeias e sonda da Série A 2015–2017 (2026-12-14)
+
+- **Pedido:** dono, em 2026-12-14, cards #208 e #209. Branch `feat/h013a-sog-pl-laliga-e-sonda-2015`, a partir de
+  `origin/main` (`6b2e376`). `src/` e `apps/web/` não mudam.
+- **Dados e versões:**
+  - ESPN `site.api.espn.com`, termos `[não lido]`, só pesquisa local. 11.774 requisições, todas HTTP 200 (2 com
+    segunda tentativa por falha passageira, nenhuma recusa), de 2026-12-14T03:31Z a 11:17Z, com 1,2 s entre
+    requisições. O cru fica em `data/raw/espn_shots_leagues/`, fora do Git, com SHA-256 por resposta em
+    `tables/captures_*.csv`.
+  - Antes da coleta não havia nenhum `summary` histórico de `eng.1` ou `esp.1` em cache: os 3.459 do H004/H010a
+    são todos de `bra.1`.
+  - Silver de produção: histórico do openfootball nos commits fixados em `data/reference/league_source_pins.json`
+    (`england@9ee7a0c35180`, `espana@80035a93dd49`), baixado com SHA-256 conferido. São 6.080 jogos da Premier
+    League e 5.320 da LaLiga. A temporada 2026-27 vem em produção do football-data.org, que exige token ausente
+    nesta sessão: ali a cobertura contra o silver fica `n/d`.
+  - Código: `h013a_cobertura_ligas.py` (coleta, casamento e métricas), que reaproveita `parse_team_shots` de
+    `src/` e a extração do `commentary` do H010a.
+- **Mapeamento e casamento:**
+  - 100% dos clubes com `club_id`: 42 nomes da ESPN na Premier League pelo cadastro e 34 na LaLiga, 3 deles por
+    alias local do estudo.
+  - 100% dos jogos do silver casados com a ESPN pelos dois `club_id` e data a até 1 dia.
+  - O calendário da ESPN deixa como `STATUS_SCHEDULED` 5 jogos da LaLiga 2022-23 que têm placar. O `summary` deles
+    vem vazio.
+  - 1 jogo da LaLiga 2014-15 tem placar diferente entre a ESPN e o openfootball. Não arbitrado.
+- **Critérios:** escritos depois de olhar a sonda e 184 jogos da Premier League 2010-11, com os limiares do H004b
+  e do H010a, e registrados no notebook antes das tabelas. As colunas de auditoria pelo `SOG` do time no boxscore
+  foram acrescentadas a posteriori e não entram no veredito.
+- **Resultado (a), (b) e (c):**
+  - (a) Cobertura de `SHOT` e `SOG` pela soma de atletas: 100% do silver em 26 das 30 temporadas. Ficam abaixo a
+    Premier League 2011-12 (54,47%: 173 `summary` sem nenhuma estatística), a Premier League 2014-15 e a LaLiga
+    2017-18 (99,74%) e a LaLiga 2022-23 (98,68%).
+  - (b) Gol acima do `SOG`: 4 jogos em 11.530, um em cada uma destas temporadas: Premier League 2012-13 e 2013-14,
+    LaLiga 2015-16 e 2016-17. Nos quatro, o `SOG` do time cobre o placar. `SOG` acima de `SHOT`: zero.
+  - (c) `commentary`:
+    - na Premier League, sem finalizações em 2010-11 e 2011-12;
+    - em 2012-13 e 2013-14, nas duas ligas, a zona aparece em 59% a 77% das finalizações e o gol bate com o
+      placar em 55% a 90% dos jogos;
+    - de 2014-15 em diante, nas duas ligas: 98% a 100% dos jogos com finalizações, zona em ≥ 99,5% e x/y em ≥ 95,6%
+      das finalizações, `commentary ÷ SHOT` de 0,955 a 1,000 e gols iguais ao placar em ≥ 98,1% dos jogos;
+    - escala 0–1 até 2025-26 e 0–100 em 2026-27, como na Série A do H010a.
+  - Sonda da Série A (15 jogos encerrados por temporada; 2016 do cache do H004, 2015 e 2017 coletados): 45/45 com
+    `commentary[].play` com finalizações (mediana de 22 a 27 por jogo), zona em ≥ 95% e x/y em 100% (escala 0–1);
+    `SHOT`/`SOG` em 45/45; gols do `commentary` iguais ao placar em 45/45.
+- **Veredito:** **APROVADA, com recorte de temporadas** (tabela no notebook).
+- **Achado a posteriori, para o Agente 02:** em 2020-21 a 2024-25, nas duas ligas, o `SOG` da soma de atletas
+  difere do `SOG` do time em 21% a 63% dos jogos (entre os que têm o do time), na maioria para menos. Antes de usar
+  o `SOG (3, 8)` do ADR-0022 nas ligas, é preciso decidir qual leitura vale nessas temporadas.
+- **O que assumi:**
+  - que o placar do openfootball fixado é o oficial;
+  - que "Deportivo" na ESPN é o Deportivo La Coruña: o Alavés tem nome próprio, e as temporadas e todos os jogos
+    casam com o silver;
+  - que 15 jogos por temporada bastam como sonda: é amostra, não cobertura.
+- **O que não chequei:**
+  - a temporada 2026-27 contra o silver (sem token do football-data.org);
+  - qual `SOG` está certo quando atletas e time divergem;
+  - se a Série A 2015–2017 inteira tem a mesma cobertura da amostra;
+  - a Série A antes de 2015.
