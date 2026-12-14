@@ -68,7 +68,8 @@ def load_lengths(games_table: Path, raw: Path) -> pd.DataFrame:
     games = pd.read_parquet(games_table)
     rows = []
     for game in games[games["has_summary"].astype(bool)].itertuples(index=False):
-        first, second = stoppage_lengths(json.loads((raw / f"summary_{game.event_id}.json").read_text(encoding="utf-8")))
+        summary = json.loads((raw / f"summary_{game.event_id}.json").read_text(encoding="utf-8"))
+        first, second = stoppage_lengths(summary)
         rows.append({"match_id": game.match_key, "season": int(game.season), "L1": first, "L2": second})
     return pd.DataFrame(rows).set_index("match_id")
 
@@ -409,7 +410,9 @@ def main(output: Path = HERE / "h011d_resultados.json") -> dict[str, Any]:
         for label, seasons in (("teste_2022_2025", TEST), ("amostra_2026", S2026))
     }
     other = next(v for v in CANDIDATES if v != chosen)
-    informative = {f"{other}_teste_{name}": paired(losses, other, TEST, selection) for name, selection in blocks.items()}
+    informative = {
+        f"{other}_teste_{name}": paired(losses, other, TEST, selection) for name, selection in blocks.items()
+    }
     result, checks = verdict(compared["teste_2022_2025"]["global"], compared["teste_2022_2025"]["minuto_90"],
                              compared["amostra_2026"]["global"])
     item = fitted[2026]
