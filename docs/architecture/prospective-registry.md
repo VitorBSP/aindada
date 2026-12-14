@@ -2,8 +2,11 @@
 
 - Decisão: [ADR-0018](../decisions/ADR-0018-registro-prospectivo-e-modelo-sombra.md), pendência 2 (Agente 04).
 - Código: `src/brasileirao/storage/prospective_archive.py`; testes: `tests/unit/test_prospective_archive.py`.
-- Consumidor futuro: `src/brasileirao/exports/track_record.py`. Ele usa as mesmas 3 regras de elegibilidade e hoje
-  ainda lê a loja SQLite.
+- Regra de elegibilidade: `src/brasileirao/exports/round_eligibility.py`, fonte única usada pelo registro e pelo
+  `track_record` (card [cerebro-operacao#185](https://github.com/VitorBSP/cerebro-operacao/issues/185), 2026-12-14).
+- Consumidor: `src/brasileirao/exports/track_record.py`. O padrão continua sendo ler a loja SQLite
+  (`export_track_record`); a leitura deste registro existe como alternativa (`export_track_record_from_archive`), e
+  as duas dão o mesmo documento (testes de paridade em `tests/unit/test_track_record.py`).
 - Fora deste passo (pendência 3, Agente 07, depende do dono): o repositório privado, o token restrito, o passo no
   `publish-site.yml` e o ensaio. A biblioteca grava em qualquer pasta local; quem a liga ao repositório privado é o
   workflow.
@@ -61,35 +64,62 @@ Nomes de arquivo aceitos: letras, dígitos, `.`, `_` e `-`, sem pasta, sem come�
 model_version=…, data_version=…, seed=…, **opcionais)`:
 
 1. calcula o SHA-256 de cada arquivo e valida o manifesto;
-2. se a pasta final já existe, levanta `ArchiveExistsError`, mesmo que o conteúdo seja idêntico;
+2. se a pasta final já existe, levanta `ArchiveExistsError`, mesmo que o conteúdo seja idêntico. Se ela existe
+   **vazia**, levanta `ArchiveEmptyDirectoryError` (subclasse de `ArchiveExistsError`), que pede a remoção manual;
 3. escreve arquivos e manifesto numa pasta temporária irmã (`.tmp-<uuid>`), com `fsync`;
-4. confere de novo se a pasta final existe e renomeia a temporária para a final (`rename` atômico no mesmo sistema de
-   arquivos);
-5. em qualquer falha, apaga a temporária. Uma gravação nunca fica pela metade.
+4. reserva o caminho final com `mkdir` exclusivo, que falha se qualquer coisa já estiver lá, inclusive uma pasta
+   vazia criada depois do passo 2. Depois renomeia a temporária sobre a reserva vazia, que é dela (`rename` atômico no
+   mesmo sistema de arquivos);
+5. em qualquer falha, apaga a temporária e a reserva vazia. Uma gravação nunca fica pela metade. Se o processo morrer
+   entre a reserva e a troca, sobra uma pasta vazia: o leitor a ignora e uma nova gravação no mesmo caminho a
+   recusa com `ArchiveEmptyDirectoryError`.
 
 Correção não sobrescreve: vira gravação nova com `supersedes` apontando para a anterior (ADR-0018).
 
 ## Leitura e elegibilidade por rodada
 
-- `ProspectiveArchive.entries(competition, season, model_role="published")` lê os manifestos da temporada. Ignora
-  pastas `.tmp-*`, confere se o manifesto está no caminho que ele mesmo descreve e recalcula o SHA-256 de cada
-  arquivo. Divergência ou arquivo faltando levanta `ArchiveIntegrityError`.
-- `eligible_by_round(entries, schedules)` aplica as 3 regras do `track_record` a cada rodada (`RoundSchedule` de
-  `round_schedules`):
-  1. `reconstructed` é `false`;
+- `ProspectiveArchive.entries(competition, season, model_role="published")` lê os manifestos da temporada.
+  - Ignora pastas `.tmp-*` e pastas de gravação vazias.
+  - Confere se o manifesto está no caminho que ele mesmo descreve e recalcula o SHA-256 de cada arquivo.
+  - Divergência, arquivo faltando ou pasta de gravação com arquivos e sem manifesto levantam `ArchiveIntegrityError`.
+- A elegibilidade fica em `round_eligibility.py`, não neste módulo. `is_eligible` e `eligible_by_round` (importáveis
+  daqui) e o `frozen_for_round` do `track_record` são a mesma função. As 3 regras, todas estritas:
+  1. `reconstructed` é `false` (desconhecido fica de fora);
   2. `reference_date` é anterior ao dia do primeiro jogo da rodada;
-  3. `generated_at` é anterior ao primeiro pontapé inicial da rodada.
+  3. `generated_at` é anterior ao primeiro pontapé inicial da rodada. A comparação é entre instantes, em qualquer
+     fuso: `2099-03-07T19:00-03:00` e `2099-03-07T22:00Z` são o mesmo instante, e gravar exatamente nele não vale.
+     Instante sem fuso levanta `EligibilityError` em vez de ser interpretado. O registro exige fuso na gravação; a
+     loja SQLite continua tratando `generated_at` sem fuso como UTC (snapshots antigos), antes de chegar à regra.
 
-  Vale a última gravação elegível (maior `reference_date`, depois maior `generated_at`), como em `frozen_for_round`.
-  O teste `test_reader_matches_the_track_record_choice` confere que as duas escolhas coincidem.
+  Vale a última gravação elegível: maior `reference_date`, depois maior `generated_at`. Pontapé desconhecido conta
+  como a meia-noite do dia do jogo em Brasília, a hipótese mais estrita.
+- Os testes `test_changing_the_single_rule_changes_both_readers` e `test_reader_matches_the_track_record_choice`
+  conferem que as duas escolhas não podem divergir.
 - A rodada do manifesto é informativa; a escolha segue as datas, como no `track_record`. Assim, uma gravação feita
   para a rodada 7 que chegou atrasada pode valer para a rodada 8.
 
+## Erros
+
+Tudo o que o registro levanta herda de `ProspectiveArchiveError`. Os nomes antigos continuam valendo, então quem já
+captura `ArchiveError` ou `ArchiveExistsError` não muda.
+
+| Erro | Também é | Quando |
+|---|---|---|
+| `ArchiveError` | `ValueError` | manifesto que quebraria o contrato na gravação (nome de arquivo, papel, fuso, `reconstructed`) |
+| `ArchiveManifestError` | `ArchiveError` | manifesto lido que não é JSON, não é objeto, tem campo faltando, sobrando ou de tipo errado, data inválida, sem fuso ou `schema_version` desconhecido; a mensagem cita o arquivo |
+| `ArchiveIntegrityError` | `ArchiveError` | SHA-256 divergente, arquivo faltando, pasta de gravação com arquivos e sem manifesto |
+| `ArchiveExistsError` | `FileExistsError` | o caminho da gravação já existe |
+| `ArchiveEmptyDirectoryError` | `ArchiveExistsError` | o caminho existe como pasta vazia (resto de interrupção ou criação manual) |
+| `ArchiveIOError` | `OSError` e `ArchiveError` | falha de disco ou de permissão ao gravar ou ler; `errno` preservado e a exceção original em `__cause__` |
+
+O `track_record`, ao ler do registro, levanta `TrackRecordError` quando a gravação não tem `predictions.json` ou
+quando o snapshot discorda do manifesto em temporada ou `reference_date`.
+
 ## Limites conhecidos
 
-- O `rename` não recusa uma pasta final vazia criada entre a conferência e a troca. Isso só acontece por
-  interferência manual, porque uma gravação nunca deixa pasta vazia.
 - A biblioteca não guarda histórico do Git nem assina os arquivos. A imutabilidade contra exclusão depende do
   repositório privado e das regras de branch (pendência 3).
-- O `track_record` ainda lê os snapshots da loja SQLite. Trocar a fonte para este registro é uma mudança posterior,
-  fora deste passo.
+- O `track_record` publicado ainda lê a loja SQLite. Ligar o `export_track_record_from_archive` ao `publish-site.yml`
+  depende da pendência 3 (repositório privado) e da decisão do Agente 00.
+- A reserva com `mkdir` exclusivo vale para um sistema de arquivos local. Em pasta de rede sem semântica POSIX, a
+  garantia não foi testada.
