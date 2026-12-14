@@ -794,3 +794,14 @@ def test_red_cards_not_written_without_the_flag(tmp_path: Path) -> None:
 def test_red_cards_written_with_the_flag(tmp_path: Path) -> None:
     writes, _ = _espn_watch((200, _espn_with_red_card()), tmp_path, {"LIVE_WRITE_RED_CARDS": "1"})
     assert (writes[0]["home_red_cards"], writes[0]["away_red_cards"]) == (1, 0)
+
+
+def test_added_minute_not_written_without_the_flag(tmp_path: Path) -> None:
+    writes, _ = _espn_watch((200, _espn_payload("in", "STATUS_IN_PROGRESS", "90'+3'", 2, 1)), tmp_path)
+    assert "added_minute" not in writes[0]
+
+
+def test_added_minute_written_with_the_flag(tmp_path: Path) -> None:
+    payload = _espn_payload("in", "STATUS_IN_PROGRESS", "90'+3'", 2, 1)
+    writes, _ = _espn_watch((200, payload), tmp_path, {"LIVE_WRITE_ADDED_MINUTE": "1"})
+    assert (writes[0]["minute"], writes[0]["added_minute"]) == (90, 3)

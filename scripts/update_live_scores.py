@@ -47,6 +47,9 @@ MATCH_ID = re.compile(r"^(\d{4})-[a-z0-9-]+$")
 SCORE = re.compile(r"^\s*(\d{1,2})\s*[-x×:]\s*(\d{1,2})\s*$", re.IGNORECASE)
 MAX_GOALS = 30
 MAX_MINUTE = 130
+# Acréscimo (H011d): a coluna `added_minute` da migração 0012 aceita 0–15; acima disso grava 15.
+MAX_ADDED_MINUTE = 15
+ESPN_CLOCK = re.compile(r"^(\d{1,3})'?(?:\s*\+\s*(\d{1,2})'?)?$")
 MAX_ROUND = 38
 HALF_TIME_MINUTE = 45
 BRASILIA_OFFSET = timezone(timedelta(hours=-3))
@@ -131,6 +134,9 @@ class LiveScore:
     # Expulsões por lado (H011, migração 0011). Opcionais: None = a fonte não informou; a página conta como 0.
     home_red_cards: int | None = None
     away_red_cards: int | None = None
+    # Acréscimo do relógio da ESPN (H011d, migração 0012): o k de `90'+k'` e `45'+k'`, 0 fora do acréscimo, até
+    # MAX_ADDED_MINUTE. None = a fonte não informou (football-data, intervalo, gravação desligada).
+    added_minute: int | None = None
 
     @property
     def season(self) -> int:
@@ -155,6 +161,9 @@ class LiveScore:
         if self.home_red_cards is not None and self.away_red_cards is not None:
             row["home_red_cards"] = self.home_red_cards
             row["away_red_cards"] = self.away_red_cards
+        # Só com valor: sem acréscimo lido (ou com a gravação desligada) a linha fica igual à de antes da 0012.
+        if self.added_minute is not None:
+            row["added_minute"] = self.added_minute
         return row
 
 
@@ -532,7 +541,13 @@ class ScoreStabilizer:
             and previous.minute
             and reading.minute
         ):
-            reading = replace(reading, minute=max(previous.minute, reading.minute))
+            minute = max(previous.minute, reading.minute)
+            added = reading.added_minute
+            if minute != reading.minute:
+                added = previous.added_minute
+            elif previous.minute == minute and previous.added_minute is not None and added is not None:
+                added = max(previous.added_minute, added)
+            reading = replace(reading, minute=minute, added_minute=added)
         self._pending.pop(reading.match_id, None)
         self._pending_goals.pop(reading.match_id, None)
         self.accepted[reading.match_id] = reading
@@ -676,6 +691,15 @@ def _espn_minute(status_obj: Mapping[str, Any], kickoff_raw: str | None, now: da
     return 1
 
 
+def espn_added_minute(status_obj: Mapping[str, Any]) -> int | None:
+    """O k do relógio da ESPN (`90'+3'` → 3; `67'` → 0), limitado a MAX_ADDED_MINUTE; None sem relógio legível."""
+    clock_text = str(status_obj.get("displayClock") or "").strip()
+    match = ESPN_CLOCK.match(clock_text)
+    if not match:
+        return None
+    return min(int(match.group(2) or 0), MAX_ADDED_MINUTE)
+
+
 def fetch_espn(
     competition: str,
     send: Sender = urllib_sender,
@@ -779,8 +803,10 @@ def espn_scores(
         home_id, home_name = _resolve_espn_club(home_comp, aliases)
         away_id, away_name = _resolve_espn_club(away_comp, aliases)
         kickoff_raw = str(event.get("date") or "") or None
+        added: int | None = None
         if status == "live":
             minute: int | None = _espn_minute(status_obj, kickoff_raw, now)
+            added = espn_added_minute(status_obj)
         elif status == "ht":
             minute = HALF_TIME_MINUTE
         else:
@@ -803,6 +829,7 @@ def espn_scores(
                 competition=competition,
                 home_red_cards=reds[0] if reds else None,
                 away_red_cards=reds[1] if reds else None,
+                added_minute=added,
             )
         )
     return scores, notes
@@ -1135,6 +1162,8 @@ def watch(
     # Expulsões (H011) só vão ao banco depois da migração 0011: LIVE_WRITE_RED_CARDS=1. Sem a variável, a linha gravada
     # é a mesma de antes (sem as colunas novas), então o monitor funciona com ou sem a migração aplicada.
     write_red_cards = environ.get("LIVE_WRITE_RED_CARDS") == "1"
+    # Acréscimo (H011d) só vai ao banco depois da migração 0012: LIVE_WRITE_ADDED_MINUTE=1, no mesmo padrão.
+    write_added_minute = environ.get("LIVE_WRITE_ADDED_MINUTE") == "1"
     shadow_espn = (
         bool(getattr(arguments, "shadow_espn", False) or environ.get("ESPN_SHADOW") == "1") and not espn_primary
     )
@@ -1229,6 +1258,8 @@ def watch(
                     fd_scores = [replace(score, source="espn") for score in fd_scores]
                     if not write_red_cards:
                         fd_scores = [replace(score, home_red_cards=None, away_red_cards=None) for score in fd_scores]
+                    if not write_added_minute:
+                        fd_scores = [replace(score, added_minute=None) for score in fd_scores]
                     from_espn = True
                     for note in espn_notes:
                         if note not in seen_notes:

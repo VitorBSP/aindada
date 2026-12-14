@@ -101,6 +101,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           # Expulsões (H011) só com a migração 0011 aplicada e a variável do repositório = 1.
           LIVE_WRITE_RED_CARDS: ${{ vars.LIVE_WRITE_RED_CARDS }}
+          # Acréscimo (H011d) só com a migração 0012 aplicada e a variável do repositório = 1.
+          LIVE_WRITE_ADDED_MINUTE: ${{ vars.LIVE_WRITE_ADDED_MINUTE }}
           PYTHONUTF8: "1"
         run: |
           [[ "$COMPETITION_INPUT" =~ ^(BSA|PL|PD|SA|BL1|FL1|CL)$ ]] || { echo "competition inválida"; exit 1; }
