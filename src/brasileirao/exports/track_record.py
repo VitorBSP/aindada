@@ -21,24 +21,26 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
-from zoneinfo import ZoneInfo
+from typing import Any, Protocol, TypeVar
 
 import numpy as np
 import pandas as pd
 
 from brasileirao.contracts import MatchStatus
+from brasileirao.exports.round_eligibility import Recording, RoundSchedule, latest_eligible, round_schedules
 from brasileirao.logging_utils import get_logger
 from brasileirao.prediction.metrics import brier_score, log_loss, outcome_index
+from brasileirao.storage.prospective_archive import ProspectiveArchive
 from brasileirao.storage.schema import PredictionSnapshot
 from brasileirao.storage.snapshots import SnapshotRecord, SnapshotStore
 
 LOGGER = get_logger(__name__)
 SCHEMA_VERSION = "1.1"
 TRACK_RECORD_PATH = Path("api/models/track-record.json")
-BRASILIA = ZoneInfo("America/Sao_Paulo")
+ARCHIVE_COMPETITION = "serie-a"
+ARCHIVE_SNAPSHOT_FILE = "predictions.json"
 
 
 class TrackRecordError(ValueError):
@@ -61,54 +63,38 @@ class FrozenSnapshot:
     def reference_date(self) -> date:
         return date.fromisoformat(self.record.reference_date)
 
+    @property
+    def reconstructed(self) -> bool | None:
+        return self.record.reconstructed
+
 
 @dataclass(frozen=True)
-class RoundSchedule:
-    round_number: int
-    first_day: date
-    first_kickoff: datetime
-    match_ids: tuple[str, ...]
+class ArchivedCandidate:
+    """Snapshot lido do registro prospectivo (ADR-0018): datas e marca de reconstrução vêm do manifesto."""
+
+    snapshot: PredictionSnapshot
+    reference_date: date
+    generated_at: datetime
+    reconstructed: bool | None
+    source: str
 
 
-def _kickoff(row: Any) -> datetime:
-    """Pontapé inicial com fuso; sem horário, o começo do dia do jogo em Brasília (regra mais estrita)."""
-    raw = getattr(row, "kickoff_utc", None)
-    if isinstance(raw, str) and raw:
-        moment = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
-    day = pd.Timestamp(row.match_date).date()
-    return datetime.combine(day, time.min, tzinfo=BRASILIA)
+class TrackRecordCandidate(Recording, Protocol):
+    """Candidato a previsão congelada: as 3 regras de `round_eligibility` mais o snapshot."""
+
+    @property
+    def snapshot(self) -> PredictionSnapshot: ...
 
 
-def round_schedules(season_matches: pd.DataFrame) -> list[RoundSchedule]:
-    """Rodadas da temporada com o dia e o instante do primeiro jogo (pela base atual, com remarcações)."""
-    schedules: list[RoundSchedule] = []
-    rounds = season_matches.dropna(subset=["round"])
-    for round_value, round_matches in rounds.groupby("round", sort=True):
-        kickoffs = [_kickoff(row) for row in round_matches.itertuples(index=False)]
-        schedules.append(
-            RoundSchedule(
-                round_number=int(str(round_value)),
-                first_day=min(pd.Timestamp(value).date() for value in round_matches["match_date"]),
-                first_kickoff=min(kickoffs),
-                match_ids=tuple(str(match_id) for match_id in round_matches["match_id"]),
-            )
-        )
-    return schedules
+CandidateT = TypeVar("CandidateT", bound=TrackRecordCandidate)
 
 
-def frozen_for_round(candidates: Sequence[FrozenSnapshot], schedule: RoundSchedule) -> FrozenSnapshot | None:
-    """Último snapshot não reconstruído, com data de referência e gravação anteriores ao início da rodada."""
-    eligible = [
-        candidate
-        for candidate in candidates
-        if candidate.record.reconstructed is False
-        and candidate.reference_date < schedule.first_day
-        and candidate.generated_at < schedule.first_kickoff
-    ]
-    if not eligible:
-        return None
-    return max(eligible, key=lambda candidate: (candidate.reference_date, candidate.generated_at))
+def frozen_for_round(candidates: Sequence[CandidateT], schedule: RoundSchedule) -> CandidateT | None:
+    """Último snapshot não reconstruído, com data de referência e gravação anteriores ao início da rodada.
+
+    As regras ficam em `round_eligibility` (fonte única, a mesma do `ProspectiveArchive`).
+    """
+    return latest_eligible(candidates, schedule)
 
 
 def baseline_frequencies(matches_data: pd.DataFrame, training_seasons: Iterable[int]) -> np.ndarray | None:
@@ -148,7 +134,7 @@ def _hit_rate(probabilities: np.ndarray, outcomes: np.ndarray) -> float:
 
 
 def round_entry(
-    schedule: RoundSchedule, frozen: FrozenSnapshot, season_matches: pd.DataFrame, matches_data: pd.DataFrame
+    schedule: RoundSchedule, frozen: TrackRecordCandidate, season_matches: pd.DataFrame, matches_data: pd.DataFrame
 ) -> dict[str, Any] | None:
     """Métricas da rodada com as probabilidades congeladas; `None` se nenhum jogo da rodada foi avaliado."""
     round_matches = season_matches[season_matches["match_id"].astype(str).isin(schedule.match_ids)]
@@ -184,7 +170,7 @@ def round_entry(
 
 
 def build_track_record(
-    candidates: Sequence[FrozenSnapshot], matches_data: pd.DataFrame, season: int, generated_at: datetime
+    candidates: Sequence[TrackRecordCandidate], matches_data: pd.DataFrame, season: int, generated_at: datetime
 ) -> dict[str, Any] | None:
     """Documento do contrato, ou `None` quando não há rodada avaliada (nunca um documento com zeros)."""
     if any(candidate.snapshot.season != season for candidate in candidates):
@@ -219,12 +205,50 @@ def load_candidates(store: SnapshotStore, season: int) -> list[FrozenSnapshot]:
     return [FrozenSnapshot(record, store.load(record.snapshot_id)) for record in store.list_records(season)]
 
 
-def export_track_record(
-    store: SnapshotStore, matches_data: pd.DataFrame, season: int, output_dir: Path, now: datetime | None = None
+def load_archive_candidates(
+    archive: ProspectiveArchive, season: int, competition: str = ARCHIVE_COMPETITION, model_role: str = "published"
+) -> list[ArchivedCandidate]:
+    """Snapshots do registro prospectivo, com o SHA-256 conferido; alternativa aditiva à loja SQLite.
+
+    Gravação cujo snapshot discorda do manifesto (temporada ou data de referência) levanta `TrackRecordError`.
+    """
+    candidates: list[ArchivedCandidate] = []
+    for entry in archive.entries(competition, season, model_role):
+        if ARCHIVE_SNAPSHOT_FILE not in entry.manifest.files:
+            raise TrackRecordError(f"gravação sem {ARCHIVE_SNAPSHOT_FILE}: {entry.path}")
+        snapshot = PredictionSnapshot.model_validate_json(entry.read(ARCHIVE_SNAPSHOT_FILE))
+        manifest = entry.manifest
+        if snapshot.season != manifest.season or snapshot.reference_date != manifest.reference_date.isoformat():
+            raise TrackRecordError(f"snapshot e manifesto discordam em {entry.path}")
+        candidates.append(
+            ArchivedCandidate(
+                snapshot=snapshot,
+                reference_date=manifest.reference_date,
+                generated_at=manifest.generated_at,
+                reconstructed=manifest.reconstructed,
+                source=str(manifest.relative_path),
+            )
+        )
+    return candidates
+
+
+def export_track_record_from_archive(
+    archive: ProspectiveArchive,
+    matches_data: pd.DataFrame,
+    season: int,
+    output_dir: Path,
+    now: datetime | None = None,
+    competition: str = ARCHIVE_COMPETITION,
 ) -> Path | None:
-    """Escreve o arquivo quando há rodada avaliada; senão remove um arquivo antigo e devolve `None`."""
+    """Mesmo documento de `export_track_record`, lido do registro prospectivo em vez da loja SQLite."""
+    candidates = load_archive_candidates(archive, season, competition)
+    return _write_document(
+        build_track_record(candidates, matches_data, season, now or datetime.now(tz=UTC)), output_dir, season
+    )
+
+
+def _write_document(document: dict[str, Any] | None, output_dir: Path, season: int) -> Path | None:
     target = output_dir / TRACK_RECORD_PATH
-    document = build_track_record(load_candidates(store, season), matches_data, season, now or datetime.now(tz=UTC))
     if document is None:
         target.unlink(missing_ok=True)
         LOGGER.info("track_record_empty", extra={"season": season})
@@ -232,3 +256,11 @@ def export_track_record(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(document, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return target
+
+
+def export_track_record(
+    store: SnapshotStore, matches_data: pd.DataFrame, season: int, output_dir: Path, now: datetime | None = None
+) -> Path | None:
+    """Escreve o arquivo quando há rodada avaliada; senão remove um arquivo antigo e devolve `None`."""
+    document = build_track_record(load_candidates(store, season), matches_data, season, now or datetime.now(tz=UTC))
+    return _write_document(document, output_dir, season)

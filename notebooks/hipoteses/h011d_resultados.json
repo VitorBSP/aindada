@@ -1,0 +1,585 @@
+{
+ "protocolo": "docs/methodology/validation.md, seção H011d (pré-registro 8c947ae)",
+ "proveniencia": {
+  "code_commit": "d65280c2fe1d8fd86263495b2f64a330da5535c3",
+  "espn_summaries": 3419,
+  "espn_summaries_sha256_concat": "31944ade6c55a0aada7ec833771dfd516413f041185dd9c0d43522f712f79618",
+  "games_table_sha256": "e14ad72096522e091fb522a08812cbc6e38f7c46882a508677609d5d4f19fe0d",
+  "serie_a_gold_sha256": "1163f2d66900466c8f05908fd0484ea79d3c4be211d537425e75b9bb60c5d09f",
+  "seed": 2027
+ },
+ "qualidade": {
+  "jogos": 3419,
+  "utilizaveis": 3389,
+  "utilizaveis_sem_acrescimo_1T": 4,
+  "utilizaveis_sem_acrescimo_2T": 5,
+  "pontos_por_bloco_teste": {
+   "45": 1516,
+   "45+": 7156,
+   "90": 1515,
+   "90+": 10711,
+   "intervalo": 1519,
+   "regular": 133672
+  }
+ },
+ "acrescimos": {
+  "por_temporada": {
+   "2018": {
+    "1T_jogos": 380.0,
+    "1T_media": 3.07,
+    "1T_mediana": 3.0,
+    "1T_p90": 5.0,
+    "2T_jogos": 380.0,
+    "2T_media": 5.03,
+    "2T_mediana": 5.0,
+    "2T_p90": 7.0
+   },
+   "2019": {
+    "1T_jogos": 374.0,
+    "1T_media": 3.72,
+    "1T_mediana": 3.0,
+    "1T_p90": 6.0,
+    "2T_jogos": 374.0,
+    "2T_media": 5.74,
+    "2T_mediana": 5.0,
+    "2T_p90": 8.0
+   },
+   "2020": {
+    "1T_jogos": 380.0,
+    "1T_media": 3.64,
+    "1T_mediana": 3.0,
+    "1T_p90": 6.0,
+    "2T_jogos": 380.0,
+    "2T_media": 6.32,
+    "2T_mediana": 6.0,
+    "2T_p90": 9.0
+   },
+   "2021": {
+    "1T_jogos": 379.0,
+    "1T_media": 3.67,
+    "1T_mediana": 3.0,
+    "1T_p90": 6.0,
+    "2T_jogos": 379.0,
+    "2T_media": 6.31,
+    "2T_mediana": 6.0,
+    "2T_p90": 9.0
+   },
+   "2022": {
+    "1T_jogos": 380.0,
+    "1T_media": 4.02,
+    "1T_mediana": 4.0,
+    "1T_p90": 6.0,
+    "2T_jogos": 380.0,
+    "2T_media": 6.44,
+    "2T_mediana": 6.0,
+    "2T_p90": 9.0
+   },
+   "2023": {
+    "1T_jogos": 380.0,
+    "1T_media": 5.49,
+    "1T_mediana": 5.0,
+    "1T_p90": 8.0,
+    "2T_jogos": 379.0,
+    "2T_media": 7.87,
+    "2T_mediana": 8.0,
+    "2T_p90": 11.0
+   },
+   "2024": {
+    "1T_jogos": 377.0,
+    "1T_media": 4.88,
+    "1T_mediana": 5.0,
+    "1T_p90": 8.0,
+    "2T_jogos": 377.0,
+    "2T_media": 7.22,
+    "2T_mediana": 7.0,
+    "2T_p90": 10.0
+   },
+   "2025": {
+    "1T_jogos": 380.0,
+    "1T_media": 4.49,
+    "1T_mediana": 4.0,
+    "1T_p90": 7.0,
+    "2T_jogos": 380.0,
+    "2T_media": 6.76,
+    "2T_mediana": 7.0,
+    "2T_p90": 10.0
+   },
+   "2026": {
+    "1T_jogos": 380.0,
+    "1T_media": 5.18,
+    "1T_mediana": 5.0,
+    "1T_p90": 8.0,
+    "2T_jogos": 380.0,
+    "2T_media": 7.48,
+    "2T_mediana": 7.0,
+    "2T_p90": 10.0
+   }
+  }
+ },
+ "sanidades": {
+  "treino_sem_futuro": 0.0,
+  "estado_sem_futuro": 0.0,
+  "minutos_1_89_e_intervalo_iguais_a_R0": 0.0
+ },
+ "validacao_2019_2021": {
+  "R0": {
+   "ll_1x2": 0.7605618455357079,
+   "ll_score": 1.879987554179182
+  },
+  "D1": {
+   "ll_1x2": 0.7603671242089439,
+   "ll_score": 1.878424628214238
+  },
+  "D2": {
+   "ll_1x2": 0.7602792895020715,
+   "ll_score": 1.8784001856272285
+  }
+ },
+ "escolhida": "D2",
+ "escolhida_vs_R0": {
+  "teste_2022_2025": {
+   "global": {
+    "n_jogos": 1519.0,
+    "ll_1x2_R0": 0.7494164316382391,
+    "ll_1x2_D2": 0.7486751431484601,
+    "ll_1x2_delta": -0.000741288489778972,
+    "ll_1x2_ci_low": -0.0013327113104194223,
+    "ll_1x2_ci_high": -0.00013252211959611295,
+    "ll_score_R0": 1.8894466600317952,
+    "ll_score_D2": 1.8869712286785703,
+    "ll_score_delta": -0.0024754313532245388,
+    "ll_score_ci_low": -0.0032058462385883926,
+    "ll_score_ci_high": -0.0017015088172587624
+   },
+   "45": {
+    "n_jogos": 1516.0,
+    "ll_1x2_R0": 0.8630349086294719,
+    "ll_1x2_D2": 0.8610609986631694,
+    "ll_1x2_delta": -0.0019739099663024433,
+    "ll_1x2_ci_low": -0.003459092773166263,
+    "ll_1x2_ci_high": -0.0005023694142696785,
+    "ll_score_R0": 2.1786582665234513,
+    "ll_score_D2": 2.1750884469889664,
+    "ll_score_delta": -0.0035698195344846875,
+    "ll_score_ci_low": -0.007272792439246622,
+    "ll_score_ci_high": 0.00020308362331712267
+   },
+   "45+": {
+    "n_jogos": 1515.0,
+    "ll_1x2_R0": 0.845001535183446,
+    "ll_1x2_D2": 0.8442607230677327,
+    "ll_1x2_delta": -0.0007408121157132821,
+    "ll_1x2_ci_low": -0.001458782865546308,
+    "ll_1x2_ci_high": -3.440718272034877e-05,
+    "ll_score_R0": 2.1234718935439987,
+    "ll_score_D2": 2.122928789777491,
+    "ll_score_delta": -0.0005431037665081607,
+    "ll_score_ci_low": -0.00237272280343816,
+    "ll_score_ci_high": 0.0012896045941104375
+   },
+   "90": {
+    "n_jogos": 1515.0,
+    "ll_1x2_R0": 0.30163295839224097,
+    "ll_1x2_D2": 0.30142782251498185,
+    "ll_1x2_delta": -0.0002051358772590559,
+    "ll_1x2_ci_low": -0.0004852635903601169,
+    "ll_1x2_ci_high": 6.137955892117633e-05,
+    "ll_score_R0": 0.6422265771432146,
+    "ll_score_D2": 0.6421255014209952,
+    "ll_score_delta": -0.00010107572221929539,
+    "ll_score_ci_low": -0.0005073399113787937,
+    "ll_score_ci_high": 0.00028567911767202116
+   },
+   "90+": {
+    "n_jogos": 1509.0,
+    "ll_1x2_R0": 0.17022410614778538,
+    "ll_1x2_D2": 0.15294048306610544,
+    "ll_1x2_delta": -0.017283623081679918,
+    "ll_1x2_ci_low": -0.022771446506018693,
+    "ll_1x2_ci_high": -0.011457728319592764,
+    "ll_score_R0": 0.36029609288175923,
+    "ll_score_D2": 0.31306615676437966,
+    "ll_score_delta": -0.04722993611737955,
+    "ll_score_ci_low": -0.05487681764839855,
+    "ll_score_ci_high": -0.03934365317182564
+   },
+   "minuto_90": {
+    "n_jogos": 1515.0,
+    "ll_1x2_R0": 0.1842232052300394,
+    "ll_1x2_D2": 0.16977596881593346,
+    "ll_1x2_delta": -0.014447236414105927,
+    "ll_1x2_ci_low": -0.019407030938974536,
+    "ll_1x2_ci_high": -0.009305792171137655,
+    "ll_score_R0": 0.3930601421095339,
+    "ll_score_D2": 0.35345222344561966,
+    "ll_score_delta": -0.03960791866391419,
+    "ll_score_ci_low": -0.04619766623380392,
+    "ll_score_ci_high": -0.032615598336719634
+   }
+  },
+  "amostra_2026": {
+   "global": {
+    "n_jogos": 380.0,
+    "ll_1x2_R0": 0.7475973279070957,
+    "ll_1x2_D2": 0.7459133695017981,
+    "ll_1x2_delta": -0.001683958405297579,
+    "ll_1x2_ci_low": -0.002517842806254713,
+    "ll_1x2_ci_high": -0.0006727934178482177,
+    "ll_score_R0": 1.9634661734063377,
+    "ll_score_D2": 1.9591227698744553,
+    "ll_score_delta": -0.004343403531882141,
+    "ll_score_ci_low": -0.005385303686849309,
+    "ll_score_ci_high": -0.0031615148737729366
+   },
+   "45": {
+    "n_jogos": 380.0,
+    "ll_1x2_R0": 0.8572399784674957,
+    "ll_1x2_D2": 0.8552577482746097,
+    "ll_1x2_delta": -0.001982230192886048,
+    "ll_1x2_ci_low": -0.005093925881580729,
+    "ll_1x2_ci_high": 0.00117089118275178,
+    "ll_score_R0": 2.2961025653377387,
+    "ll_score_D2": 2.28799705770955,
+    "ll_score_delta": -0.00810550762818902,
+    "ll_score_ci_low": -0.016188413581521285,
+    "ll_score_ci_high": -0.0001472784914819777
+   },
+   "45+": {
+    "n_jogos": 380.0,
+    "ll_1x2_R0": 0.8500614472782648,
+    "ll_1x2_D2": 0.8491087853336688,
+    "ll_1x2_delta": -0.0009526619445959147,
+    "ll_1x2_ci_low": -0.002510864284963146,
+    "ll_1x2_ci_high": 0.0006432443650190223,
+    "ll_score_R0": 2.228527924632281,
+    "ll_score_D2": 2.22644298058515,
+    "ll_score_delta": -0.00208494404713165,
+    "ll_score_ci_low": -0.006181942532984307,
+    "ll_score_ci_high": 0.0017991316293335625
+   },
+   "90": {
+    "n_jogos": 380.0,
+    "ll_1x2_R0": 0.3198414737557032,
+    "ll_1x2_D2": 0.3194930236479344,
+    "ll_1x2_delta": -0.0003484501077688159,
+    "ll_1x2_ci_low": -0.0010283753960877648,
+    "ll_1x2_ci_high": 0.0002722234500158162,
+    "ll_score_R0": 0.6663987467075027,
+    "ll_score_D2": 0.6663939457907392,
+    "ll_score_delta": -4.800916763396098e-06,
+    "ll_score_ci_low": -0.0010107232904836736,
+    "ll_score_ci_high": 0.0009177684600276995
+   },
+   "90+": {
+    "n_jogos": 380.0,
+    "ll_1x2_R0": 0.16688666085712492,
+    "ll_1x2_D2": 0.14264341562232058,
+    "ll_1x2_delta": -0.024243245234804332,
+    "ll_1x2_ci_low": -0.03273390875963221,
+    "ll_1x2_ci_high": -0.015042319131273298,
+    "ll_score_R0": 0.3541522630246487,
+    "ll_score_D2": 0.2915185764772507,
+    "ll_score_delta": -0.06263368654739795,
+    "ll_score_ci_low": -0.07384289021802005,
+    "ll_score_ci_high": -0.04991691519614095
+   },
+   "minuto_90": {
+    "n_jogos": 380.0,
+    "ll_1x2_R0": 0.18354959621691314,
+    "ll_1x2_D2": 0.16240326351559523,
+    "ll_1x2_delta": -0.021146332701317928,
+    "ll_1x2_ci_low": -0.02879905245799986,
+    "ll_1x2_ci_high": -0.012881330721338976,
+    "ll_score_R0": 0.3936244869349378,
+    "ll_score_D2": 0.3395028437972576,
+    "ll_score_delta": -0.0541216431376801,
+    "ll_score_ci_low": -0.0641548881533061,
+    "ll_score_ci_high": -0.04277326325912787
+   }
+  }
+ },
+ "informativo_outra_variante": {
+  "D1_teste_global": {
+   "n_jogos": 1519.0,
+   "ll_1x2_R0": 0.7494164316382391,
+   "ll_1x2_D1": 0.7488954764318903,
+   "ll_1x2_delta": -0.0005209552063488281,
+   "ll_1x2_ci_low": -0.001275924871570418,
+   "ll_1x2_ci_high": 0.0002693505347607177,
+   "ll_score_R0": 1.8894466600317952,
+   "ll_score_D1": 1.8871947239280293,
+   "ll_score_delta": -0.0022519361037652646,
+   "ll_score_ci_low": -0.0031654737114802174,
+   "ll_score_ci_high": -0.0012870327741218285
+  },
+  "D1_teste_45": {
+   "n_jogos": 1516.0,
+   "ll_1x2_R0": 0.8630349086294719,
+   "ll_1x2_D1": 0.8610609986631694,
+   "ll_1x2_delta": -0.0019739099663024385,
+   "ll_1x2_ci_low": -0.0034590927731662576,
+   "ll_1x2_ci_high": -0.0005023694142696777,
+   "ll_score_R0": 2.1786582665234513,
+   "ll_score_D1": 2.1750884469889664,
+   "ll_score_delta": -0.003569819534484681,
+   "ll_score_ci_low": -0.0072727924392466175,
+   "ll_score_ci_high": 0.00020308362331712527
+  },
+  "D1_teste_45+": {
+   "n_jogos": 1515.0,
+   "ll_1x2_R0": 0.845001535183446,
+   "ll_1x2_D1": 0.8443250469456761,
+   "ll_1x2_delta": -0.0006764882377699009,
+   "ll_1x2_ci_low": -0.0013365541120760344,
+   "ll_1x2_ci_high": -4.688600577115415e-05,
+   "ll_score_R0": 2.1234718935439987,
+   "ll_score_D1": 2.1227407631549333,
+   "ll_score_delta": -0.0007311303890653927,
+   "ll_score_ci_low": -0.0023266676362577944,
+   "ll_score_ci_high": 0.0008650386111614587
+  },
+  "D1_teste_90": {
+   "n_jogos": 1515.0,
+   "ll_1x2_R0": 0.30163295839224097,
+   "ll_1x2_D1": 0.30142782251498185,
+   "ll_1x2_delta": -0.00020513587725905444,
+   "ll_1x2_ci_low": -0.0004852635903601091,
+   "ll_1x2_ci_high": 6.137955892117311e-05,
+   "ll_score_R0": 0.6422265771432146,
+   "ll_score_D1": 0.6421255014209952,
+   "ll_score_delta": -0.00010107572221929745,
+   "ll_score_ci_low": -0.0005073399113787864,
+   "ll_score_ci_high": 0.0002856791176720113
+  },
+  "D1_teste_90+": {
+   "n_jogos": 1509.0,
+   "ll_1x2_R0": 0.17022410614778538,
+   "ll_1x2_D1": 0.15392213780550143,
+   "ll_1x2_delta": -0.016301968342283972,
+   "ll_1x2_ci_low": -0.023108373947600017,
+   "ll_1x2_ci_high": -0.009154890711908071,
+   "ll_score_R0": 0.36029609288175923,
+   "ll_score_D1": 0.3135898433349436,
+   "ll_score_delta": -0.04670624954681565,
+   "ll_score_ci_low": -0.05603708430440785,
+   "ll_score_ci_high": -0.03722878242627376
+  },
+  "D1_teste_minuto_90": {
+   "n_jogos": 1515.0,
+   "ll_1x2_R0": 0.1842232052300394,
+   "ll_1x2_D1": 0.17078681832880713,
+   "ll_1x2_delta": -0.01343638690123224,
+   "ll_1x2_ci_low": -0.019531365595383276,
+   "ll_1x2_ci_high": -0.0069406273622858216,
+   "ll_score_R0": 0.3930601421095339,
+   "ll_score_D1": 0.35411141187057,
+   "ll_score_delta": -0.03894873023896379,
+   "ll_score_ci_low": -0.046990619322402775,
+   "ll_score_ci_high": -0.030482616832626295
+  }
+ },
+ "veredito": {
+  "resultado": "APROVADA",
+  "variante": "D2",
+  "teste_global_ll_1x2": true,
+  "teste_global_ll_score": true,
+  "teste_minuto_90_ll_1x2": true,
+  "teste_minuto_90_ll_score": true,
+  "2026_global_ll_1x2": true,
+  "2026_global_ll_score": true
+ },
+ "ajuste_2026": {
+  "treino_jogos": 3009,
+  "fracao_no_intervalo": 0.553816,
+  "gols_por_minuto_de_acrescimo_1T_2T": [
+   0.009796,
+   0.012058
+  ],
+  "acrescimo_restante_esperado_1T": {
+   "0": 4.1238,
+   "1": 3.1265,
+   "2": 2.2852,
+   "3": 1.7464,
+   "4": 1.4883,
+   "5": 1.328,
+   "6": 1.2564,
+   "7": 1.1978,
+   "8": 1.1287,
+   "9": 1.3505,
+   "10": 1.4717,
+   "11": 1.4375,
+   "12": 1.7059
+  },
+  "acrescimo_restante_esperado_2T": {
+   "0": 6.4687,
+   "1": 5.486,
+   "2": 4.5396,
+   "3": 3.5813,
+   "4": 2.7166,
+   "5": 2.0908,
+   "6": 1.7736,
+   "7": 1.5106,
+   "8": 1.3732,
+   "9": 1.332,
+   "10": 1.3228,
+   "11": 1.4481,
+   "12": 1.4239,
+   "13": 1.5192,
+   "14": 1.5484,
+   "15": 2.0
+  },
+  "fracao_D2_45_mais_k": [
+   0.5942,
+   0.5844,
+   0.5762,
+   0.5709,
+   0.5684,
+   0.5668,
+   0.5661,
+   0.5655,
+   0.5649,
+   0.567,
+   0.5682,
+   0.5679,
+   0.5705
+  ],
+  "fracao_D2_90_mais_k": [
+   0.078,
+   0.0661,
+   0.0547,
+   0.0432,
+   0.0328,
+   0.0252,
+   0.0214,
+   0.0182,
+   0.0166,
+   0.0161,
+   0.016,
+   0.0175,
+   0.0172,
+   0.0183,
+   0.0187,
+   0.0241
+  ],
+  "fracao_D1_45_mais_k": [
+   0.5942,
+   0.5841,
+   0.5763,
+   0.5699,
+   0.5637,
+   0.5595,
+   0.5573,
+   0.5558,
+   0.5548,
+   0.5544,
+   0.5542,
+   0.5541,
+   0.5541
+  ],
+  "fracao_D1_90_mais_k": [
+   0.078,
+   0.0667,
+   0.0534,
+   0.0412,
+   0.0298,
+   0.0194,
+   0.0124,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01
+  ],
+  "fracao_R0_45_e_90": [
+   0.5538,
+   0.0763
+  ]
+ },
+ "auditoria_vermelhos": {
+  "por_temporada": {
+   "2018": {
+    "jogos": 380,
+    "details": 104,
+    "details_com_atleta": 100,
+    "keyEvents": 100,
+    "jogos_divergentes_sem_filtro": 4,
+    "jogos_divergentes_com_filtro": 0
+   },
+   "2019": {
+    "jogos": 380,
+    "details": 101,
+    "details_com_atleta": 101,
+    "keyEvents": 101,
+    "jogos_divergentes_sem_filtro": 0,
+    "jogos_divergentes_com_filtro": 0
+   },
+   "2020": {
+    "jogos": 268,
+    "details": 88,
+    "details_com_atleta": 87,
+    "keyEvents": 87,
+    "jogos_divergentes_sem_filtro": 1,
+    "jogos_divergentes_com_filtro": 0
+   },
+   "2021": {
+    "jogos": 379,
+    "details": 86,
+    "details_com_atleta": 83,
+    "keyEvents": 83,
+    "jogos_divergentes_sem_filtro": 3,
+    "jogos_divergentes_com_filtro": 0
+   },
+   "2022": {
+    "jogos": 380,
+    "details": 117,
+    "details_com_atleta": 110,
+    "keyEvents": 110,
+    "jogos_divergentes_sem_filtro": 7,
+    "jogos_divergentes_com_filtro": 0
+   },
+   "2023": {
+    "jogos": 380,
+    "details": 122,
+    "details_com_atleta": 108,
+    "keyEvents": 108,
+    "jogos_divergentes_sem_filtro": 14,
+    "jogos_divergentes_com_filtro": 0
+   },
+   "2024": {
+    "jogos": 380,
+    "details": 138,
+    "details_com_atleta": 128,
+    "keyEvents": 128,
+    "jogos_divergentes_sem_filtro": 10,
+    "jogos_divergentes_com_filtro": 0
+   },
+   "2025": {
+    "jogos": 380,
+    "details": 103,
+    "details_com_atleta": 97,
+    "keyEvents": 97,
+    "jogos_divergentes_sem_filtro": 6,
+    "jogos_divergentes_com_filtro": 0
+   },
+   "2026": {
+    "jogos": 380,
+    "details": 107,
+    "details_com_atleta": 95,
+    "keyEvents": 95,
+    "jogos_divergentes_sem_filtro": 11,
+    "jogos_divergentes_com_filtro": 0
+   }
+  },
+  "sem_atleta_2026": {
+   "sem_mencao_no_commentary": 10,
+   "no_acrescimo": 7,
+   "no_minuto_do_apito_final_ou_depois": 3,
+   "jogador_citado_no_commentary_ate_2_min": 1,
+   "anulado_pelo_var_mesmo_time_ate_2_min": 1
+  }
+ }
+}

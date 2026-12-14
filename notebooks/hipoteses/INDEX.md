@@ -708,6 +708,7 @@ pesquisa não entram nos notebooks (decisão B1).
     um novo pré-registro.
 
 | H011 | Modo ao vivo: ritmo de gols por minuto (A), fator do cartão vermelho (B) e os dois juntos (C) contra o modelo atual do navegador (Poisson × (95 − m)/95, sem expulsão), com os `keyEvents` da ESPN em cache (2018–2026) | [cerebro-operacao#89](https://github.com/VitorBSP/cerebro-operacao/issues/89) | **APROVADA (A, B e C); recomendada C**. Teste 2022–2025, média dos checkpoints 15/30/45/60/75: Δ 1X2 −0,0044 (IC 95% −0,0081 a −0,0010) e placar restante −0,0087 (IC −0,0145 a −0,0031). Com um a menos, o time faz 0,69 da taxa e o adversário 1,56 | [`H011_ao_vivo_vermelho_e_ritmo.ipynb`](H011_ao_vivo_vermelho_e_ritmo.ipynb) |
+| H011d | Modo ao vivo: fração restante de gols nos acréscimos `45`, `45+k`, `90` e `90+k` (D1 empírica, D2 pela duração esperada do acréscimo) contra a `h011c` com o minuto preso em 45/90; e auditoria dos vermelhos do `scoreboard` | [cerebro-operacao#206](https://github.com/VitorBSP/cerebro-operacao/issues/206), [#89](https://github.com/VitorBSP/cerebro-operacao/issues/89) | **APROVADA (D2)**. Teste 2022–2025, global: Δ 1X2 −0,0007 (IC −0,0013 a −0,0001) e placar restante −0,0025 (IC −0,0032 a −0,0017); minuto 90': −0,0144 e −0,0396. Vermelhos: só os com atleta batem com os `keyEvents` em 2018–2026 | [`H011d_acrescimos_ao_vivo.ipynb`](H011d_acrescimos_ao_vivo.ipynb) |
 
 ## H011 — Modo ao vivo: ritmo de gols e cartão vermelho (2026-12-08)
 
@@ -780,7 +781,29 @@ pesquisa não entram nos notebooks (decisão B1).
   - os 20 jogos de 2019 com gols divergentes (VAR?);
   - os checkpoints a cada 5 minutos que o card sugeria: aqui são 5, de 15 em 15, pelo pedido do dono.
 
-| H013a | Cobertura de `SHOT`/`SOG` pela soma de atletas e do `commentary[].play` (zona e `fieldPositionX/Y`) da ESPN na Premier League (`eng.1`, 2010-11 a 2026-27) e na LaLiga (`esp.1`, 2012-13 a 2026-27), contra o silver de produção; mais uma sonda do `commentary` da Série A 2015–2017 | [cerebro-operacao#208](https://github.com/VitorBSP/cerebro-operacao/issues/208), [#209](https://github.com/VitorBSP/cerebro-operacao/issues/209) | **APROVADA, com recorte de temporadas**: SOG apto na Premier League em 2010-11 e 2014-15 a 2025-26 (13 de 16) e na LaLiga em 2012-13 a 2014-15, 2017-18 a 2021-22 e 2023-24 a 2025-26 (11 de 14); `commentary` apto para um H010c de 2014-15 a 2026-27 nas duas ligas; sonda da Série A 2015–2017: sim, 45/45 jogos com finalizações, zona e x/y | [`H013a_cobertura_sog_ligas_europeias.ipynb`](H013a_cobertura_sog_ligas_europeias.ipynb) |
+## H011d — Acréscimos `45+` e `90+` no ao vivo (2026-12-14)
+
+- **Pergunta:** o feed mostra `45'+k'` e `90'+k'`, e a `h011c` trata o acréscimo como minuto 45 ou 90. Uma fração
+  restante própria do acréscimo prevê melhor, sem mexer nos minutos 1–89?
+- **Protocolo:** pré-registro em `docs/methodology/validation.md` (seção H011d, commit `8c947ae`), antes de rodar.
+  Validação 2019–2021 para escolher entre D1 e D2; teste 2022–2025; 2026 à parte. Tudo estimado com temporadas < S.
+- **Dados:** os 3.419 `summary` da ESPN 2018–2026 em cache (3.389 jogos utilizáveis), sem requisição nova. A duração
+  do acréscimo vem do `+k` de `Halftime` e `End Regular Time`.
+- **Resultado:** **APROVADA, variante D2**. As 3 sanidades deram 0,0. O ganho está no `90+`: no teste, −0,0173 no 1X2 e
+  −0,0472 no placar restante. Os minutos 1–89 e o intervalo ficam idênticos aos da `h011c`. Tabelas em
+  `validation.md`; agregados em `h011d_resultados.json`, sem ID nem nome (B1).
+- **Acréscimo real:** a média sobe de 3,1/5,0 minutos (1º/2º tempo) em 2018 para 5,2/7,5 em 2026.
+- **Auditoria dos vermelhos (#89):** os 12 vermelhos a mais de 2026 no `scoreboard.details[]` não têm atleta. Com o
+  filtro "só vermelho com atleta", o `scoreboard` bate com os `keyEvents` em todos os jogos de 2018–2026. Um deles é
+  um vermelho anulado pelo VAR (verificado na narração); 10 não são citados, o que é compatível com banco ou comissão
+  técnica (inferido).
+- **O que assumi:** que o `+k` dos `keyEvents` de fim de tempo é a duração real do acréscimo, e que o minuto dos gols
+  nos `keyEvents` é o do relógio.
+- **O que não chequei:**
+  - o produto com o avanço do minuto pelo `clockMinute` (até 95), porque a R0 usa o valor do feed;
+  - se o feed de produção traz o `+k` em todos os jogos ao vivo;
+  - uma suavização da cauda de `E[L − k | L ≥ k]` para acréscimos acima de 10 minutos.
+| H013a | Cobertura de `SHOT`/`SOG` pela soma de atletas e do `commentary[].play` (zona e `fieldPositionX/Y`) da ESPN na Premier League (`eng.1`, 2010-11 a 2026-27) e na LaLiga (`esp.1`, 2012-13 a 2026-27), contra o silver de produção; mais uma sonda do `commentary` da Série A 2015–2017 | [cerebro-operacao#208](https://github.com/VitorBSP/cerebro-operacao/issues/208), [#209](https://github.com/VitorBSP/cerebro-operacao/issues/209) | **APROVADA, com recorte de temporadas (critérios a posteriori, limiares do H004b/H010a)**: SOG apto na Premier League em 2010-11 e 2014-15 a 2025-26 (13 de 16) e na LaLiga em 2012-13 a 2014-15, 2017-18 a 2021-22 e 2023-24 a 2025-26 (11 de 14); `commentary` apto para um H010c de 2014-15 a 2026-27 nas duas ligas; sonda da Série A 2015–2017: sim, 45/45 jogos com finalizações, zona e x/y | [`H013a_cobertura_sog_ligas_europeias.ipynb`](H013a_cobertura_sog_ligas_europeias.ipynb) |
 
 ## H013a — Cobertura de SOG e do `commentary` nas ligas europeias e sonda da Série A 2015–2017 (2026-12-14)
 
