@@ -443,7 +443,14 @@ def coherence(frame: pd.DataFrame) -> pd.DataFrame:
     for side in ("home", "away"):
         goals_over |= goals_minus_own(out, side) > out[f"{side}_sog"]
         sog_over |= out[f"{side}_sog"] > out[f"{side}_shots"]
+    team_over = pd.Series(False, index=out.index)
+    same_sog = pd.Series(True, index=out.index)
+    for side in ("home", "away"):
+        team_over |= goals_minus_own(out, side) > out[f"{side}_team_sog"]
+        same_sog &= out[f"{side}_sog"] == out[f"{side}_team_sog"]
     out["goals_over_sog"] = goals_over & out["shots_complete"]
+    out["goals_over_team_sog"] = team_over
+    out["athlete_sog_equals_team"] = same_sog
     out["sog_over_shots"] = sog_over & out["shots_complete"]
     out["commentary_goals_match"] = (out["home_commentary_goals"] == out["home_score_summary"]) & (
         out["away_commentary_goals"] == out["away_score_summary"]
@@ -470,6 +477,15 @@ def season_table(games: pd.DataFrame, silver_counts: Mapping[int, int]) -> pd.Da
                 "(a) cobertura % do silver": round(100 * len(complete) / reference, 2) if reference else None,
                 "placar summary = silver %": round(100 * summaries["score_vs_silver"].mean(), 2) if reference else None,
                 "(b) jogos gol > SOG": int(complete["goals_over_sog"].sum()),
+                "jogos gol > SOG do time (boxscore)": int(complete["goals_over_team_sog"].sum()),
+                "SOG atletas = time %": round(100 * complete["athlete_sog_equals_team"].mean(), 2)
+                if len(complete)
+                else None,
+                "SOG do time ausente %": round(
+                    100 * complete[["home_team_sog", "away_team_sog"]].isna().any(axis=1).mean(), 2
+                )
+                if len(complete)
+                else None,
                 "jogos SOG > SHOT": int(complete["sog_over_shots"].sum()),
                 "(c) jogos com finalização no commentary %": round(100 * (summaries["commentary_shots"] > 0).mean(), 2),
                 "finalizações com zona %": round(100 * summaries["commentary_shots_with_zone"].sum() / shots, 2)
