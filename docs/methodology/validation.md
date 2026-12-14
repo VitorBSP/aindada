@@ -949,6 +949,71 @@ Média por jogo nos minutos 1–89 (C completa − C atual, IC 95%):
 - A paridade JS × Python é de no máximo 1e-9 na curva e na probabilidade final, conferida por teste.
 - O padrão da flag continua `atual`.
 
+### H011d: acréscimos `45+` e `90+` no ao vivo (cards cerebro-operacao#206 e #89, 2026-12-14) — pré-registro
+
+Escrito e versionado antes de rodar, também em `notebooks/hipoteses/H011d_acrescimos_ao_vivo.ipynb`. Não muda
+`src/` nem `apps/web/`. Referência: a `h011c` da `main`, com a mesma curva por minuto e os mesmos κ, recalculados em
+walk-forward como no H011c.
+
+**Problema.** O feed da ESPN mostra `45'+k'` e `90'+k'`, e hoje o minuto ao vivo vira 45 e 90. Com isso, a `h011c`:
+- no acréscimo do 1º tempo, usa a fração do intervalo (0,5538), como se os gols do acréscimo já tivessem acontecido;
+- em todo o acréscimo do 2º tempo, usa a fração fixa do minuto 90 (0,0763).
+
+Dados:
+- Os 3.419 `summary` da ESPN 2018–2026 em cache, sem requisição nova.
+- Eventos, jogo utilizável, λ pré-jogo de produção em walk-forward e gold de pesquisa: iguais ao H011c.
+- Duração real do acréscimo: o `+k` do relógio dos `keyEvents` `Halftime` (1º tempo) e `End Regular Time` (2º
+  tempo). Jogo sem esses eventos fica sem pontos de acréscimo; a contagem vai no resultado.
+
+Pontos de avaliação de cada jogo (o estado só usa eventos com chave ≤ a do ponto):
+- minutos 1–44 e 46–89, pela regra do checkpoint do H011;
+- `45`: fim do minuto 45, sem gols do acréscimo;
+- `45+k`, para k = 1…L₁, com L₁ a duração real do acréscimo do jogo;
+- intervalo: fim do 1º tempo;
+- `90`: fim do minuto 90, sem gols do acréscimo;
+- `90+k`, para k = 1…L₂.
+
+A duração real só escolhe quais pontos existem (o jogo estava no acréscimo); nunca entra na previsão.
+
+Modelos (fração restante × λ × κ do vermelho; só muda a fração nos pontos `45`, `45+k`, `90` e `90+k`):
+- **R0 (referência, a `h011c` de hoje):** minuto ao vivo 45 em `45`, `45+k` e no intervalo; 90 em `90` e `90+k`.
+- **D1 (simples):** a fração restante empírica no próprio ponto, pela mesma distribuição acumulada de gols do
+  H011, avaliada na chave do acréscimo (por exemplo, `45+3` → período 1, minuto 45, acréscimo 3).
+- **D2 (ajustada):** a mesma fração depois do fim do tempo, mais os gols que faltam no acréscimo, dado que o jogo
+  ainda está nele:
+  `r(t, k) = r_fim(t) + g_t · E[L_t − k | L_t ≥ k]`.
+  - `r_fim(1)` é a fração no intervalo; `r_fim(2) = 0`.
+  - `g_t` é a fração dos gols do treino marcada no acréscimo do tempo t, dividida pela duração média do acréscimo
+    desse tempo no treino.
+  - O valor tem piso de 0,01.
+- Tudo é estimado só com temporadas < S. Os κ são os da `h011c`, re-estimados em walk-forward, iguais nas três
+  variantes.
+
+Janelas:
+- Validação 2019–2021, teste 2022–2025 e 2026 à parte. 2018 só serve de treino.
+- **Escolha:** entre D1 e D2, na validação, pelo menor log loss global do 1X2 (empate: placar restante). Depois o
+  teste fica congelado.
+
+Métricas:
+- Log loss do 1X2 final e do placar restante exato.
+- **Global:** média por jogo sobre todos os pontos do jogo.
+- **Recortes:** `45`, `45+`, `90`, `90+` e "minuto 90'" (`90` ∪ `90+`, tudo o que o feed mostra como 90').
+- IC 95% por reamostragem de 2.000 jogos, semente 2027.
+
+Sanidades (as três têm de dar 0,0):
+1. Corromper os eventos das temporadas ≥ S não muda nada do que foi estimado para S.
+2. Embaralhar os eventos posteriores ao ponto não muda as taxas previstas no ponto.
+3. Nos minutos 1–44, 46–89 e no intervalo, a variante escolhida e a R0 dão a mesma previsão. Isso preserva os
+   ganhos do H011c.
+
+Veredito da variante escolhida, contra a R0:
+- **APROVADA** se:
+  - no teste 2022–2025, a diferença global for ≤ +0,001 no 1X2 e no placar restante;
+  - no teste 2022–2025, a diferença no recorte "minuto 90'" for ≤ 0 nas duas métricas (não piora o 90');
+  - em 2026, a diferença global for ≤ +0,001 nas duas métricas.
+- **REJEITADA** caso contrário.
+- A promoção da `h011c` e qualquer mudança no feed (ler o `+k`) continuam sendo decisão do dono e do Agente 06.
+
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 
 Notebook `notebooks/hipoteses/H006b_backtest_calendario_copas.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
