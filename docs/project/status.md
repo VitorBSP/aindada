@@ -5363,3 +5363,29 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
    - 06: medir a correlação para o tamanho de amostra.
    - Dono: migração `0011_live_red_cards.sql` e variável `LIVE_WRITE_RED_CARDS=1`; tolerância do SOG (sem decisão,
      vale o texto do ADR-0022).
+
+## H013a: cobertura de SOG e do `commentary` da ESPN nas ligas europeias, mais a sonda da Série A 2015–2017 (cards cerebro-operacao#208 e #209, 2026-12-14)
+
+1. **O que mudou** (só pesquisa; `src/` e `apps/web/` intactos):
+   - `notebooks/hipoteses/h013a_cobertura_ligas.py`: coleta espaçada com cache gzip fora do Git, casamento com o
+     silver do openfootball fixado e métricas;
+   - `notebooks/hipoteses/H013a_cobertura_sog_ligas_europeias.ipynb`, executado;
+   - a entrada H013a no `INDEX.md`.
+2. **Evidência**:
+   - coleta: 11.774 requisições à ESPN, todas HTTP 200; 2 com segunda tentativa por falha passageira e nenhuma
+     recusa (`data/raw/espn_shots_leagues/tables/captures_*.csv`, fora do Git);
+   - `summary` de todos os jogos do histórico: 6.229 da Premier League e 5.481 da LaLiga;
+   - 100% dos clubes com `club_id` e 100% do silver casado;
+   - veredito **APROVADA, com recorte de temporadas** (números no `INDEX.md`);
+   - sonda da Série A 2015–2017: 45/45 jogos com finalizações, zona e x/y no `commentary`.
+3. **Premissas e limitações**:
+   - termos da ESPN `[não lido]`;
+   - a temporada 2026-27 não foi comparada com o silver: falta token do football-data.org;
+   - critérios escritos depois de um olhar parcial, registrado no notebook;
+   - em 2020-21 a 2024-25, o `SOG` da soma de atletas difere do `SOG` do time em 21% a 63% dos jogos (a posteriori);
+   - os aliases das 3 equipes da LaLiga ficam no código de pesquisa, não em `src/` nem em `data/reference/`.
+4. **Próximos responsáveis**:
+   - 06: auditar o PR;
+   - 02: decidir qual leitura do `SOG` vale em 2020-21 a 2024-25 antes de levar o `SOG (3, 8)` às ligas, e se um
+     H010c usa o `commentary` das ligas a partir de 2014-15;
+   - 01: levar os aliases para `data/reference/` se o SOG das ligas entrar no produto.
