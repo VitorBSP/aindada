@@ -921,6 +921,8 @@ Dados:
 - Gold de pesquisa com SHA-256 `1163f2d6…`. É diferente do gold do H011 (`2bdcddfd…`): mesma revisão da fonte, código
   mais novo.
 - As 2 sanidades deram 0,0.
+  - A sanidade 2 só cobre os vermelhos: as taxas previstas dependem do estado só pelo saldo de expulsões, então
+    embaralhar gols futuros não a testa. O placar entra na probabilidade depois das taxas e não passa por ela.
 
 Média por jogo nos minutos 1–89 (C completa − C atual, IC 95%):
 
@@ -932,16 +934,23 @@ Média por jogo nos minutos 1–89 (C completa − C atual, IC 95%):
 - Veredito: **APROVADA**. Nas duas janelas e nas duas métricas, a diferença fica abaixo do limite de +0,001.
 - O ganho está entre os pontos de controle: no 1X2 do teste, −0,00082 nos minutos 31–44 e −0,00077 nos minutos
   76–89. Nos checkpoints 15/30/45/60/75 as duas variantes empatam (+0,00002 no 1X2 do teste).
-- **Minuto 90 (informativo):** a C completa piora, com +0,0078 no 1X2 do teste e +0,0091 em 2026. Nessa avaliação, o
+  - As faixas 31–44 e 76–89 são análise a posteriori, só explicativa: não estavam no pré-registro e não entram no
+    veredito (auditoria do Agente 06, 2026-12-14).
+- **Minuto 90 (informativo):** a C completa piora, com +0,0078 no 1X2 do teste e +0,0091 em 2026, e +0,019 no placar
+  restante do teste e +0,023 em 2026 (`h011c_resultados.json`, `informativo`). Nessa avaliação, o
   estado no 90 já inclui todos os gols do acréscimo, e a C completa deixa 0,0763 de fração restante, contra 0,0672 da
   C atual.
   - No feed ao vivo, porém, a ESPN mostra 90' durante todo o acréscimo, e essa amostra não diz qual fração vale no meio
     dele.
   - A regra de 90 a 95 foi a do pré-registro e não foi reajustada.
+  - O produto chega aos minutos 46–48 e 91–95: o `clockMinute` de `apps/web/assets/live-round.js` e
+    `league-live.js` avança o minuto pelo tempo desde a última atualização, com teto `FIRST_HALF_CAP = 48` e
+    `SECOND_HALF_CAP = 95`. O H011c não avaliou esses minutos; o H011d trata o acréscimo.
 - Ajuste de 2026 (treino 2018–2025, 3.009 jogos utilizáveis):
   - curva com 96 valores, um por minuto (0,5538 no intervalo);
-  - κ com a curva por minuto como exposição: 0,665 com um a menos e 1,515 para o adversário. Antes eram 0,686 e
-    1,559; os novos são re-estimados pelo mesmo procedimento, com a nova exposição.
+  - κ com a curva por minuto como exposição: 0,665 com um a menos e 1,515 para o adversário. O comparador (C atual)
+    reajustado no mesmo walk-forward dá 0,678 e 1,545 (`h011c_resultados.json`, `ajuste_2026.kappa`). A versão
+    anterior deste texto citava 0,686 e 1,559, que não saem deste ajuste.
 
 **Integração:**
 - `apps/web/assets/live-model.js` e `src/brasileirao/live_model.py` passam a usar, só atrás da flag `h011c`, a curva
