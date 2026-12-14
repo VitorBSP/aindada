@@ -337,6 +337,30 @@ def commentary_profile(summary: Mapping[str, Any]) -> dict[str, Any]:
     return record
 
 
+GAME_COLUMNS = (
+    *(
+        f"{side}_{name}"
+        for side in ("home", "away")
+        for name in (
+            "score_summary",
+            "shots",
+            "sog",
+            "team_shots",
+            "team_sog",
+            "own_goals_for_rival",
+            "commentary_goals",
+        )
+    ),
+    "commentary_entries",
+    "commentary_with_play",
+    "commentary_shots",
+    "commentary_shots_with_zone",
+    "commentary_shots_with_xy",
+    "commentary_shots_unknown_side",
+    "coord_scale",
+)
+
+
 def game_record(summary: Mapping[str, Any], event_id: str) -> dict[str, Any]:
     """SOG/SHOT pela soma de atletas, placar da ESPN e perfil do `commentary`, num registro por jogo."""
     record: dict[str, Any] = {"event_id": event_id}
@@ -362,7 +386,7 @@ def goals_minus_own(frame: pd.DataFrame, side: str) -> pd.Series:
     """Gols do lado sem os contra a favor (gol contra é marcado pelo rival e não é finalização do lado)."""
     rival = "away" if side == "home" else "home"
     own = frame[f"{rival}_own_goals_for_rival"].fillna(0)
-    return frame[f"{side}_score"] - own
+    return frame[f"{side}_score_summary"] - own
 
 
 def league_calendar(code: str, today: date) -> pd.DataFrame:
@@ -403,16 +427,16 @@ def league_games(code: str, today: date) -> pd.DataFrame:
         if summary is not None:
             record.update(game_record(summary, event_id))
         records.append(record)
-    return calendar.merge(pd.DataFrame(records), on="event_id", how="left")
+    games = calendar.merge(pd.DataFrame(records), on="event_id", how="left")
+    return games.reindex(columns=[*games.columns, *(name for name in GAME_COLUMNS if name not in games.columns)])
 
 
 def coherence(frame: pd.DataFrame) -> pd.DataFrame:
     """Colunas de coerência por jogo: placar ESPN × silver, gol > SOG, SOG > SHOT e gols do `commentary`."""
     out = frame.copy()
-    out["home_score"], out["away_score"] = out["home_score_summary"], out["away_score_summary"]
     out["shots_complete"] = has_shots(out)
-    out["score_vs_silver"] = (out["home_score"] == out["silver_home_goals"]) & (
-        out["away_score"] == out["silver_away_goals"]
+    out["score_vs_silver"] = (out["home_score_summary"] == out["silver_home_goals"]) & (
+        out["away_score_summary"] == out["silver_away_goals"]
     )
     goals_over = pd.Series(False, index=out.index)
     sog_over = pd.Series(False, index=out.index)
@@ -421,8 +445,8 @@ def coherence(frame: pd.DataFrame) -> pd.DataFrame:
         sog_over |= out[f"{side}_sog"] > out[f"{side}_shots"]
     out["goals_over_sog"] = goals_over & out["shots_complete"]
     out["sog_over_shots"] = sog_over & out["shots_complete"]
-    out["commentary_goals_match"] = (out["home_commentary_goals"] == out["home_score"]) & (
-        out["away_commentary_goals"] == out["away_score"]
+    out["commentary_goals_match"] = (out["home_commentary_goals"] == out["home_score_summary"]) & (
+        out["away_commentary_goals"] == out["away_score_summary"]
     )
     return out
 
