@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import http.server
 import json
+import os
 import re
 import shutil
 import sys
@@ -15,7 +17,9 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
+from tests.browser.page_checks import PAGE_AUDIT_JS, page_problems, required_footer
 from tests.fixtures.synthetic import SYNTHETIC_CLUBS_CSV, synthetic_history
 
 from brasileirao.competition_rules.season_rules import ExternalContext, load_season_rules
@@ -38,6 +42,8 @@ OUT_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/tmp/qa-homologation
 
 ALL_WIDTHS = [320, 360, 375, 390, 412, 430, 768, 1024, 1080, 1280, 1440, 1920]
 THEMES = ["dark", "light"]
+# O CI roda os dois motores; localmente dá para restringir (ex.: HOMOLOGATION_BROWSERS=chromium).
+BROWSERS = tuple(os.environ.get("HOMOLOGATION_BROWSERS", "chromium,webkit").split(","))
 
 TARGET_CHECK_JS = """() => [
   ...document.querySelectorAll(
@@ -224,11 +230,16 @@ def run_suite() -> dict[str, Any]:
         ("ao-vivo", "/#/ao-vivo"),
         ("ao-vivo-tv", "/#/ao-vivo/tv"),
         ("conhecer", "/conhecer/"),
+        ("modelo", "/modelo/"),
+        ("embed", "/embed/?tema={theme}"),
+        ("embed-compact", "/embed/?tema={theme}&compact=1"),
     ]
+    # Larguras de referência: celular (375 e 390) e desktop (1280), cada uma nos dois temas.
+    themed_widths = (375, 390, 1280)
 
     try:
         with sync_playwright() as p:
-            for browser_name in ("chromium", "webkit"):
+            for browser_name in BROWSERS:
                 launch_kwargs: dict[str, Any] = {"headless": True}
                 if browser_name == "chromium":
                     launch_kwargs["channel"] = "chromium"
@@ -290,10 +301,10 @@ def run_suite() -> dict[str, Any]:
                     app_widths = (
                         [320, 360, 375, 390, 412, 430, 768, 1024, 1080, 1280, 1440, 1920]
                         if browser_name == "webkit"
-                        else [375, 1280]
+                        else list(themed_widths)
                     )
                     for w in app_widths:
-                        theme_list = ["dark", "light"] if w in (375, 1280) else ["dark"]
+                        theme_list = ["dark", "light"] if w in themed_widths else ["dark"]
                         for theme in theme_list:
                             mobile = w <= 768
                             for r_name, r_path in routes:
@@ -312,13 +323,22 @@ def run_suite() -> dict[str, Any]:
                                         "{ supabaseUrl: 'https://synthetic.supabase.co', "
                                         "supabaseAnonKey: 'synthetic-anon' };"
                                     )
-                                    theme_js = f"window.localStorage.setItem('ainda-da:theme', {json.dumps(theme)});"
+                                    theme_js = f"window.localStorage.setItem('ainda-da:tema', {json.dumps(theme)});"
                                     page.add_init_script(f"{PERF_OBS_JS}\n{theme_js}{sim_cfg}")
                                     r_errs: list[str] = []
                                     page.on("pageerror", lambda e, bucket=r_errs: bucket.append(str(e)))
                                     try:
-                                        page.goto(base_url + r_path, wait_until="load", timeout=15000)
+                                        target_path = r_path.format(theme=theme)
+                                        page.goto(base_url + target_path, wait_until="load", timeout=15000)
                                         page.wait_for_timeout(450)
+                                        # As telas do app montam o h1 depois de ler os dados; sem ele a checagem acusa.
+                                        with contextlib.suppress(PlaywrightTimeoutError):
+                                            page.wait_for_function("() => document.querySelector('h1')", timeout=8000)
+                                        page_issues = page_problems(
+                                            page.evaluate(PAGE_AUDIT_JS),
+                                            theme=theme,
+                                            footer=required_footer(target_path),
+                                        )
                                         ov = page.evaluate(
                                             "() => document.documentElement.scrollWidth - window.innerWidth"
                                         )
@@ -327,13 +347,15 @@ def run_suite() -> dict[str, Any]:
                                             r_name == "ao-vivo" and "0 × 0" in text and "Agendado" in text
                                         )
                                         broken_values = sorted(set(re.findall(r"\bundefined\b|\bNaN\b", text)))
-                                        shot_routes = ("home", "ao-vivo", "ao-vivo-tv", "conhecer")
-                                        if (
-                                            browser_name == "webkit"
-                                            and w in (375, 1280)
-                                            and theme == "dark"
-                                            and r_name in shot_routes
-                                        ):
+                                        shot_routes = (
+                                            "home",
+                                            "ao-vivo",
+                                            "ao-vivo-tv",
+                                            "conhecer",
+                                            "modelo",
+                                            "embed",
+                                        )
+                                        if browser_name == "webkit" and w in themed_widths and r_name in shot_routes:
                                             shot_app = str(OUT_DIR / f"app-{r_name}-{w}-{theme}.png")
                                             page.screenshot(path=shot_app, full_page=False, animations="disabled")
                                         if (
@@ -354,7 +376,13 @@ def run_suite() -> dict[str, Any]:
                                                 }"""
                                             )
                                             report["perf"][f"{r_name}-{w}"] = perf
-                                        ok = ov <= 1 and not r_errs and not has_0x0_scheduled and not broken_values
+                                        ok = (
+                                            ov <= 1
+                                            and not r_errs
+                                            and not has_0x0_scheduled
+                                            and not broken_values
+                                            and not page_issues
+                                        )
                                         entry = {
                                             "browser": browser_name,
                                             "route": r_name,
@@ -363,6 +391,7 @@ def run_suite() -> dict[str, Any]:
                                             "overflow": ov,
                                             "errors": r_errs,
                                             "broken_values": broken_values,
+                                            "page_issues": page_issues,
                                             "passed": ok,
                                         }
                                         report["app"].append(entry)
