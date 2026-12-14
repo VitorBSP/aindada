@@ -471,5 +471,37 @@ def main(output: Path = HERE / "h011d_resultados.json") -> dict[str, Any]:
     return report
 
 
+MAX_ADDED_MINUTE = 15
+
+
+def product_table(output: Path = HERE / "h011d_produto.json", season: int = 2026) -> dict[str, Any]:
+    """Tabela da D2 para o produto: fração restante em `45+k` e `90+k`, k = 0…15, ajuste de `season` (treino < S).
+
+    k acima de 15 usa o valor de 15 (a coluna `added_minute` da migração 0012 vai de 0 a 15). Só agregados (B1).
+    """
+    matches = read_matches(GOLD)
+    config = load_model_config(ROOT / "data/gold")
+    data = h.load_events(RAW, GAMES_TABLE, matches)
+    lengths = load_lengths(GAMES_TABLE, RAW)
+    features = compute_features(matches, config.rating_params)
+    rates = walk_forward_full(features, range(2018, season + 1), "elo_attack_defense", first_training_season=2006)
+    item = fit(data.events, data.games, rates, lengths, season)
+    ks = range(MAX_ADDED_MINUTE + 1)
+    table = {
+        "protocolo": "H011d, variante D2 aprovada (docs/methodology/validation.md)",
+        "temporada_do_ajuste": season,
+        "treino_jogos": item.training_games,
+        "fracao_no_intervalo": item.end_first,
+        "gols_por_minuto_de_acrescimo_1T_2T": list(item.per_minute),
+        "fracao_D2_45_mais_k": [fraction("D2", Point("45+", 0.0, 45.0, 1, k), item) for k in ks],
+        "fracao_D2_90_mais_k": [fraction("D2", Point("90+", 0.0, 90.0, 2, k), item) for k in ks],
+    }
+    output.write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return table
+
+
 if __name__ == "__main__":
-    print(json.dumps(main()["veredito"], ensure_ascii=False))
+    if "--produto" in sys.argv:
+        print(json.dumps(product_table(), ensure_ascii=False))
+    else:
+        print(json.dumps(main()["veredito"], ensure_ascii=False))
