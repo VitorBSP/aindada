@@ -5389,3 +5389,39 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
    - 02: decidir qual leitura do `SOG` vale em 2020-21 a 2024-25 antes de levar o `SOG (3, 8)` às ligas, e se um
      H010c usa o `commentary` das ligas a partir de 2014-15;
    - 01: levar os aliases para `data/reference/` se o SOG das ligas entrar no produto.
+
+## H011d D2 no ao vivo, atrás da flag `h011c` (cards cerebro-operacao#206 e #89, 2026-12-14)
+
+- **Decisão:** o dono aprovou em 2026-12-14 implementar a D2 do H011d atrás da flag (VitorBSP/aindada#77, decisões 2
+  e 3). O padrão continua `atual`; o produto sem flag não muda.
+- **O que mudou:**
+  - `infrastructure/supabase/migrations/0012_live_added_minute.sql` (**não aplicada**; SHA-256
+    `acae13c34c7cf8f6cf0119fe3f950d5ac1dfa511ac9fc07563902649165f26a9`): coluna opcional `added_minute` (smallint,
+    0–15, NULL por padrão) em `live_round_scores`.
+  - `scripts/update_live_scores.py`: lê o k de `90'+k'` e `45'+k'` no relógio da ESPN (0 fora do acréscimo; acima de
+    15 grava 15) e grava `added_minute` só com `LIVE_WRITE_ADDED_MINUTE=1`. Sem a variável, a linha é a de antes.
+  - `.github/workflows/watch-live-scores.yml` e o espelho em `infrastructure/github-workflows/` recebem a variável
+    `LIVE_WRITE_ADDED_MINUTE` (variável do repositório, sem segredo).
+  - `apps/web/assets/live-model.js` e `src/brasileirao/live_model.py`: na `h011c`, minuto 45 ao vivo ou 90 com k
+    conhecido usa a tabela da D2 (k = 0…15, 4 casas). A tabela vem de `notebooks/hipoteses/h011d_produto.json`, gerado
+    por `python notebooks/hipoteses/h011d_acrescimos.py --produto` (ajuste de 2026, treino 2018–2025).
+  - `live-round.js` e `league-live.js`: com a flag `h011c` e `added_minute` em 45/90, o `clockMinute` fica no 45/90 e
+    o novo `clockAdded` avança o k pelo tempo desde a atualização (teto 15). Sem `added_minute` ou sem a flag, o
+    relógio é o de hoje.
+- **Evidência:**
+  - testes ligam a tabela ao JSON do produto e ao `h011d_resultados.json` aprovado;
+  - paridade JS × Python ≤ 1e-9 na tabela e na probabilidade final com acréscimo;
+  - relógio de hoje idêntico sem `added_minute` (teste nas duas páginas);
+  - gravação só com a variável (teste);
+  - migração 0012 num PostgreSQL 16 local sobre a 0007, 0009, 0010 e 0011: idempotente, linha antiga fica NULL,
+    gravação antiga continua, 16 e −1 recusados, `anon` não escreve;
+  - números de `pytest -q` e `node --test` no PR.
+- **O que o dono precisa aplicar para ir ao ar** (nada disso foi aplicado ou criado por esta sessão):
+  1. migração `0011_live_red_cards.sql`;
+  2. migração `0012_live_added_minute.sql`;
+  3. variável do repositório `LIVE_WRITE_RED_CARDS=1`;
+  4. variável do repositório `LIVE_WRITE_ADDED_MINUTE=1`.
+  - Mesmo com as quatro, a D2 só aparece com `?modelo-ao-vivo=h011c`.
+- **Limitações:** a tela segue mostrando "90'" no acréscimo (texto da interface é do 08); a tabela não suaviza a cauda
+  acima de k = 10, como no estudo.
+- **Próximo responsável:** 06 audita a paridade e o relógio; 00 decide o merge; o dono aplica os itens acima.

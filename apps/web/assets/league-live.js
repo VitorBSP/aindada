@@ -52,7 +52,7 @@
     const model = root.AIndaDaLiveModel;
     const fraction = start ? remainingFraction(start.status === "ht" ? HALF_TIME_MINUTE : start.minute || 0) : 1;
     const left = start && model
-      ? model.remainingRates(rateHome, rateAway, { minute: start.status === "ht" ? HALF_TIME_MINUTE : start.minute || 0, status: start.status, redsHome: start.homeReds, redsAway: start.awayReds })
+      ? model.remainingRates(rateHome, rateAway, { minute: start.status === "ht" ? HALF_TIME_MINUTE : start.minute || 0, status: start.status, redsHome: start.homeReds, redsAway: start.awayReds, added: start.added })
       : { home: rateHome * fraction, away: rateAway * fraction };
     const home = poissonPmf(left.home, MAX_EXTRA_GOALS);
     const away = poissonPmf(left.away, MAX_EXTRA_GOALS);
@@ -93,8 +93,27 @@
     return !Number.isNaN(updated) && now - updated > STALE_LIVE_MINUTES * 60000;
   }
 
+  /* Acréscimo conhecido (H011d, migração 0012): só com `?modelo-ao-vivo=h011c`, minuto 45 ou 90 e `added_minute`
+     inteiro. Aí o minuto fica no 45/90 e o relógio anda no k; sem isso, tudo como antes. */
+  const STOPPAGE_BASES = new Set([45, 90]);
+  const MAX_ADDED_MINUTE = 15;
+  function knowsStoppage(row) {
+    const model = root.AIndaDaLiveModel;
+    if (!model || model.variantFromFlag() !== "h011c") return false;
+    return Number.isInteger(row.added_minute) && row.added_minute >= 0 && STOPPAGE_BASES.has(row.minute);
+  }
+
+  function clockAdded(row, now) {
+    if (!knowsStoppage(row)) return null;
+    const updated = Date.parse(row.updated_at || "");
+    if (Number.isNaN(updated)) return Math.min(row.added_minute, MAX_ADDED_MINUTE);
+    const elapsed = Math.max(0, Math.floor((now - updated) / 60000));
+    return Math.min(row.added_minute + Math.min(elapsed, MAX_CLOCK_DRIFT), MAX_ADDED_MINUTE);
+  }
+
   function clockMinute(row, now) {
     if (!Number.isInteger(row.minute)) return null;
+    if (knowsStoppage(row)) return row.minute;
     const updated = Date.parse(row.updated_at || "");
     if (Number.isNaN(updated)) return row.minute;
     const elapsed = Math.max(0, Math.floor((now - updated) / 60000));
@@ -132,10 +151,11 @@
       if (!row || row.status === "scheduled") return { match, state: "scheduled", homeGoals: null, awayGoals: null, minute: null, stale: false, updatedAt: null };
       const stale = LIVE_STATUSES.has(row.status) && isStaleRow(row, now);
       const minute = row.status === "live" ? clockMinute(row, now) : Number.isInteger(row.minute) ? row.minute : null;
+      const added = row.status === "live" ? clockAdded(row, now) : null;
       // Expulsões (migração 0011): opcionais; ausentes ficam null e a conta trata como 0.
       const homeReds = Number.isInteger(row.home_red_cards) ? row.home_red_cards : null;
       const awayReds = Number.isInteger(row.away_red_cards) ? row.away_red_cards : null;
-      return { match, state: row.status, homeGoals: row.home_goals, awayGoals: row.away_goals, minute, homeReds, awayReds, stale, updatedAt: row.updated_at };
+      return { match, state: row.status, homeGoals: row.home_goals, awayGoals: row.away_goals, minute, homeReds, awayReds, added, stale, updatedAt: row.updated_at };
     });
     // Ao vivo primeiro (o sem atualização logo depois), quem ainda vai jogar por horário e os encerrados por último.
     const group = (item) => (LIVE_STATUSES.has(item.state) ? (item.stale ? 1 : 0) : item.state === "scheduled" ? 2 : 3);
@@ -193,7 +213,7 @@
         baseDiff[h] += hg - ag; baseDiff[a] += ag - hg; baseScored[h] += hg; baseScored[a] += ag;
         return;
       }
-      const start = !options.baseline && LIVE_STATUSES.has(item.state) ? { status: item.state, minute: item.minute, homeGoals: item.homeGoals, awayGoals: item.awayGoals, homeReds: item.homeReds, awayReds: item.awayReds } : null;
+      const start = !options.baseline && LIVE_STATUSES.has(item.state) ? { status: item.state, minute: item.minute, homeGoals: item.homeGoals, awayGoals: item.awayGoals, homeReds: item.homeReds, awayReds: item.awayReds, added: item.added } : null;
       draws.push({ home: index.get(item.match.home_id), away: index.get(item.match.away_id), dist: distribution(item.match, start) });
     });
     const zones = data.zones.map((zone) => ({ id: zone.zone_id, first: zone.first, last: zone.last }));
@@ -332,7 +352,7 @@
         let odds = "";
         if (item.state !== "finished") {
           const isLive = LIVE_STATUSES.has(item.state);
-          const chances = outcomeChances(distribution(match, isLive ? { status: item.state, minute: item.minute, homeGoals: item.homeGoals, awayGoals: item.awayGoals, homeReds: item.homeReds, awayReds: item.awayReds } : null));
+          const chances = outcomeChances(distribution(match, isLive ? { status: item.state, minute: item.minute, homeGoals: item.homeGoals, awayGoals: item.awayGoals, homeReds: item.homeReds, awayReds: item.awayReds, added: item.added } : null));
           const top = Math.max(chances.H, chances.D, chances.A);
           const pill = (value, label) => `<span class="mc-odd${value === top ? " is-top" : ""}"><strong>${pct(value)}</strong><span>${escapeHtml(label)}</span></span>`;
           odds = `<p class="mc-caption">${isLive ? "Probabilidade de agora (placar e tempo que falta)" : "Probabilidade do modelo"}</p>
@@ -472,5 +492,5 @@
 
   function stop() { if (active) active.stop(); }
 
-  root.AIndaDaLeagueLive = { route, stop, watchTab, mayBePlaying, prepare, tableNow, simulate, distribution, outcomeChances, clockMinute, isStaleRow, fetchLiveRows };
+  root.AIndaDaLeagueLive = { route, stop, watchTab, mayBePlaying, prepare, tableNow, simulate, distribution, outcomeChances, clockMinute, clockAdded, isStaleRow, fetchLiveRows };
 })(typeof window !== "undefined" ? window : globalThis);

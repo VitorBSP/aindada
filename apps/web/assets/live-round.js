@@ -183,7 +183,7 @@
     const model = root.AIndaDaLiveModel;
     const fraction = remainingFraction(liveMinute(row));
     const left = model
-      ? model.remainingRates(rates[0], rates[1], { minute: liveMinute(row), status: row.status, redsHome: row.home_red_cards, redsAway: row.away_red_cards })
+      ? model.remainingRates(rates[0], rates[1], { minute: liveMinute(row), status: row.status, redsHome: row.home_red_cards, redsAway: row.away_red_cards, added: row.added_minute })
       : { home: rates[0] * fraction, away: rates[1] * fraction };
     const homeExtra = poissonPmf(left.home, MAX_EXTRA_GOALS);
     const awayExtra = poissonPmf(left.away, MAX_EXTRA_GOALS);
@@ -248,8 +248,27 @@
     return !Number.isNaN(updated) && now - updated > STALE_LIVE_MINUTES * 60000;
   }
 
+  /* Acréscimo conhecido (H011d, migração 0012): só com `?modelo-ao-vivo=h011c`, minuto 45 ou 90 e `added_minute`
+     inteiro. Aí o minuto fica no 45/90 e o relógio anda no k; sem isso, tudo como antes. */
+  const STOPPAGE_BASES = new Set([45, 90]);
+  const MAX_ADDED_MINUTE = 15;
+  function knowsStoppage(row) {
+    const model = root.AIndaDaLiveModel;
+    if (!model || model.variantFromFlag() !== "h011c") return false;
+    return Number.isInteger(row.added_minute) && row.added_minute >= 0 && STOPPAGE_BASES.has(row.minute);
+  }
+
+  function clockAdded(row, now) {
+    if (!knowsStoppage(row)) return null;
+    const updated = Date.parse(row.updated_at || "");
+    if (Number.isNaN(updated)) return Math.min(row.added_minute, MAX_ADDED_MINUTE);
+    const elapsed = Math.max(0, Math.floor((now - updated) / 60000));
+    return Math.min(row.added_minute + Math.min(elapsed, MAX_CLOCK_DRIFT), MAX_ADDED_MINUTE);
+  }
+
   function clockMinute(row, now) {
     if (!Number.isInteger(row.minute)) return null;
+    if (knowsStoppage(row)) return row.minute;
     const updated = Date.parse(row.updated_at || "");
     if (Number.isNaN(updated)) return row.minute;
     const elapsed = Math.max(0, Math.floor((now - updated) / 60000));
@@ -286,6 +305,7 @@
           minute = null,
           homeReds = null,
           awayReds = null,
+          added = null,
           official = false;
         if (match.status === "finished") {
           state = "finished";
@@ -297,6 +317,7 @@
           homeGoals = row.home_goals;
           awayGoals = row.away_goals;
           minute = row.status === "live" ? clockMinute(row, now) : Number.isInteger(row.minute) ? row.minute : null;
+          added = row.status === "live" ? clockAdded(row, now) : null;
           // Expulsões (migração 0011): opcionais; ausentes ficam null e a conta trata como 0.
           homeReds = Number.isInteger(row.home_red_cards) ? row.home_red_cards : null;
           awayReds = Number.isInteger(row.away_red_cards) ? row.away_red_cards : null;
@@ -310,6 +331,7 @@
           minute,
           homeReds,
           awayReds,
+          added,
           official,
           stale,
           updatedAt: row ? row.updated_at : null,
@@ -389,6 +411,7 @@
             away_goals: item.awayGoals,
             home_red_cards: item.homeReds,
             away_red_cards: item.awayReds,
+            added_minute: item.added,
           })
         : preMatchDistribution(item.match);
       if (distribution) draws.push({ match: item.match, distribution });
@@ -1423,6 +1446,7 @@
               away_goals: item.awayGoals,
               home_red_cards: item.homeReds,
               away_red_cards: item.awayReds,
+              added_minute: item.added,
             })
           : preMatchDistribution(match);
         if (distribution) {
@@ -1874,6 +1898,7 @@
     fetchLiveRows,
     fetchHistoryPage,
     clockMinute,
+    clockAdded,
     isStaleRow,
     prepare,
     tables,

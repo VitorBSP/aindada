@@ -7,6 +7,8 @@ O cálculo roda no navegador; este módulo é a referência testável da Variant
 - ``h011c``: curva empírica da fração de gols restante minuto a minuto (H011c, ajuste de 2026, treino 2018–2025;
   1,0 no minuto 0 e piso 0,01 no 95; interpolação linear entre minutos) e efeito do saldo de expulsões: 0,665× para
   quem está com um a menos e 1,515× para o adversário. Expulsões ausentes contam 0 (vira a Variante A).
+  No acréscimo (minuto 45 ao vivo ou 90, com ``added`` = k conhecido), usa a D2 do H011d (aprovada em 2026-12-14):
+  fração restante em 45+k e 90+k, k = 0…15 (acima de 15, o valor de 15). Sem ``added``, nada muda.
 """
 
 from __future__ import annotations
@@ -116,6 +118,45 @@ CURVE: tuple[tuple[float, float], ...] = (
     (94.0, 0.0233),
     (95.0, MIN_REMAINING_FRACTION),
 )
+# H011d, D2 (ajuste de 2026, treino 2018–2025; notebooks/hipoteses/h011d_produto.json): fração restante em 45+k e
+# em 90+k, k = 0…15, 4 casas.
+MAX_ADDED_MINUTE = 15
+STOPPAGE_FIRST_HALF: tuple[float, ...] = (
+    0.5942,
+    0.5844,
+    0.5762,
+    0.5709,
+    0.5684,
+    0.5668,
+    0.5661,
+    0.5655,
+    0.5649,
+    0.567,
+    0.5682,
+    0.5679,
+    0.5705,
+    0.5724,
+    0.5706,
+    0.5832,
+)
+STOPPAGE_SECOND_HALF: tuple[float, ...] = (
+    0.078,
+    0.0661,
+    0.0547,
+    0.0432,
+    0.0328,
+    0.0252,
+    0.0214,
+    0.0182,
+    0.0166,
+    0.0161,
+    0.016,
+    0.0175,
+    0.0172,
+    0.0183,
+    0.0187,
+    0.0241,
+)
 RED_DOWN = 0.665
 RED_UP = 1.515
 VARIANTS = ("atual", "h011c")
@@ -146,6 +187,17 @@ def curve_remaining(minute: float | None, status: str | None = None) -> float:
     return MIN_REMAINING_FRACTION
 
 
+def stoppage_remaining(minute: float | None, status: str | None, added: int | None) -> float | None:
+    """Fração da D2 no acréscimo; None fora dele (minuto diferente de 45/90, intervalo ou k desconhecido)."""
+    if status == "ht" or not isinstance(added, int) or isinstance(added, bool) or added < 0:
+        return None
+    if minute == HALF_TIME_MINUTE:
+        return STOPPAGE_FIRST_HALF[min(added, MAX_ADDED_MINUTE)]
+    if minute == 90:
+        return STOPPAGE_SECOND_HALF[min(added, MAX_ADDED_MINUTE)]
+    return None
+
+
 def _red_count(value: int | None) -> int:
     return value if isinstance(value, int) and value > 0 else 0
 
@@ -168,6 +220,7 @@ def remaining_rates(
     reds_home: int | None = None,
     reds_away: int | None = None,
     variant: str = "atual",
+    added: int | None = None,
 ) -> RemainingRates:
     """Gols esperados que faltam (mandante, visitante). Sem expulsões no feed, a h011c vira a Variante A (``h011a``)."""
     if variant not in VARIANTS:
@@ -175,7 +228,8 @@ def remaining_rates(
     if variant == "atual":
         fraction = linear_remaining(minute, status)
         return RemainingRates(rate_home * fraction, rate_away * fraction, "atual")
-    fraction = curve_remaining(minute, status)
+    stoppage = stoppage_remaining(minute, status, added)
+    fraction = curve_remaining(minute, status) if stoppage is None else stoppage
     home_factor, away_factor = red_multipliers(reds_home, reds_away)
     known = reds_home is not None or reds_away is not None
     return RemainingRates(

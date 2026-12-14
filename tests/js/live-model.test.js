@@ -63,3 +63,39 @@ test("league page row without red cards is backward compatible", () => {
   const { homeReds, awayReds, ...old } = htStart;
   close(leagueDistribution("h011c", old), 1.4 * 0.5538, 1e-6);
 });
+
+/* H011d, D2: fração restante no acréscimo (45+k e 90+k) só com a flag h011c e o k conhecido (migração 0012). */
+test("H011d: stoppage tables have k = 0…15", () => assert.deepEqual([model.STOPPAGE_FIRST_HALF.length, model.STOPPAGE_SECOND_HALF.length], [16, 16]));
+test("H011d: 90+3 uses the second-half table", () => close(model.remainingRates(1, 1, { minute: 90, added: 3 }, "h011c").home, 0.0432));
+test("H011d: 45+2 uses the first-half table", () => close(model.remainingRates(1, 1, { minute: 45, status: "live", added: 2 }, "h011c").home, 0.5762));
+test("H011d: half-time ignores the stoppage minute", () => close(model.remainingRates(1, 1, { minute: 45, status: "ht", added: 4 }, "h011c").home, 0.5538));
+test("H011d: minute outside 45/90 keeps the curve", () => close(model.remainingRates(1, 1, { minute: 60, added: 0 }, "h011c").home, model.curveRemaining(60)));
+test("H011d: stoppage beyond 15 uses k = 15", () => close(model.stoppageRemaining(90, "live", 23), model.STOPPAGE_SECOND_HALF[15]));
+test("H011d: without k the stoppage keeps the h011c curve", () => close(model.remainingRates(1, 1, { minute: 90 }, "h011c").home, 0.0763));
+test("H011d: current model ignores the stoppage minute", () => close(model.remainingRates(1, 1, { minute: 90, added: 3 }).home, 5 / 95));
+
+/* clockMinute/clockAdded nas duas páginas: sem k (ou sem a flag), o relógio de hoje; com k, o minuto fica e o k anda. */
+const UPDATED = "2026-12-14T20:00:00Z";
+const THREE_MINUTES_LATER = Date.parse(UPDATED) + 3 * 60000;
+function pageClock(file, exported, flag, row, now = THREE_MINUTES_LATER) {
+  delete require.cache[require.resolve(file)];
+  globalThis.AINDA_DA_LIVE_MODEL = flag;
+  globalThis.AIndaDaLiveModel = model;
+  require(file);
+  const page = globalThis[exported];
+  const result = [page.clockMinute(row, now), page.clockAdded(row, now)];
+  delete globalThis.AINDA_DA_LIVE_MODEL;
+  return result;
+}
+for (const [file, exported] of [["../../apps/web/assets/league-live.js", "AIndaDaLeagueLive"], ["../../apps/web/assets/live-round.js", "LiveRound"]]) {
+  const name = exported === "LiveRound" ? "round page" : "league page";
+  test(`H011d ${name}: row without added_minute keeps today's clock`, () => {
+    const row = { minute: 90, updated_at: UPDATED };
+    assert.deepEqual(pageClock(file, exported, "h011c", row), [pageClock(file, exported, undefined, row)[0], null]);
+  });
+  test(`H011d ${name}: today's clock drifts to 93`, () => assert.deepEqual(pageClock(file, exported, "h011c", { minute: 90, updated_at: UPDATED }), [93, null]));
+  test(`H011d ${name}: without the flag added_minute is ignored`, () => assert.deepEqual(pageClock(file, exported, undefined, { minute: 90, added_minute: 2, updated_at: UPDATED }), [93, null]));
+  test(`H011d ${name}: with the flag the stoppage clock advances k`, () => assert.deepEqual(pageClock(file, exported, "h011c", { minute: 90, added_minute: 2, updated_at: UPDATED }), [90, 5]));
+  test(`H011d ${name}: stoppage clock stops at 15`, () => assert.deepEqual(pageClock(file, exported, "h011c", { minute: 45, added_minute: 14, updated_at: UPDATED }), [45, 15]));
+  test(`H011d ${name}: added_minute outside 45/90 keeps today's clock`, () => assert.deepEqual(pageClock(file, exported, "h011c", { minute: 67, added_minute: 0, updated_at: UPDATED }), [70, null]));
+}
