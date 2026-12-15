@@ -1444,3 +1444,107 @@ pipeline fica em `notebooks/hipoteses/h010c_xg_proprio.py`, validado só com dad
   4. corromper placares das temporadas > S não muda as previsões de S;
   5. o modelo sem finalizações reproduz a produção (`walk_forward_predictions`).
 - **Reprodução esperada:** com a janela desde 2011, a referência dá log loss 1X2 2019–2025 = 1,01855 (ADR-0022).
+
+## H012: pressão em jogo no ao vivo (card cerebro-operacao#190, 2026-12-15) — pré-registro
+
+Escrito e versionado antes de rodar. Pesquisa: não muda `src/` nem `apps/web/`. Branch `feat/h012-pressao-ao-vivo`, a
+partir de `ad9fe27`.
+
+**Hipótese:** com o mesmo placar, o time que vem pressionando até o minuto t (mais finalizações, chutes no gol e
+escanteios) faz mais gols no que resta do jogo. Somar essa pressão ao modelo ao vivo melhora a probabilidade durante o
+jogo.
+
+**Dados:**
+- Os 3.419 `summary` da ESPN 2018–2026 em cache, sem requisição nova.
+- Mesmos jogos utilizáveis, gols, vermelhos e λ pré-jogo de produção em walk-forward do H011c e do H011d. Jogo sem
+  `commentary` sai da avaliação dos dois modelos; a contagem vai no resultado.
+- Lances do `commentary` (`play.type.text`), com chave `event_key` do H011 a partir de `play.period` e
+  `play.clock.displayValue`:
+  - **finalização:** `Shot On Target`, `Shot Off Target`, `Shot Blocked`, `Shot Hit Woodwork`, os gols (`Goal`,
+    `Goal - …`, `Penalty - Scored`) e `Penalty - Saved`, `Penalty - Missed` e `Penalty - Hit Woodwork`. Gol contra fica
+    fora;
+  - **chute no gol:** `Shot On Target`, os gols acima e `Penalty - Saved`;
+  - **escanteio:** `Corner Awarded`.
+- Lado:
+  - finalização e chute no gol: o `play.team` comparado aos nomes dos dois times no `header`;
+  - escanteio: o `play.team` não é confiável (às vezes é quem cedeu). O lado vem do texto `Corner, <time>.` quando o
+    nome bate com um dos times do `header`; senão, do jogador em `Conceded by <jogador>`, procurado nos elencos
+    (`rosters`) do próprio `summary`, e o escanteio vai para o outro lado;
+  - lance sem lado resolvido é ignorado; a contagem vai no resultado.
+- Posse de bola: fora. O histórico só tem a posse final, e usá-la no minuto t seria vazamento.
+
+**Pontos de avaliação:** os checkpoints 15, 30, 45 (fim do 1º tempo, com acréscimo), 60 e 75 do H011. O estado
+(placar, vermelhos e pressão) só usa lances com chave ≤ a do checkpoint.
+
+**Modelos** (gols restantes ~ Poisson independente por lado):
+- **R (referência):** o modelo da flag `h011c` na `main` (`ad9fe27`), com a curva por minuto e os κ do vermelho
+  re-estimados em walk-forward como no H011c. A D2 do H011d só age no acréscimo, que não tem checkpoint; nestes pontos
+  R é a `h011c`.
+- **P1:** taxa restante do lado i = taxa de R × exp(β · log((SOT_i + 1)/(SOT_j + 1))), com SOT os chutes no gol até t
+  e j o adversário.
+- **P2:** como P1, com três termos: β₁ · log((F_i + 1)/(F_j + 1)) + β₂ · log((SOT_i + 1)/(SOT_j + 1)) +
+  β₃ · log((C_i + 1)/(C_j + 1)), com F as finalizações e C os escanteios.
+- β estimado por máxima verossimilhança de Poisson, com a taxa de R como offset. Amostra: os dois lados de cada jogo
+  utilizável das temporadas < S, nos 5 checkpoints; a resposta são os gols do lado depois do checkpoint.
+
+**Janelas (walk-forward):**
+- Validação 2019–2021, teste 2022–2025 e 2026 à parte. O card pede validação 2018–2021; como o acervo começa em 2018,
+  2018 não tem treino anterior e entra só como treino, como no H011d.
+- **Escolha** na validação, pelo menor log loss do 1X2: P2 só fica se melhorar ≥ 0,001 sobre P1 (parcimônia); senão
+  fica P1. Depois o teste fica congelado.
+
+**Métricas:**
+- Log loss do 1X2 final e do placar restante exato.
+- Média por jogo nos 5 checkpoints, pareada (escolhida − R).
+- IC 95% por reamostragem de 2.000 jogos, semente 2027.
+
+**Sanidades** (as duas têm de dar 0,0):
+1. Corromper gols, vermelhos e lances das temporadas ≥ S não muda nada do que foi estimado para S (curva, κ e β).
+2. Embaralhar os lances e gols posteriores ao checkpoint não muda as taxas previstas no checkpoint.
+
+**Veredito** da escolhida contra R:
+- **APROVADA** se:
+  - no teste 2022–2025, Δ 1X2 ≤ −0,001 (parcimônia) e Δ placar restante ≤ 0;
+  - em 2026, Δ 1X2 ≤ 0 e Δ placar restante ≤ +0,001.
+- **REJEITADA** caso contrário.
+- Aprovar não muda o produto. O robô do ao vivo ler o `summary` durante os jogos (estimativa do card: cerca de 500
+  requisições por rodada) é decisão do dono, e o modelo entra primeiro no sombra (ADR-0018).
+
+### H012: resultado — rejeitada
+
+Script `notebooks/hipoteses/h012_pressao_ao_vivo.py`; agregados em `notebooks/hipoteses/h012_resultados.json`, sem ID
+nem nome (B1). Rodado depois do pré-registro `738014d`, sem mudar o protocolo.
+
+Dados:
+- Os 3.419 `summary` em cache, sem requisição nova. 3.389 jogos utilizáveis, todos com `commentary`; nenhum ficou de
+  fora da avaliação.
+- Por jogo: 25,4 finalizações, 8,0 chutes no gol e 8,6 escanteios. As finalizações batem com a tabela do H010a numa
+  amostra de 200 jogos (4.545 contra 4.545).
+- Ignorados: 581 escanteios sem lado resolvido (cerca de 2%) e 1 lance sem relógio.
+- As 2 sanidades deram 0,0.
+
+Validação 2019–2021, log loss do 1X2 (média dos checkpoints):
+
+| R | P1 | P2 |
+|---|---|---|
+| 0,81698 | 0,81717 | 0,81575 |
+
+A P2 melhora 0,0014 sobre a P1, acima da parcimônia de 0,001, então a escolhida é a P2.
+
+P2 − R, média por jogo nos checkpoints 15/30/45/60/75, IC 95%:
+
+| Janela | Jogos | Δ log loss 1X2 | Δ log loss placar restante |
+|---|---|---|---|
+| Teste 2022–2025 | 1.519 | −0,0013 (−0,0030 a +0,0005) | −0,0020 (−0,0039 a −0,0001) |
+| 2026 (amostra nova) | 380 | +0,0009 (−0,0034 a +0,0052) | +0,0012 (−0,0034 a +0,0058) |
+
+- Veredito: **REJEITADA**. O teste passa (−0,0013 no 1X2, além da parcimônia, e o placar restante não piora), mas 2026
+  piora nas duas métricas: no 1X2 o limite era ≤ 0; no placar restante, ≤ +0,001.
+- No teste, o ganho cai ao longo do jogo: −0,0027 no 1X2 aos 15', −0,0014 aos 30', −0,0009 aos 45', −0,0008 aos 60' e
+  −0,0006 aos 75'. Nenhum IC por checkpoint exclui o zero.
+- **Informativo:** a P1 (só chutes no gol) não muda nada: Δ 1X2 +0,0001 no teste e −0,0001 em 2026.
+- Ajuste de 2026 (treino 2018–2025, 3.009 jogos), β da P2 por log-razão: finalizações +0,059, chutes no gol −0,042 e
+  escanteios +0,032. O sinal negativo dos chutes no gol, com as finalizações positivas, aparece em todas as temporadas
+  e indica colinearidade entre os dois termos. Não há leitura causal.
+- **Leitura (inferida):** o efeito da pressão sobre o resto do jogo é pequeno (exp(0,059 · log 2) ≈ 1,04 para o dobro
+  de finalizações) e não se repete na amostra nova. Não vale a coleta do `summary` durante os jogos.
