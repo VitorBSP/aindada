@@ -863,6 +863,16 @@ pesquisa não entram nos notebooks (decisão B1).
   - qual `SOG` está certo quando atletas e time divergem;
   - se a Série A 2015–2017 inteira tem a mesma cobertura da amostra;
   - a Série A antes de 2015.
+| H010c | xG próprio sem pênaltis (npxG), com pré-treino em PL/LaLiga 2014-15+ e Série A desde 2015, no modelo de gols de produção contra `cmp-elo-ad-0.3.0 + SOG (3, 8)`; validação 2018–2021, teste 2022–2025, 2026 à parte | [cerebro-operacao#209](https://github.com/VitorBSP/cerebro-operacao/issues/209) | **PRÉ-REGISTRADA; sem resultado.** O pipeline está validado só com dados sintéticos (sanidades 0,0). Aguarda o parquet de chutes do acervo | `h010c_xg_proprio.py` (notebook do resultado ainda não existe) |
+
+## H010c — xG próprio sem pênaltis com pré-treino cross-league (2026-12-15) — pré-registrada
+
+- **Pré-registro:** seção H010c de `docs/methodology/validation.md`, commit `eb20a9a`, anterior ao código e a qualquer
+  dado real.
+- **Pipeline:** `h010c_xg_proprio.py`; checagem com dados sintéticos em `h010c_checagem_sintetica.py`. Sem coleta
+  externa. `src/` não muda.
+- **Estado:** sem resultado nem veredito até o parquet do acervo chegar (`duckai-aindada-acervo`, branch
+  `claude/h010c-tabelas`). O SHA-256 dele será conferido contra o manifesto.
 
 ## H012 — Pressão em jogo no ao vivo (2026-12-15)
 
