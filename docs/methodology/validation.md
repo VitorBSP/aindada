@@ -1352,3 +1352,51 @@ Pré-registro no commit `05adc9c`. `src/` intacto.
 - A LaLiga melhora no teste com o Kalman (informativo), mas não na validação.
 - Na Série A, ratings dinâmicos e Kalman somam incerteza duas vezes e passam do IC 90% na validação.
 - Não repetir: dinâmico + H003b com os parâmetros atuais.
+
+## H013b: SOG da ESPN no modelo de gols da Premier League e da LaLiga (card cerebro-operacao#208, 2026-12-15) — pré-registro
+
+Pré-registro escrito e commitado **antes** de qualquer ajuste ou métrica da H013b. Base: cobertura da H013a
+(`notebooks/hipoteses/H013a_cobertura_sog_ligas_europeias.ipynb`, PR #79). Estilo do H005b. `src/` e a produção das
+ligas não mudam; uma eventual adoção é decisão do dono.
+
+- **Pergunta:** acrescentar ao modelo de gols de produção das ligas (`ligas-0.1.0+cmp-elo-ad-0.3.0`, conjunto
+  `elo_attack_defense` com a configuração de `data/gold/league_model_config_<liga>.json`) o log da média com
+  decaimento do `SOG` feito (meia-vida 3 jogos) e sofrido (meia-vida 8), como no ADR-0022, melhora o log loss 1X2?
+- **Referência (produção):** walk-forward igual ao do tuning das ligas (`leagues/validation.py`): janela de 10
+  temporadas, primeira de treino = primeira do histórico + 1, Dixon-Coles e dispersão de gols ligados, features de
+  `compute_features` com os `rating_params` da produção. Sanidade de reprodução: o log loss 1X2 da referência no
+  teste 2023–2025 tem de bater com o `league_tuning_report_<liga>.json` (0,98211 na Premier League e 0,96830 na
+  LaLiga) com diferença absoluta < 1e-5. Se não bater, a H013b para e é relatada como bloqueada.
+- **Variantes** (mesma complexidade entre si; meias-vidas fixas em 3 e 8, sem busca):
+  - **A, soma de atletas:** `SOG` = soma de `SOG` por atleta (`parse_team_shots`, `athlete_shots_on_target`);
+  - **B, SOG do time:** `shotsOnTarget` do time no boxscore; onde ele falta (ou é 0 contradito pela soma de atletas),
+    usa a soma de atletas. Motivo fixado antes: na Premier League 2016-17 o do time falta em 99% dos jogos, e sem o
+    preenchimento a variante B ficaria uma temporada inteira sem leitura.
+  - A escolha de qual `SOG` vale em 2020-21 a 2024-25 (onde as duas contagens divergem em 21% a 63% dos jogos) não é
+    feita à mão: sai da regra de seleção abaixo, na validação.
+- **Temporadas (só as aptas pela H013a):**
+  - leituras de `SOG` entram apenas das temporadas com SOG apto: Premier League 2010-11 e 2014-15 a 2025-26; LaLiga
+    2012-13 a 2014-15, 2017-18 a 2021-22 e 2023-24 a 2025-26. Nas demais, a leitura é ausente (nunca 0): o estado do
+    clube não é atualizado e a variável sem histórico é imputada com a média do **treino** da temporada (como no H005);
+  - jogos avaliados: só os de temporadas aptas dentro de cada janela, com os mesmos jogos para referência e variantes.
+- **Janelas** (as mesmas do protocolo das ligas, ADR-0011): validação 2020-21 a 2022-23 e teste 2023-24 a 2025-26.
+  Na LaLiga a validação fica com 2020-21 e 2021-22 (2022-23 não é apta). A temporada 2026-27 fica de fora (sem silver
+  local: o football-data.org exige token).
+- **Seleção, por liga, só na validação:** `select_with_parsimony` do repositório sobre o log loss 1X2, com
+  complexidade 0 para a produção e 1 para A e B. A produção fica se estiver a até +0,001 da melhor (parcimônia
+  ≤ +0,001); entre A e B vence o menor log loss.
+- **Teste e veredito, por liga** (o teste só é olhado depois da seleção):
+  - diferença pareada (escolhida − produção) do log loss 1X2 por jogo, IC 95% por 2.000 reamostragens dos mesmos
+    jogos, semente 2027;
+  - **APROVADA** se a validação escolheu A ou B e o limite superior do IC 95% no teste é < 0;
+  - **PRECISA_REFINO** se a validação escolheu A ou B, a média no teste é < 0 e o IC cruza 0;
+  - **REJEITADA** se a validação ficou com a produção ou se a média no teste é ≥ 0.
+  - Só relatados, sem decidir: log loss de placar e de clean sheet por mando, e as duas variantes no teste.
+- **Sanidades anti-vazamento (têm de dar exatamente 0,0):**
+  - S1: em 20 datas sorteadas (semente 2027) na validação e no teste, apagar toda leitura de `SOG` de jogos na própria
+    data ou depois não muda nenhuma variável de `SOG` de jogos até a data: máxima diferença absoluta = 0,0;
+  - S2: as probabilidades de cada temporada avaliada não mudam quando se apagam do conjunto as temporadas posteriores
+    a ela: máxima diferença absoluta = 0,0.
+- **Saídas:** `notebooks/hipoteses/h013b_sog_ligas.py`, notebook `H013b_sog_ligas_europeias.ipynb` e
+  `h013b_resultados.json` só com agregados (B1: nenhum nome ou id de clube, atleta ou jogo). Cru da ESPN fora do Git
+  (`data/raw/espn_shots_leagues/`, coleta da H013a).
