@@ -204,3 +204,106 @@ def test_row_with_red_cards_sends_both_columns() -> None:
         live.build_score("2099-sintetico-a-sintetico-b", "live", "1-0", 30, 38), home_red_cards=1, away_red_cards=0
     )
     assert (score.as_row()["home_red_cards"], score.as_row()["away_red_cards"]) == (1, 0)
+
+
+# ---------------------------------------------------------------------------- H011d, D2 no acréscimo (migração 0012)
+
+
+def _h011d(name: str) -> Any:
+    return json.loads((ROOT / "notebooks" / "hipoteses" / name).read_text(encoding="utf-8"))
+
+
+def test_stoppage_tables_are_the_product_fit_rounded() -> None:
+    product = _h011d("h011d_produto.json")
+    fitted = [round(share, 4) for share in product["fracao_D2_45_mais_k"] + product["fracao_D2_90_mais_k"]]
+    assert list(live_model.STOPPAGE_FIRST_HALF + live_model.STOPPAGE_SECOND_HALF) == fitted
+
+
+def test_stoppage_tables_match_the_approved_study() -> None:
+    study = _h011d("h011d_resultados.json")["ajuste_2026"]
+    first = list(live_model.STOPPAGE_FIRST_HALF[: len(study["fracao_D2_45_mais_k"])])
+    assert first + list(live_model.STOPPAGE_SECOND_HALF) == study["fracao_D2_45_mais_k"] + study["fracao_D2_90_mais_k"]
+
+
+def test_stoppage_ninety_plus_three() -> None:
+    rates = live_model.remaining_rates(1.0, 1.0, minute=90, added=3, variant="h011c")
+    assert rates.home == pytest.approx(live_model.STOPPAGE_SECOND_HALF[3])
+
+
+def test_stoppage_ignored_at_half_time() -> None:
+    rates = live_model.remaining_rates(1.0, 1.0, minute=45, status="ht", added=4, variant="h011c")
+    assert rates.home == pytest.approx(0.5538)
+
+
+def test_stoppage_ignored_outside_45_and_90() -> None:
+    rates = live_model.remaining_rates(1.0, 1.0, minute=60, added=0, variant="h011c")
+    assert rates.home == pytest.approx(live_model.curve_remaining(60))
+
+
+def test_stoppage_ignored_by_the_current_model() -> None:
+    assert live_model.remaining_rates(1.0, 1.0, minute=90, added=3).home == pytest.approx(5 / 95)
+
+
+def test_stoppage_beyond_fifteen_uses_fifteen() -> None:
+    assert live_model.stoppage_remaining(90, "live", 23) == live_model.STOPPAGE_SECOND_HALF[15]
+
+
+ADDED = [None, 0, 1, 3, 7, 15, 20]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node indisponível")
+def test_javascript_stoppage_tables_match_python() -> None:
+    js = _node(
+        "const m = require(process.argv[1]);"
+        "process.stdout.write(JSON.stringify([m.STOPPAGE_FIRST_HALF, m.STOPPAGE_SECOND_HALF, m.MAX_ADDED_MINUTE]));"
+    )
+    python = [list(live_model.STOPPAGE_FIRST_HALF), list(live_model.STOPPAGE_SECOND_HALF), live_model.MAX_ADDED_MINUTE]
+    assert js == python
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node indisponível")
+def test_javascript_stoppage_probability_matches_python_within_1e_9() -> None:
+    cases = [
+        (minute, status, added, *state)
+        for minute in (44, 45, 60, 89, 90, 93)
+        for status in ("live", "ht")
+        for added in ADDED
+        for state in STATES
+    ]
+    js = _node(
+        "const m = require(process.argv[1]);"
+        f"const cases = {json.dumps(cases)};"
+        "process.stdout.write(JSON.stringify(cases.map(([minute, status, added, rh, ra, gh, ga]) => {"
+        " const r = m.remainingRates(rh, ra, {minute, status, added: added === null ? undefined : added,"
+        " redsHome: gh % 2, redsAway: 0}, 'h011c');"
+        " return m.outcomeProbabilities(r.home, r.away, gh, ga); })));"
+    )
+    gap = 0.0
+    for probabilities, (minute, status, added, rate_home, rate_away, goals_home, goals_away) in zip(
+        js, cases, strict=True
+    ):
+        rates = live_model.remaining_rates(
+            rate_home,
+            rate_away,
+            minute=minute,
+            status=status,
+            reds_home=goals_home % 2,
+            reds_away=0,
+            variant="h011c",
+            added=added,
+        )
+        python = live_model.outcome_probabilities(rates.home, rates.away, goals_home, goals_away)
+        gap = max(gap, *(abs(a - b) for a, b in zip(probabilities, python, strict=True)))
+    assert gap <= 1e-9
+
+
+@pytest.mark.parametrize(
+    ("clock", "expected"), [("90'+3'", 3), ("45'+2'", 2), ("67'", 0), ("90'+28'", 15), ("HT", None), ("", None)]
+)
+def test_espn_added_minute(clock: str, expected: int | None) -> None:
+    assert live.espn_added_minute({"displayClock": clock}) == expected
+
+
+def test_added_minute_only_in_the_row_when_known() -> None:
+    row = live.build_score("2099-sintetico-a-sintetico-b", "live", "1-0", 90, 38).as_row()
+    assert "added_minute" not in row

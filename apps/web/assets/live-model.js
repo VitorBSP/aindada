@@ -6,6 +6,10 @@
      restante no intervalo) e efeito do cartão vermelho no saldo de expulsões: 0,665× para quem está com um a menos
      e 1,515× para o adversário; um de cada lado se anula. Estudo: notebooks/hipoteses/h011c_curva_por_minuto.py.
      Sem expulsões no feed (campo ausente), conta 0 e a conta vira a Variante A (só a curva).
+     No acréscimo (minuto 45 ou 90 com `added` = k conhecido, coluna `added_minute` da migração 0012), a h011c usa a
+     D2 do H011d (aprovada em 2026-12-14): fração restante em 45+k e 90+k, k = 0…15 (acima de 15, o valor de 15).
+     Estudo: notebooks/hipoteses/h011d_acrescimos.py; tabela em notebooks/hipoteses/h011d_produto.json. Sem `added`,
+     nada muda.
    A variante sai da flag explícita: `?modelo-ao-vivo=h011c` no endereço ou `window.AINDA_DA_LIVE_MODEL = "h011c"`
    antes deste arquivo. Sem flag, nada muda. Espelho em Python: src/brasileirao/live_model.py (mesmas constantes). */
 (function (root) {
@@ -31,6 +35,10 @@
     [88, 0.1011], [89, 0.0896], [90, 0.0763], [91, 0.0631], [92, 0.0498], [93, 0.0365], [94, 0.0233],
     [95, MIN_REMAINING_FRACTION],
   ];
+  // H011d, D2 (ajuste de 2026, treino 2018–2025): fração restante em 45+k e em 90+k, k = 0…15, 4 casas.
+  const MAX_ADDED_MINUTE = 15;
+  const STOPPAGE_FIRST_HALF = [0.5942, 0.5844, 0.5762, 0.5709, 0.5684, 0.5668, 0.5661, 0.5655, 0.5649, 0.567, 0.5682, 0.5679, 0.5705, 0.5724, 0.5706, 0.5832];
+  const STOPPAGE_SECOND_HALF = [0.078, 0.0661, 0.0547, 0.0432, 0.0328, 0.0252, 0.0214, 0.0182, 0.0166, 0.0161, 0.016, 0.0175, 0.0172, 0.0183, 0.0187, 0.0241];
   const RED_DOWN = 0.665;
   const RED_UP = 1.515;
   const VARIANTS = new Set(["atual", "h011c"]);
@@ -66,6 +74,13 @@
     return MIN_REMAINING_FRACTION;
   }
 
+  /* Fração da D2 no acréscimo: só com minuto 45 (ao vivo, não no intervalo) ou 90 e k inteiro ≥ 0; senão null. */
+  function stoppageRemaining(minute, status, added) {
+    if (status === "ht" || !Number.isInteger(added) || added < 0) return null;
+    const table = minute === HALF_TIME_MINUTE ? STOPPAGE_FIRST_HALF : minute === 90 ? STOPPAGE_SECOND_HALF : null;
+    return table ? table[Math.min(added, MAX_ADDED_MINUTE)] : null;
+  }
+
   /* Contagem de expulsões do feed: ausente ou inválida conta 0 (retrocompatível com linhas e snapshots antigos). */
   const redCount = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
 
@@ -82,7 +97,8 @@
       const fraction = linearRemaining(state.minute, state.status);
       return { home: rateHome * fraction, away: rateAway * fraction, variant: "atual" };
     }
-    const fraction = curveRemaining(state.minute, state.status);
+    const stoppage = stoppageRemaining(state.minute, state.status, state.added);
+    const fraction = stoppage === null ? curveRemaining(state.minute, state.status) : stoppage;
     const known = Number.isInteger(state.redsHome) || Number.isInteger(state.redsAway);
     const [homeFactor, awayFactor] = redMultipliers(state.redsHome, state.redsAway);
     return { home: rateHome * fraction * homeFactor, away: rateAway * fraction * awayFactor, variant: known ? "h011c" : "h011a" };
@@ -117,6 +133,6 @@
     return [home / total, draw / total, away / total];
   }
 
-  root.AIndaDaLiveModel = { CURVE, MAX_GOALS, outcomeProbabilities, RED_DOWN, RED_UP, MATCH_MINUTES, MIN_REMAINING_FRACTION, variantFromFlag, linearRemaining, curveRemaining, redMultipliers, remainingRates };
+  root.AIndaDaLiveModel = { CURVE, STOPPAGE_FIRST_HALF, STOPPAGE_SECOND_HALF, MAX_ADDED_MINUTE, stoppageRemaining, MAX_GOALS, outcomeProbabilities, RED_DOWN, RED_UP, MATCH_MINUTES, MIN_REMAINING_FRACTION, variantFromFlag, linearRemaining, curveRemaining, redMultipliers, remainingRates };
   if (typeof module !== "undefined" && module.exports) module.exports = root.AIndaDaLiveModel;
 })(typeof window !== "undefined" ? window : globalThis);
