@@ -1352,3 +1352,68 @@ Pré-registro no commit `05adc9c`. `src/` intacto.
 - A LaLiga melhora no teste com o Kalman (informativo), mas não na validação.
 - Na Série A, ratings dinâmicos e Kalman somam incerteza duas vezes e passam do IC 90% na validação.
 - Não repetir: dinâmico + H003b com os parâmetros atuais.
+
+## H012: pressão em jogo no ao vivo (card cerebro-operacao#190, 2026-12-15) — pré-registro
+
+Escrito e versionado antes de rodar. Pesquisa: não muda `src/` nem `apps/web/`. Branch `feat/h012-pressao-ao-vivo`, a
+partir de `ad9fe27`.
+
+**Hipótese:** com o mesmo placar, o time que vem pressionando até o minuto t (mais finalizações, chutes no gol e
+escanteios) faz mais gols no que resta do jogo. Somar essa pressão ao modelo ao vivo melhora a probabilidade durante o
+jogo.
+
+**Dados:**
+- Os 3.419 `summary` da ESPN 2018–2026 em cache, sem requisição nova.
+- Mesmos jogos utilizáveis, gols, vermelhos e λ pré-jogo de produção em walk-forward do H011c e do H011d. Jogo sem
+  `commentary` sai da avaliação dos dois modelos; a contagem vai no resultado.
+- Lances do `commentary` (`play.type.text`), com chave `event_key` do H011 a partir de `play.period` e
+  `play.clock.displayValue`:
+  - **finalização:** `Shot On Target`, `Shot Off Target`, `Shot Blocked`, `Shot Hit Woodwork`, os gols (`Goal`,
+    `Goal - …`, `Penalty - Scored`) e `Penalty - Saved`, `Penalty - Missed` e `Penalty - Hit Woodwork`. Gol contra fica
+    fora;
+  - **chute no gol:** `Shot On Target`, os gols acima e `Penalty - Saved`;
+  - **escanteio:** `Corner Awarded`.
+- Lado:
+  - finalização e chute no gol: o `play.team` comparado aos nomes dos dois times no `header`;
+  - escanteio: o `play.team` não é confiável (às vezes é quem cedeu). O lado vem do texto `Corner, <time>.` quando o
+    nome bate com um dos times do `header`; senão, do jogador em `Conceded by <jogador>`, procurado nos elencos
+    (`rosters`) do próprio `summary`, e o escanteio vai para o outro lado;
+  - lance sem lado resolvido é ignorado; a contagem vai no resultado.
+- Posse de bola: fora. O histórico só tem a posse final, e usá-la no minuto t seria vazamento.
+
+**Pontos de avaliação:** os checkpoints 15, 30, 45 (fim do 1º tempo, com acréscimo), 60 e 75 do H011. O estado
+(placar, vermelhos e pressão) só usa lances com chave ≤ a do checkpoint.
+
+**Modelos** (gols restantes ~ Poisson independente por lado):
+- **R (referência):** o modelo da flag `h011c` na `main` (`ad9fe27`), com a curva por minuto e os κ do vermelho
+  re-estimados em walk-forward como no H011c. A D2 do H011d só age no acréscimo, que não tem checkpoint; nestes pontos
+  R é a `h011c`.
+- **P1:** taxa restante do lado i = taxa de R × exp(β · log((SOT_i + 1)/(SOT_j + 1))), com SOT os chutes no gol até t
+  e j o adversário.
+- **P2:** como P1, com três termos: β₁ · log((F_i + 1)/(F_j + 1)) + β₂ · log((SOT_i + 1)/(SOT_j + 1)) +
+  β₃ · log((C_i + 1)/(C_j + 1)), com F as finalizações e C os escanteios.
+- β estimado por máxima verossimilhança de Poisson, com a taxa de R como offset. Amostra: os dois lados de cada jogo
+  utilizável das temporadas < S, nos 5 checkpoints; a resposta são os gols do lado depois do checkpoint.
+
+**Janelas (walk-forward):**
+- Validação 2019–2021, teste 2022–2025 e 2026 à parte. O card pede validação 2018–2021; como o acervo começa em 2018,
+  2018 não tem treino anterior e entra só como treino, como no H011d.
+- **Escolha** na validação, pelo menor log loss do 1X2: P2 só fica se melhorar ≥ 0,001 sobre P1 (parcimônia); senão
+  fica P1. Depois o teste fica congelado.
+
+**Métricas:**
+- Log loss do 1X2 final e do placar restante exato.
+- Média por jogo nos 5 checkpoints, pareada (escolhida − R).
+- IC 95% por reamostragem de 2.000 jogos, semente 2027.
+
+**Sanidades** (as duas têm de dar 0,0):
+1. Corromper gols, vermelhos e lances das temporadas ≥ S não muda nada do que foi estimado para S (curva, κ e β).
+2. Embaralhar os lances e gols posteriores ao checkpoint não muda as taxas previstas no checkpoint.
+
+**Veredito** da escolhida contra R:
+- **APROVADA** se:
+  - no teste 2022–2025, Δ 1X2 ≤ −0,001 (parcimônia) e Δ placar restante ≤ 0;
+  - em 2026, Δ 1X2 ≤ 0 e Δ placar restante ≤ +0,001.
+- **REJEITADA** caso contrário.
+- Aprovar não muda o produto. O robô do ao vivo ler o `summary` durante os jogos (estimativa do card: cerca de 500
+  requisições por rodada) é decisão do dono, e o modelo entra primeiro no sombra (ADR-0018).
