@@ -5426,6 +5426,56 @@ Branch `feat/track-record-producer`, a partir de `origin/main` (`a175906`).
   acima de k = 10, como no estudo.
 - **Próximo responsável:** 06 audita a paridade e o relógio; 00 decide o merge; o dono aplica os itens acima.
 
+## H010c: pré-registro e pipeline do xG próprio sem pênaltis, sem coleta externa (card cerebro-operacao#209, 2026-12-15)
+
+Pedido do Agente 00, confirmado pelo dono no chat de Modelagem: pré-registro e pipeline, sem coleta externa e sem
+merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
+
+1. **O que mudou**
+   - `docs/methodology/validation.md` (commit `eb20a9a`, antes de qualquer código ou dado real): seção do
+     pré-registro, com entrada, exclusões, grade do nível 1, variantes do nível 2, períodos, critério e sanidades.
+   - `notebooks/hipoteses/h010c_xg_proprio.py`: o pipeline.
+     - Entrada com SHA-256 do manifesto e checagem de esquema, liga, marca `synthetic` e coordenadas.
+     - Exclusões da Série A e corte D_S por temporada.
+     - Nível 1: npxG com os pools `serie_a` e `cross_league`, nas variantes base e com interações.
+     - Pênaltis contados à parte.
+     - Nível 2: com o decaimento do H010b.
+     - Sanidades.
+     - Gerador de chutes sintéticos.
+   - `notebooks/hipoteses/h010c_checagem_sintetica.py`: roda o caminho inteiro sobre a fixture sintética.
+   - `src/`, `.github/` e o `record-prospective` não mudaram.
+2. **Evidência** (dados sintéticos de `tests/fixtures/synthetic.py`, sem significado estatístico)
+   - Sanidades pré-registradas, todas 0,0:
+     - desfechos futuros no nível 1;
+     - corte cross-league;
+     - leituras futuras de npxG e SOG;
+     - placares futuros no modelo de gols.
+   - Controles mostram que as sanidades não são vazias:
+     - alterar desfechos do passado muda o npxG (diferença máxima 0,78);
+     - tirar chutes estrangeiros anteriores ao corte muda o npxG (0,015).
+   - Entregas recusadas com erro claro: marca `synthetic` sem permissão, coordenada divergente, coluna faltando e
+     SHA-256 divergente.
+   - Exclusões e pênaltis:
+     - o jogo com gols acima do placar é excluído;
+     - os 379 chutes de pênalti ficam sem npxG e são contados à parte.
+   - O esquema e a normalização também conferem com a saída real do parser do H010a (cache local): 169 chutes na
+     escala 0–1 e 111 na 0–100. Nenhum resultado foi calculado com eles.
+   - `ruff check` e `ruff format --check` limpos nos dois arquivos.
+3. **Premissas e limitações**
+   - A entrada esperada é o parquet do chat de Dados, com o esquema da tabela de chutes do H010a mais `league`,
+     `season` e `match_date`. A liga pode vir como código da ESPN (`bra.1`, `eng.1`, `esp.1`) ou como slug do
+     projeto.
+   - Sem a tabela de jogos do H010a na entrega, a regra de cobertura < 80% não é aplicada (previsto no pré-registro).
+   - O SOG da referência vem do cache local da ESPN de 2010–2026 (fora do Git, coletado no H005). O resultado precisa
+     rodar num ambiente com esse cache.
+   - O cache local já tem `commentary` com x/y na Série A 2015–2017 (amostra de 15 jogos por temporada). O Agente 00 foi
+     avisado; a entrada continua sendo o parquet do acervo.
+4. **Próximo responsável**
+   - Chat de Dados: publicar o parquet e o manifesto no `duckai-aindada-acervo`, branch `claude/h010c-tabelas`.
+   - Agente 02: rodar o notebook do resultado quando o parquet chegar, conferindo o SHA-256.
+   - Agente 06: auditar o pré-registro antes do resultado.
+5. **Para o Agente 08:** nada a implementar; a adoção, se houver, é decisão do dono.
+
 ## H013b: SOG da ESPN no modelo de gols das ligas europeias (card cerebro-operacao#208, 2026-12-15)
 
 1. **O que mudou** (só pesquisa; `src/` e a produção das ligas intactos):
