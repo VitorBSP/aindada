@@ -782,7 +782,9 @@ def _espn_with_red_card() -> dict[str, Any]:
     comp = payload["events"][0]["competitions"][0]
     comp["competitors"][0]["team"]["id"] = "10"
     comp["competitors"][1]["team"]["id"] = "20"
-    comp["details"] = [{"redCard": True, "team": {"id": "10"}, "clock": {"displayValue": "58'"}}]
+    comp["details"] = [
+        {"redCard": True, "team": {"id": "10"}, "clock": {"displayValue": "58'"}, "athletesInvolved": [{"id": "901"}]}
+    ]
     return payload
 
 
