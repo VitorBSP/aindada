@@ -709,6 +709,7 @@ pesquisa não entram nos notebooks (decisão B1).
 
 | H011 | Modo ao vivo: ritmo de gols por minuto (A), fator do cartão vermelho (B) e os dois juntos (C) contra o modelo atual do navegador (Poisson × (95 − m)/95, sem expulsão), com os `keyEvents` da ESPN em cache (2018–2026) | [cerebro-operacao#89](https://github.com/VitorBSP/cerebro-operacao/issues/89) | **APROVADA (A, B e C); recomendada C**. Teste 2022–2025, média dos checkpoints 15/30/45/60/75: Δ 1X2 −0,0044 (IC 95% −0,0081 a −0,0010) e placar restante −0,0087 (IC −0,0145 a −0,0031). Com um a menos, o time faz 0,69 da taxa e o adversário 1,56 | [`H011_ao_vivo_vermelho_e_ritmo.ipynb`](H011_ao_vivo_vermelho_e_ritmo.ipynb) |
 | H011d | Modo ao vivo: fração restante de gols nos acréscimos `45`, `45+k`, `90` e `90+k` (D1 empírica, D2 pela duração esperada do acréscimo) contra a `h011c` com o minuto preso em 45/90; e auditoria dos vermelhos do `scoreboard` | [cerebro-operacao#206](https://github.com/VitorBSP/cerebro-operacao/issues/206), [#89](https://github.com/VitorBSP/cerebro-operacao/issues/89) | **APROVADA (D2)**. Teste 2022–2025, global: Δ 1X2 −0,0007 (IC −0,0013 a −0,0001) e placar restante −0,0025 (IC −0,0032 a −0,0017); minuto 90': −0,0144 e −0,0396. Vermelhos: só os com atleta batem com os `keyEvents` em 2018–2026 | [`H011d_acrescimos_ao_vivo.ipynb`](H011d_acrescimos_ao_vivo.ipynb) |
+| H012 | Modo ao vivo: pressão até o minuto t (finalizações, chutes no gol e escanteios do `commentary` da ESPN) somada à `h011c` | [cerebro-operacao#190](https://github.com/VitorBSP/cerebro-operacao/issues/190) | **REJEITADA (P2)**. Teste 2022–2025: Δ 1X2 −0,0013 (IC −0,0030 a +0,0005) e placar restante −0,0020; 2026: +0,0009 e +0,0012, piora na amostra nova | [`h012_pressao_ao_vivo.py`](h012_pressao_ao_vivo.py) |
 
 ## H011 — Modo ao vivo: ritmo de gols e cartão vermelho (2026-12-08)
 
@@ -882,3 +883,51 @@ pesquisa não entram nos notebooks (decisão B1).
   - 2026: Δ 1X2 −0,00005.
 - **Veredito `PRECISA_REFINO`:** ganho no limite da parcimônia. O npxG sozinho (modo A) não substitui o SOG.
   Sanidades 0,0; reprodução 1,01855. Notebook: [`H010c_xg_proprio_npxg.ipynb`](H010c_xg_proprio_npxg.ipynb).
+
+## H012 — Pressão em jogo no ao vivo (2026-12-15)
+
+- **Pergunta:** com o mesmo placar, o time que vem pressionando até o minuto t faz mais gols no resto do jogo? Somar a
+  pressão à `h011c` melhora a probabilidade ao vivo?
+- **Protocolo:** pré-registro em `docs/methodology/validation.md` (seção H012, commit `738014d`), antes de rodar.
+  Validação 2019–2021 (2018 só treino), teste 2022–2025 e 2026 à parte. Checkpoints 15/30/45/60/75. Parcimônia de
+  0,001. Posse de bola fora.
+- **Dados:** os 3.419 `summary` da ESPN em cache (3.389 jogos utilizáveis, todos com `commentary`), sem requisição
+  nova. Escanteio com lado pelo texto e pelo elenco, porque o `play.team` dos escanteios às vezes é o time que cedeu.
+- **Resultado:** **REJEITADA**. A P2 (finalizações, chutes no gol e escanteios) melhora no teste (Δ 1X2 −0,0013, com o
+  IC cruzando o zero) e piora em 2026 (+0,0009 no 1X2 e +0,0012 no placar restante). A P1 (só chutes no gol) não muda
+  nada. As 2 sanidades deram 0,0. Agregados em `h012_resultados.json`, sem ID nem nome (B1).
+- **O que assumi:** que o minuto dos lances no `commentary` é o do relógio, e que o `play.team` das finalizações é o
+  time que finalizou (os nomes nos textos conferem, com variação de grafia).
+- **O que não chequei:**
+  - pressão recente (janelas, por exemplo, dos últimos 15 minutos) no lugar da acumulada;
+  - interação da pressão com o placar;
+  - xG por lance (H010a) no lugar das contagens;
+  - os 581 escanteios sem lado (cerca de 2%).
+
+| H013b | SOG da ESPN (`elo_attack_defense_sog`, meias-vidas 3 e 8 do ADR-0022) no modelo de gols da Premier League e da LaLiga contra a produção das ligas, com duas contagens: soma de atletas (A) e SOG do time (B) | [cerebro-operacao#208](https://github.com/VitorBSP/cerebro-operacao/issues/208) | **Premier League: APROVADA** (B; teste 2023–2025 Δ 1X2 −0,0042, IC 95% −0,0082 a −0,00003). **LaLiga: PRECISA_REFINO** (A; Δ 1X2 −0,0009, IC −0,0030 a +0,0012). Sanidades S1 e S2 = 0,0 | [`H013b_sog_ligas_europeias.ipynb`](H013b_sog_ligas_europeias.ipynb) |
+
+## H013b — SOG da ESPN nas ligas europeias (2026-12-15)
+
+- **Pedido:** dono, em 2026-12-15 (pelo Coordenador). Branch `feat/h013b-sog-ligas`, a partir de `origin/main`
+  (`ad9fe27`). Pré-registro em `docs/methodology/validation.md` (seção H013b, commit `ab22484`), antes de rodar.
+  `src/` e a produção das ligas não mudam.
+- **Desenho:**
+  - referência: produção das ligas (`elo_attack_defense`, `rating_params` de `league_model_config_<liga>.json`);
+    reproduzida nas cinco casas (0,98211 e 0,96830);
+  - variantes: `elo_attack_defense_sog` com leituras só das temporadas aptas pela H013a;
+  - validação 2020-21 a 2022-23 (LaLiga sem 2022-23), teste 2023-24 a 2025-26;
+  - parcimônia de +0,001 no 1X2, IC pareado com 2.000 reamostragens e semente 2027.
+- **Resultado:**
+  - Premier League: validação escolhe B (−0,0022). Teste 1X2 0,98211 → 0,97792, placar −0,0071 (IC −0,0132 a
+    −0,0007), SG fora −0,0023 (IC cruza 0). **APROVADA**, com o limite superior do IC colado em 0;
+  - LaLiga: validação escolhe A (−0,0026). Teste 1X2 −0,0009 com IC cruzando 0 e placar +0,0009. **PRECISA_REFINO**;
+  - A e B diferem ≈0,0005 na validação, abaixo da parcimônia: os dados não decidem a contagem.
+- **Sanidades:** S1 (apagar leituras na data e depois não muda o SOG até a data) e S2 (sem temporadas futuras, as
+  probabilidades não mudam) = 0,0 nas duas ligas.
+- **O que assumi:**
+  - que as meias-vidas da Série A (3 e 8) valem nas ligas, sem ajuste;
+  - que o preenchimento da variante B pela soma de atletas, onde falta o SOG do time, é neutro.
+- **O que não chequei:**
+  - a temporada 2026-27 (sem silver local);
+  - o efeito no nível de temporada (título, vaga, rebaixamento), porque só o 1X2 por jogo decide aqui;
+  - meias-vidas próprias para as ligas.

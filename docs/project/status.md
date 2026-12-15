@@ -5476,6 +5476,30 @@ merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
    - Agente 06: auditar o pré-registro antes do resultado.
 5. **Para o Agente 08:** nada a implementar; a adoção, se houver, é decisão do dono.
 
+## H013b: SOG da ESPN no modelo de gols das ligas europeias (card cerebro-operacao#208, 2026-12-15)
+
+1. **O que mudou** (só pesquisa; `src/` e a produção das ligas intactos):
+   - pré-registro e resultado em `docs/methodology/validation.md` (seção H013b, pré-registro em `ab22484`);
+   - `notebooks/hipoteses/h013b_sog_ligas.py`, o notebook `H013b_sog_ligas_europeias.ipynb` e
+     `h013b_resultados.json` (só agregados);
+   - a entrada H013b no `INDEX.md`.
+2. **Evidência**:
+   - a referência reproduz o tuning de produção das ligas (0,98211 e 0,96830 no teste);
+   - S1 e S2 = 0,0;
+   - **Premier League: APROVADA** (variante B, SOG do time: Δ 1X2 −0,0042, IC 95% −0,0082 a −0,00003);
+   - **LaLiga: PRECISA_REFINO** (variante A, soma de atletas: Δ −0,0009, IC cruza 0).
+3. **Premissas e limitações**:
+   - meias-vidas da Série A (3 e 8) sem ajuste;
+   - o IC da Premier League encosta em 0;
+   - as contagens A e B não se distinguem na validação;
+   - 2026-27 fora (sem token do football-data.org);
+   - termos da ESPN `[não lido]`.
+4. **Próximos responsáveis**:
+   - 06: auditar o PR;
+   - dono: decidir se o SOG entra na produção da Premier League, o que exige ADR próprio, como o ADR-0022, porque o
+     ADR-0022 limita o SOG à Série A;
+   - 02: se a LaLiga for refinada, pré-registrar meias-vidas próprias.
+
 ## H010c: resultado contra o pré-registro, veredito PRECISA_REFINO (card cerebro-operacao#209, 2026-12-15)
 
 1. **O que mudou:**
