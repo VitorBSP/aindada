@@ -1400,3 +1400,17 @@ ligas não mudam; uma eventual adoção é decisão do dono.
 - **Saídas:** `notebooks/hipoteses/h013b_sog_ligas.py`, notebook `H013b_sog_ligas_europeias.ipynb` e
   `h013b_resultados.json` só com agregados (B1: nenhum nome ou id de clube, atleta ou jogo). Cru da ESPN fora do Git
   (`data/raw/espn_shots_leagues/`, coleta da H013a).
+
+### H013b — resultado (2026-12-15)
+
+Notebook `notebooks/hipoteses/H013b_sog_ligas_europeias.ipynb`; agregados em `notebooks/hipoteses/h013b_resultados.json`.
+Rodado depois do pré-registro `ab22484`, sem mudança nele.
+
+| Liga | Validação (escolhida) | Teste Δ 1X2 (IC 95%) | Teste Δ placar (IC 95%) | Veredito |
+|---|---|---|---|---|
+| Premier League | B, SOG do time: −0,0022 | −0,0042 (−0,0082 a −0,00003) | −0,0071 (−0,0132 a −0,0007) | **APROVADA** |
+| LaLiga | A, soma de atletas: −0,0026 | −0,0009 (−0,0030 a +0,0012) | +0,0009 (−0,0026 a +0,0045) | **PRECISA_REFINO** |
+
+- A referência reproduz o log loss 1X2 do tuning de produção no teste (0,98211 e 0,96830); S1 e S2 = 0,0.
+- A diferença entre A e B na validação (≈0,0005) é menor que a parcimônia: a contagem de SOG não é decidida pelos dados.
+- O limite superior do IC da Premier League fica colado em 0. A produção das ligas não muda; adotar é decisão do dono.
