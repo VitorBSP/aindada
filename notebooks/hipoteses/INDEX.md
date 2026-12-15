@@ -893,3 +893,31 @@ pesquisa não entram nos notebooks (decisão B1).
   - interação da pressão com o placar;
   - xG por lance (H010a) no lugar das contagens;
   - os 581 escanteios sem lado (cerca de 2%).
+
+| H013b | SOG da ESPN (`elo_attack_defense_sog`, meias-vidas 3 e 8 do ADR-0022) no modelo de gols da Premier League e da LaLiga contra a produção das ligas, com duas contagens: soma de atletas (A) e SOG do time (B) | [cerebro-operacao#208](https://github.com/VitorBSP/cerebro-operacao/issues/208) | **Premier League: APROVADA** (B; teste 2023–2025 Δ 1X2 −0,0042, IC 95% −0,0082 a −0,00003). **LaLiga: PRECISA_REFINO** (A; Δ 1X2 −0,0009, IC −0,0030 a +0,0012). Sanidades S1 e S2 = 0,0 | [`H013b_sog_ligas_europeias.ipynb`](H013b_sog_ligas_europeias.ipynb) |
+
+## H013b — SOG da ESPN nas ligas europeias (2026-12-15)
+
+- **Pedido:** dono, em 2026-12-15 (pelo Coordenador). Branch `feat/h013b-sog-ligas`, a partir de `origin/main`
+  (`ad9fe27`). Pré-registro em `docs/methodology/validation.md` (seção H013b, commit `ab22484`), antes de rodar.
+  `src/` e a produção das ligas não mudam.
+- **Desenho:**
+  - referência: produção das ligas (`elo_attack_defense`, `rating_params` de `league_model_config_<liga>.json`);
+    reproduzida nas cinco casas (0,98211 e 0,96830);
+  - variantes: `elo_attack_defense_sog` com leituras só das temporadas aptas pela H013a;
+  - validação 2020-21 a 2022-23 (LaLiga sem 2022-23), teste 2023-24 a 2025-26;
+  - parcimônia de +0,001 no 1X2, IC pareado com 2.000 reamostragens e semente 2027.
+- **Resultado:**
+  - Premier League: validação escolhe B (−0,0022). Teste 1X2 0,98211 → 0,97792, placar −0,0071 (IC −0,0132 a
+    −0,0007), SG fora −0,0023 (IC cruza 0). **APROVADA**, com o limite superior do IC colado em 0;
+  - LaLiga: validação escolhe A (−0,0026). Teste 1X2 −0,0009 com IC cruzando 0 e placar +0,0009. **PRECISA_REFINO**;
+  - A e B diferem ≈0,0005 na validação, abaixo da parcimônia: os dados não decidem a contagem.
+- **Sanidades:** S1 (apagar leituras na data e depois não muda o SOG até a data) e S2 (sem temporadas futuras, as
+  probabilidades não mudam) = 0,0 nas duas ligas.
+- **O que assumi:**
+  - que as meias-vidas da Série A (3 e 8) valem nas ligas, sem ajuste;
+  - que o preenchimento da variante B pela soma de atletas, onde falta o SOG do time, é neutro.
+- **O que não chequei:**
+  - a temporada 2026-27 (sem silver local);
+  - o efeito no nível de temporada (título, vaga, rebaixamento), porque só o 1X2 por jogo decide aqui;
+  - meias-vidas próprias para as ligas.
