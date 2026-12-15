@@ -1417,3 +1417,42 @@ jogo.
 - **REJEITADA** caso contrário.
 - Aprovar não muda o produto. O robô do ao vivo ler o `summary` durante os jogos (estimativa do card: cerca de 500
   requisições por rodada) é decisão do dono, e o modelo entra primeiro no sombra (ADR-0018).
+
+### H012: resultado — rejeitada
+
+Script `notebooks/hipoteses/h012_pressao_ao_vivo.py`; agregados em `notebooks/hipoteses/h012_resultados.json`, sem ID
+nem nome (B1). Rodado depois do pré-registro `738014d`, sem mudar o protocolo.
+
+Dados:
+- Os 3.419 `summary` em cache, sem requisição nova. 3.389 jogos utilizáveis, todos com `commentary`; nenhum ficou de
+  fora da avaliação.
+- Por jogo: 25,4 finalizações, 8,0 chutes no gol e 8,6 escanteios. As finalizações batem com a tabela do H010a numa
+  amostra de 200 jogos (4.545 contra 4.545).
+- Ignorados: 581 escanteios sem lado resolvido (cerca de 2%) e 1 lance sem relógio.
+- As 2 sanidades deram 0,0.
+
+Validação 2019–2021, log loss do 1X2 (média dos checkpoints):
+
+| R | P1 | P2 |
+|---|---|---|
+| 0,81698 | 0,81717 | 0,81575 |
+
+A P2 melhora 0,0014 sobre a P1, acima da parcimônia de 0,001, então a escolhida é a P2.
+
+P2 − R, média por jogo nos checkpoints 15/30/45/60/75, IC 95%:
+
+| Janela | Jogos | Δ log loss 1X2 | Δ log loss placar restante |
+|---|---|---|---|
+| Teste 2022–2025 | 1.519 | −0,0013 (−0,0030 a +0,0005) | −0,0020 (−0,0039 a −0,0001) |
+| 2026 (amostra nova) | 380 | +0,0009 (−0,0034 a +0,0052) | +0,0012 (−0,0034 a +0,0058) |
+
+- Veredito: **REJEITADA**. O teste passa (−0,0013 no 1X2, além da parcimônia, e o placar restante não piora), mas 2026
+  piora nas duas métricas: no 1X2 o limite era ≤ 0; no placar restante, ≤ +0,001.
+- No teste, o ganho cai ao longo do jogo: −0,0027 no 1X2 aos 15', −0,0014 aos 30', −0,0009 aos 45', −0,0008 aos 60' e
+  −0,0006 aos 75'. Nenhum IC por checkpoint exclui o zero.
+- **Informativo:** a P1 (só chutes no gol) não muda nada: Δ 1X2 +0,0001 no teste e −0,0001 em 2026.
+- Ajuste de 2026 (treino 2018–2025, 3.009 jogos), β da P2 por log-razão: finalizações +0,059, chutes no gol −0,042 e
+  escanteios +0,032. O sinal negativo dos chutes no gol, com as finalizações positivas, aparece em todas as temporadas
+  e indica colinearidade entre os dois termos. Não há leitura causal.
+- **Leitura (inferida):** o efeito da pressão sobre o resto do jogo é pequeno (exp(0,059 · log 2) ≈ 1,04 para o dobro
+  de finalizações) e não se repete na amostra nova. Não vale a coleta do `summary` durante os jogos.

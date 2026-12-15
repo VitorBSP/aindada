@@ -45,7 +45,11 @@ GOLD = ROOT / "data/gold/matches_model.csv"
 GOALS = {"Goal", "Goal - Header", "Goal - Volley", "Goal - Free-kick", "Penalty - Scored"}
 ON_TARGET = {"Shot On Target", "Penalty - Saved"} | GOALS
 SHOTS = ON_TARGET | {
-    "Shot Off Target", "Shot Blocked", "Shot Hit Woodwork", "Penalty - Missed", "Penalty - Hit Woodwork"
+    "Shot Off Target",
+    "Shot Blocked",
+    "Shot Hit Woodwork",
+    "Penalty - Missed",
+    "Penalty - Hit Woodwork",
 }
 CORNER = "Corner Awarded"
 CORNER_TEXT = re.compile(r"^Corner,\s*(.+?)\.\s*Conceded by\s*(.+?)\.?\s*$")
@@ -111,13 +115,15 @@ def parse_pressure(summary: Mapping[str, Any]) -> tuple[list[dict[str, Any]], Co
         if side not in ("home", "away"):
             dropped["sem_lado_" + ("escanteio" if kind == CORNER else "finalizacao")] += 1
             continue
-        rows.append({
-            "side": side,
-            "key": h.event_key(int(period), int(clock.group(1)), int(clock.group(2) or 0)),
-            "shot": int(kind in SHOTS),
-            "sot": int(kind in ON_TARGET),
-            "corner": int(kind == CORNER),
-        })
+        rows.append(
+            {
+                "side": side,
+                "key": h.event_key(int(period), int(clock.group(1)), int(clock.group(2) or 0)),
+                "shot": int(kind in SHOTS),
+                "sot": int(kind in ON_TARGET),
+                "corner": int(kind == CORNER),
+            }
+        )
     return rows, dropped
 
 
@@ -142,8 +148,10 @@ def load_pressure(games_table: Path, raw: Path) -> tuple[pd.DataFrame, set[str],
 
 def pressure_at(game_pressure: pd.DataFrame, key: float) -> dict[str, dict[str, int]]:
     seen = game_pressure[game_pressure["key"] <= key]
-    return {side: {name: int(seen.loc[seen["side"] == side, name].sum()) for name in ("shot", "sot", "corner")}
-            for side in ("home", "away")}
+    return {
+        side: {name: int(seen.loc[seen["side"] == side, name].sum()) for name in ("shot", "sot", "corner")}
+        for side in ("home", "away")
+    }
 
 
 def features(pressure: Mapping[str, Mapping[str, int]], side: str, names: Sequence[str]) -> np.ndarray:
@@ -151,14 +159,21 @@ def features(pressure: Mapping[str, Mapping[str, int]], side: str, names: Sequen
     return np.array([np.log((pressure[side][n] + 1) / (pressure[other][n] + 1)) for n in names], dtype=float)
 
 
-def adjust(rate_home: float, rate_away: float, pressure: Mapping[str, Mapping[str, int]], variant: str,
-           betas: Mapping[str, np.ndarray]) -> tuple[float, float]:
+def adjust(
+    rate_home: float,
+    rate_away: float,
+    pressure: Mapping[str, Mapping[str, int]],
+    variant: str,
+    betas: Mapping[str, np.ndarray],
+) -> tuple[float, float]:
     if variant == "R":
         return rate_home, rate_away
     names = FEATURES[variant]
     beta = betas[variant]
-    return (rate_home * float(np.exp(features(pressure, "home", names) @ beta)),
-            rate_away * float(np.exp(features(pressure, "away", names) @ beta)))
+    return (
+        rate_home * float(np.exp(features(pressure, "home", names) @ beta)),
+        rate_away * float(np.exp(features(pressure, "away", names) @ beta)),
+    )
 
 
 # ------------------------------------------------------------------------------------------------- ajuste
@@ -176,8 +191,14 @@ def poisson_fit(x: np.ndarray, offset: np.ndarray, y: np.ndarray, iterations: in
     return beta
 
 
-def checkpoint_rows(events_data: pd.DataFrame, pressure_data: pd.DataFrame, games: pd.DataFrame,
-                    rates: pd.DataFrame, item: c.Fitted, match_ids: Iterable[str]) -> list[dict[str, Any]]:
+def checkpoint_rows(
+    events_data: pd.DataFrame,
+    pressure_data: pd.DataFrame,
+    games: pd.DataFrame,
+    rates: pd.DataFrame,
+    item: c.Fitted,
+    match_ids: Iterable[str],
+) -> list[dict[str, Any]]:
     """Por jogo e checkpoint: estado, pressão e taxas de R."""
     events_by = dict(tuple(events_data.groupby("match_id")))
     pressure_by = dict(tuple(pressure_data.groupby("match_id")))
@@ -192,12 +213,21 @@ def checkpoint_rows(events_data: pd.DataFrame, pressure_data: pd.DataFrame, game
         for minute in CHECKPOINTS:
             key = h.checkpoint_key(minute)
             state = h.state_at(game_events, key)
-            r_home, r_away = c.rates_at(minute, state, rate_home, rate_away, item.tables["C_completa"],
-                                        item.factors["C_completa"])
-            rows.append({"match_id": match_id, "minute": minute, "state": state,
-                         "pressure": pressure_at(game_pressure, key), "r_home": r_home, "r_away": r_away,
-                         "final_home": int(finals.at[match_id, "home_goals"]),
-                         "final_away": int(finals.at[match_id, "away_goals"])})
+            r_home, r_away = c.rates_at(
+                minute, state, rate_home, rate_away, item.tables["C_completa"], item.factors["C_completa"]
+            )
+            rows.append(
+                {
+                    "match_id": match_id,
+                    "minute": minute,
+                    "state": state,
+                    "pressure": pressure_at(game_pressure, key),
+                    "r_home": r_home,
+                    "r_away": r_away,
+                    "final_home": int(finals.at[match_id, "home_goals"]),
+                    "final_away": int(finals.at[match_id, "away_goals"]),
+                }
+            )
     return rows
 
 
@@ -206,8 +236,10 @@ def fit_betas(rows: Sequence[Mapping[str, Any]]) -> dict[str, np.ndarray]:
     for variant, names in FEATURES.items():
         x, offset, y = [], [], []
         for row in rows:
-            for side, rate, goals in (("home", row["r_home"], row["final_home"] - row["state"]["goals_home"]),
-                                      ("away", row["r_away"], row["final_away"] - row["state"]["goals_away"])):
+            for side, rate, goals in (
+                ("home", row["r_home"], row["final_home"] - row["state"]["goals_home"]),
+                ("away", row["r_away"], row["final_away"] - row["state"]["goals_away"]),
+            ):
                 x.append(features(row["pressure"], side, names))
                 offset.append(np.log(max(rate, 1e-12)))
                 y.append(goals)
@@ -215,8 +247,9 @@ def fit_betas(rows: Sequence[Mapping[str, Any]]) -> dict[str, np.ndarray]:
     return betas
 
 
-def fit_season(events_data: pd.DataFrame, pressure_data: pd.DataFrame, games: pd.DataFrame, rates: pd.DataFrame,
-               season: int) -> tuple[c.Fitted, dict[str, np.ndarray]]:
+def fit_season(
+    events_data: pd.DataFrame, pressure_data: pd.DataFrame, games: pd.DataFrame, rates: pd.DataFrame, season: int
+) -> tuple[c.Fitted, dict[str, np.ndarray]]:
     item = c.fit_season(events_data, games, rates, season)
     training = games.loc[games["evaluable"] & (games["season"] < season), "match_id"]
     return item, fit_betas(checkpoint_rows(events_data, pressure_data, games, rates, item, training))
@@ -225,8 +258,13 @@ def fit_season(events_data: pd.DataFrame, pressure_data: pd.DataFrame, games: pd
 # ---------------------------------------------------------------------------------------------- avaliação
 
 
-def evaluate(events_data: pd.DataFrame, pressure_data: pd.DataFrame, games: pd.DataFrame, rates: pd.DataFrame,
-             seasons: Iterable[int]) -> tuple[pd.DataFrame, dict[int, tuple[c.Fitted, dict[str, np.ndarray]]]]:
+def evaluate(
+    events_data: pd.DataFrame,
+    pressure_data: pd.DataFrame,
+    games: pd.DataFrame,
+    rates: pd.DataFrame,
+    seasons: Iterable[int],
+) -> tuple[pd.DataFrame, dict[int, tuple[c.Fitted, dict[str, np.ndarray]]]]:
     rows: list[dict[str, Any]] = []
     fitted = {}
     for season in seasons:
@@ -237,8 +275,16 @@ def evaluate(events_data: pd.DataFrame, pressure_data: pd.DataFrame, games: pd.D
             for variant in VARIANTS:
                 home, away = adjust(row["r_home"], row["r_away"], row["pressure"], variant, betas)
                 ll_1x2, ll_score = c.losses_from_rates(home, away, row["state"], row["final_home"], row["final_away"])
-                rows.append({"match_id": row["match_id"], "season": season, "minute": row["minute"],
-                             "variant": variant, "ll_1x2": ll_1x2, "ll_score": ll_score})
+                rows.append(
+                    {
+                        "match_id": row["match_id"],
+                        "season": season,
+                        "minute": row["minute"],
+                        "variant": variant,
+                        "ll_1x2": ll_1x2,
+                        "ll_score": ll_score,
+                    }
+                )
     return pd.DataFrame(rows), fitted
 
 
@@ -247,8 +293,14 @@ def per_game(losses: pd.DataFrame, seasons: Iterable[int], minutes: Sequence[int
     return subset.groupby(["variant", "match_id"])[["ll_1x2", "ll_score"]].mean()
 
 
-def paired(losses: pd.DataFrame, variant: str, seasons: Iterable[int], minutes: Sequence[int] = CHECKPOINTS,
-           n_resamples: int = 2000, seed: int = SEED) -> dict[str, float]:
+def paired(
+    losses: pd.DataFrame,
+    variant: str,
+    seasons: Iterable[int],
+    minutes: Sequence[int] = CHECKPOINTS,
+    n_resamples: int = 2000,
+    seed: int = SEED,
+) -> dict[str, float]:
     table = per_game(losses, seasons, minutes)
     left, right = table.loc["R"].sort_index(), table.loc[variant].sort_index()
     draws = np.random.default_rng(seed).integers(0, len(left), (n_resamples, len(left)))
@@ -289,8 +341,13 @@ def _numbers(item: c.Fitted, betas: Mapping[str, np.ndarray]) -> np.ndarray:
     return np.array(values + [b for v in FEATURES for b in betas[v]], dtype=float)
 
 
-def sanity_training(events_data: pd.DataFrame, pressure_data: pd.DataFrame, games: pd.DataFrame,
-                    rates: pd.DataFrame, fitted: Mapping[int, tuple[c.Fitted, dict[str, np.ndarray]]]) -> float:
+def sanity_training(
+    events_data: pd.DataFrame,
+    pressure_data: pd.DataFrame,
+    games: pd.DataFrame,
+    rates: pd.DataFrame,
+    fitted: Mapping[int, tuple[c.Fitted, dict[str, np.ndarray]]],
+) -> float:
     rng = np.random.default_rng(SEED)
     gap = 0.0
     for season in (2022, 2026):
@@ -307,8 +364,12 @@ def sanity_training(events_data: pd.DataFrame, pressure_data: pd.DataFrame, game
     return gap
 
 
-def sanity_state(events_data: pd.DataFrame, pressure_data: pd.DataFrame, games: pd.DataFrame,
-                 fitted: Mapping[int, tuple[c.Fitted, dict[str, np.ndarray]]]) -> float:
+def sanity_state(
+    events_data: pd.DataFrame,
+    pressure_data: pd.DataFrame,
+    games: pd.DataFrame,
+    fitted: Mapping[int, tuple[c.Fitted, dict[str, np.ndarray]]],
+) -> float:
     rng = np.random.default_rng(SEED)
     ids = games.loc[games["evaluable"] & (games["season"] >= 2022), "match_id"].sample(200, random_state=7)
     events_by = dict(tuple(events_data.groupby("match_id")))
@@ -353,8 +414,9 @@ def main(output: Path = HERE / "h012_resultados.json") -> dict[str, Any]:
     features_data = compute_features(matches, config.rating_params)
     rates = walk_forward_full(features_data, range(2018, 2027), "elo_attack_defense", first_training_season=2006)
     games = games.copy()
-    games["evaluable"] = games["usable"] & games["match_id"].isin(with_commentary) & games["match_id"].isin(
-        rates["match_id"])
+    games["evaluable"] = (
+        games["usable"] & games["match_id"].isin(with_commentary) & games["match_id"].isin(rates["match_id"])
+    )
 
     losses, fitted = evaluate(events_data, pressure_data, games, rates, range(2019, 2027))
     chosen, validation = choose(losses)
@@ -373,8 +435,9 @@ def main(output: Path = HERE / "h012_resultados.json") -> dict[str, Any]:
     report = {
         "protocolo": "docs/methodology/validation.md, seção H012 (pré-registro 738014d)",
         "proveniencia": {
-            "code_commit": subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
-                                          text=True, check=False).stdout.strip(),
+            "code_commit": subprocess.run(
+                ["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+            ).stdout.strip(),
             "espn_summaries": len(summaries),
             "espn_summaries_sha256_concat": digest.hexdigest(),
             "games_table_sha256": _sha(GAMES_TABLE),
