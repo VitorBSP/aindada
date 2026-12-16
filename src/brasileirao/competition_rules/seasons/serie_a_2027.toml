@@ -23,7 +23,6 @@ pending = [
   "sudamericana",
   "external",
   "transition.relegated_from_a",
-  "transition.promoted_from_b",
   "transition.clubs",
 ]
 
@@ -67,5 +66,14 @@ as_of = "PENDENTE_CBF"
 # Conferir com `brasileirao.competition_rules.season_transition` antes de preencher. Nunca preencher de memória.
 from_season = 2026
 relegated_from_a = "PENDENTE_CBF"
-promoted_from_b = "PENDENTE_CBF"
+# Promovidos da Série B 2026 (2026-12-16), lidos pelo workflow serie-b-virada, run 49781798432
+# (https://github.com/VitorBSP/aindada/actions/runs/49781798432), na `main` 96d51b9:
+# - classificação final: predefinição "Tabela do Campeonato Brasileiro da Série B - 2026", revisão 73578521
+#   (2026-11-29); 20 clubes com 38 jogos; 1º Novorizontino e 2º Juventude (Art. 5º);
+# - playoffs (Art. 13): página "Campeonato Brasileiro de Futebol de 2026 - Série B", revisão 73706949
+#   (2026-12-13); 3º Vila Nova-GO × 6º Atlético-GO 1–1 e 2–0 (pontos); 4º Fortaleza × 5º Criciúma 0–1 e 2–0
+#   (saldo).
+# Fonte: Wikipédia em português, CC BY-SA 4.0 (catálogo, `wikipedia_pt`). Conferido por `expected_transition`.
+promoted_from_b = ["novorizontino", "juventude", "vila-nova", "fortaleza"]
+promoted_from_b_revisions = { page = 73706949, standings = 73578521 }
 clubs = "PENDENTE_CBF"
