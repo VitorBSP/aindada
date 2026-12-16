@@ -167,6 +167,17 @@ class LiveScore:
         return row
 
 
+def batches_by_keys(rows: Sequence[Mapping[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Lote dividido por conjunto de chaves: o PostgREST recusa lote com chaves diferentes (PGRST102).
+
+    Chave ausente continua a querer dizer "manter o valor do banco"; lote homogêneo segue em um só grupo.
+    """
+    groups: dict[tuple[str, ...], list[dict[str, Any]]] = {}
+    for row in rows:
+        groups.setdefault(tuple(sorted(row)), []).append(dict(row))
+    return list(groups.values())
+
+
 def parse_score(text: str) -> tuple[int, int]:
     match = SCORE.match(text)
     if not match:
@@ -311,13 +322,13 @@ class LiveClient:
         if any(score.round is None for score in scores):
             raise LiveScoreError("gravar linha nova exige a rodada (--round)")
         resolution = "ignore-duplicates" if keep_existing else "merge-duplicates"
-        rows = self._call(
-            "POST",
-            {"on_conflict": "match_id"},
-            f"resolution={resolution},return=representation",
-            [score.as_row() for score in scores],
-        )
-        return list(rows or [])
+        written: list[dict[str, Any]] = []
+        for batch in batches_by_keys([score.as_row() for score in scores]):
+            rows = self._call(
+                "POST", {"on_conflict": "match_id"}, f"resolution={resolution},return=representation", batch
+            )
+            written.extend(rows or [])
+        return written
 
     def update(self, score: LiveScore) -> dict[str, Any]:
         """Atualiza um jogo já na tabela (sem precisar repetir a rodada)."""

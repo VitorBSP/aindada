@@ -807,3 +807,58 @@ def test_added_minute_written_with_the_flag(tmp_path: Path) -> None:
     payload = _espn_payload("in", "STATUS_IN_PROGRESS", "90'+3'", 2, 1)
     writes, _ = _espn_watch((200, payload), tmp_path, {"LIVE_WRITE_ADDED_MINUTE": "1"})
     assert (writes[0]["minute"], writes[0]["added_minute"]) == (90, 3)
+
+
+def _mixed_batch(**live_extra: Any) -> list[Any]:
+    return [
+        live.LiveScore("2099-mix-1", "live", 1, 0, 90, round=38, added_minute=3, **live_extra),
+        live.LiveScore("2099-mix-2", "ht", 0, 0, 45, round=38, home_red_cards=1, away_red_cards=0),
+        live.LiveScore("2099-mix-3", "finished", 2, 2, None, round=38),
+    ]
+
+
+def _upsert_calls(scores: list[Any], response: Any = None) -> tuple[list[dict[str, Any]], FakeSender]:
+    sender = FakeSender([] if response is None else response)
+    written = live.LiveClient("https://sintetico.supabase.co", "chave-sintetica", sender).upsert(scores)
+    return written, sender
+
+
+def test_mixed_batch_posts_have_equal_keys_inside_each_post() -> None:
+    _, sender = _upsert_calls(_mixed_batch())
+    assert all(len({tuple(sorted(row)) for row in call[3]}) == 1 for call in sender.calls)
+
+
+def test_mixed_batch_writes_no_null_red_cards() -> None:
+    _, sender = _upsert_calls(_mixed_batch())
+    rows = [row for call in sender.calls for row in call[3]]
+    assert [row.get("home_red_cards", "omitida") for row in rows] == ["omitida", 1, "omitida"]
+
+
+def test_mixed_batch_keeps_every_row() -> None:
+    _, sender = _upsert_calls(_mixed_batch())
+    assert sorted(row["match_id"] for call in sender.calls for row in call[3]) == [
+        "2099-mix-1",
+        "2099-mix-2",
+        "2099-mix-3",
+    ]
+
+
+def test_mixed_batch_returns_rows_of_every_post() -> None:
+    written, _ = _upsert_calls(_mixed_batch(), [_row()])
+    assert len(written) == 3
+
+
+def test_batch_without_new_columns_is_one_post_as_before() -> None:
+    scores = [
+        live.LiveScore("2099-mix-1", "live", 1, 0, 90, round=38),
+        live.LiveScore("2099-mix-3", "finished", 2, 2, None, round=38),
+    ]
+    _, sender = _upsert_calls(scores)
+    assert [call[3] for call in sender.calls] == [[score.as_row() for score in scores]]
+
+
+def test_patch_update_body_is_unchanged() -> None:
+    sender = FakeSender([_row()])
+    score = live.LiveScore(MATCH, "ht", 0, 0, 45)
+    live.LiveClient("https://sintetico.supabase.co", "chave-sintetica", sender).update(score)
+    assert sender.calls[0][3] == {"status": "ht", "home_goals": 0, "away_goals": 0, "minute": 45}
