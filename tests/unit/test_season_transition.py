@@ -18,12 +18,15 @@ from brasileirao.competition_rules.season_transition import (
     expected_transition,
     next_season_problems,
 )
+from brasileirao.data_pipeline.clubs import load_club_registry
 from brasileirao.serie_b.rules import load_serie_b_rules
 
 SYNTHETIC_A = [f"syn-a{position:02d}" for position in range(1, 21)]
 SYNTHETIC_B = [f"syn-b{position:02d}" for position in range(1, 21)]
 PLAYOFF_GROUPS = [(3, 6), (4, 5)]
 KNOWN = SYNTHETIC_A + SYNTHETIC_B
+# Itens da virada já preenchidos com fonte (card #40, run 49781798432 do serie-b-virada).
+FILLED_TRANSITION = {("transition", "promoted_from_b"), ("transition", "promoted_from_b_revisions")}
 
 
 def _transition(playoff_winners: list[str] | None = None) -> Transition:
@@ -117,6 +120,7 @@ def test_2027_skeleton_copies_no_rule_value_from_2026() -> None:
     """Fora de identificação (temporada, nome, origem) e do bloco `status`, todo valor é o marcador."""
     raw = tomllib.loads((SEASONS_DIR / "serie_a_2027.toml").read_text(encoding="utf-8"))
     identity = {("competition", "season"), ("competition", "name"), ("transition", "from_season")}
+    identity |= FILLED_TRANSITION
     values = {
         (section, key): value
         for section, table in raw.items()
@@ -125,3 +129,33 @@ def test_2027_skeleton_copies_no_rule_value_from_2026() -> None:
         if (section, key) not in identity
     }
     assert set(values.values()) == {PENDING_MARKER}
+
+
+def _skeleton_2027() -> dict[str, dict[str, object]]:
+    return tomllib.loads((SEASONS_DIR / "serie_a_2027.toml").read_text(encoding="utf-8"))
+
+
+def test_2027_promoted_match_the_validator_on_the_read_standings() -> None:
+    """Classificação final e vencedores dos playoffs lidos no run 49781798432 (Wikipédia, revisões fixadas)."""
+    serie_b = load_serie_b_rules(2026)
+    order = [
+        "novorizontino", "juventude", "vila-nova", "fortaleza", "criciuma", "atletico-go", "crb", "goias",
+        "sport", "operario-pr", "sao-bernardo", "botafogo-sp", "athletic-mg", "cuiaba", "nautico", "ceara",
+        "avai", "londrina", "america-mg", "ponte-preta",
+    ]  # fmt: skip
+    transition = expected_transition(
+        (), order, ["vila-nova", "fortaleza"],
+        relegation_count=0,
+        direct_promotion_count=serie_b.direct_promotion_count,
+        playoff_groups=serie_b.playoff_groups,
+    )  # fmt: skip
+    assert list(transition.promoted_from_b) == _skeleton_2027()["transition"]["promoted_from_b"]
+
+
+def test_2027_promoted_are_registered_in_serie_a() -> None:
+    known = set(load_club_registry().clubs)
+    assert set(_skeleton_2027()["transition"]["promoted_from_b"]) <= known  # type: ignore[arg-type]
+
+
+def test_2027_filled_transition_is_no_longer_listed_as_pending() -> None:
+    assert "transition.promoted_from_b" not in _skeleton_2027()["status"]["pending"]  # type: ignore[operator]

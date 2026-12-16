@@ -5621,3 +5621,31 @@ Pedido do Agente 00 (`docs/project/virada-2027.md`, linha V3, dono 01), confirma
 4. **Próximo responsável:** Agente 01, escudos com proveniência; Agente 03, V2 quando o regulamento de 2027 sair.
    Rerrodar o `serie-b-virada` deve terminar sem problemas.
 5. **Para o Agente 08:** nada a implementar agora; escudo dos dois clubes pendente.
+
+## Card #40: V3 e promovidos no `serie_a_2027.toml` (2026-12-16)
+
+1. **O que mudou:**
+   - O cadastro de `novorizontino` e `vila-nova` no `data/reference/clubs.csv` (V3) veio do #91, do chat de Dados.
+     Este PR não mexe nele.
+   - No `serie_a_2027.toml`, `transition.promoted_from_b` ficou `["novorizontino", "juventude", "vila-nova",
+     "fortaleza"]`, com as revisões da Wikipédia fixadas (página 73706949, classificação 73578521). O item saiu
+     da lista `pending`.
+   - `official = false` não mudou, e o carregador segue recusando 2027.
+   - Testes novos em `tests/unit/test_season_transition.py`: o validador sobre a classificação lida bate com o
+     TOML, e os promovidos estão no cadastro da Série A.
+2. **Evidência:**
+   - Run 49781798432 do `serie-b-virada`.
+   - `pytest -q` com 1.857 passando e 6 pulados; ruff e mypy limpos.
+3. **Premissas e limitações:**
+   - Os números da Série B são os da Wikipédia, sem segunda fonte.
+   - Os aliases de fonte da Série A (football-data.org, ESPN) para os dois clubes não foram conferidos. Se o
+     nome vier diferente, a ingestão falha com `UnknownClubError`, sem chutar.
+   - Os escudos da Série A para os dois clubes não foram gerados: a Wikipédia e o Commons estão bloqueados
+     nesta sessão.
+   - `transition.relegated_from_a` continua pendente. O gold local de 2026 vem de uma fonte só de pesquisa,
+     com licença não conferida (`brasileirao_dataset`), e não foi usado para preencher o arquivo.
+4. **Próximo responsável:**
+   - Dono ou Agente 01: rebaixados da A 2026 por fonte catalogada para publicação.
+   - Agente 01: escudos dos dois promovidos, pelo `python -m brasileirao.crests` com rede.
+   - Agente 03: `transition.clubs` quando a CBF publicar a lista (C4).
+5. **Para o Agente 08:** nada.
