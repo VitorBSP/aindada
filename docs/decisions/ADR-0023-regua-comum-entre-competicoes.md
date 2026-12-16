@@ -58,12 +58,26 @@ ADR-0018 vale: uma mudança aprovada no meio da temporada de uma competição en
 |---|---|---|---|---|---|---|---|---|---|
 | Série A | verde | verde | verde | verde | verde | a verificar | verde (2027) | verde | verde |
 | Série B | a verificar | verde | verde | verde | verde (0,92–0,93) | a verificar | vermelho | verde | vermelho (sem fonte ao vivo) |
-| Premier League | a verificar | verde | amarelo (rebaixamento não medido) | verde | amarelo (0,88–0,92 com rodada 19 a 0,88; ver nota) | a verificar | vermelho | verde | a verificar |
-| LaLiga | a verificar | verde | amarelo (rebaixamento não medido) | verde | amarelo (0,85–0,88) | a verificar | vermelho | verde | a verificar |
-| Champions League | a verificar | a verificar | amarelo (2 temporadas) | verde | a verificar | a verificar | vermelho | verde | a verificar |
+| Premier League | a verificar | verde | amarelo (rebaixamento não medido) | verde | verde (0,88–0,92) | a verificar | vermelho | verde | amarelo (ver nota do R9) |
+| LaLiga | a verificar | verde | amarelo (rebaixamento não medido) | verde | amarelo (0,85–0,88) | a verificar | vermelho | verde | amarelo (ver nota do R9) |
+| Champions League | a verificar | verde (Art. 18 e 19) | amarelo (2 temporadas) | verde | não se aplica (ver nota) | a verificar | vermelho | verde | vermelho (sem ao vivo na página) |
 
-Nota sobre o R5 da PL: os três checkpoints ficam entre 0,88 e 0,92, dentro do verde proposto. O amarelo vem só do
-R3. Os números de R4 e R5 são os do `validation.md` (seções do ADR-0010, ADR-0011 e ADR-0012). R8 vem do painel de
+Notas:
+
+- **R5 da PL**: os três checkpoints ficam entre 0,88 e 0,92, dentro do verde proposto.
+- **R2 da Champions**: fase de liga pelo Art. 18 e mata-mata pelo Art. 19 e Anexo B do regulamento 2026/27
+  (`src/brasileirao/europe/simulation.py:1` e `:157`, `src/brasileirao/europe/knockout.py:1`, ADR-0012).
+- **R5 da Champions**: não há pontos finais de liga inteira para medir a faixa de 90%. O substituto é o Brier por
+  faixa contra a referência (`data/gold/champions_tuning_report.json`, `season_level`). Em 2025/26, a faixa do
+  playoff ficou pior que a referência (0,257 e 0,277 contra 0,247).
+- **R9 de PL e LaLiga**: a página das ligas carrega o ao vivo (`apps/web-ligas/index.html:59`, `league-live.js`), e
+  o gravador escreve para `PL` e `PD` (`scripts/update_live_scores.py:61-62` e `:1187`). Mas o agendamento do
+  `watch-live-scores.yml` só roda a Série A: sem `inputs`, a competição é `BSA` (`:79` e `:98`), e a janela
+  automática lê só o snapshot da Série A (`:80-90`). Entre 2026-12-13 e 2026-12-16, as execuções do workflow foram
+  todas `schedule`, nenhuma com PL ou PD (`gh api .../watch-live-scores.yml/runs`). A captura das ligas depende
+  de disparo manual.
+
+Os números de R4 e R5 são os do `validation.md` (seções do ADR-0010, ADR-0011 e ADR-0012). R8 vem do painel de
 2026-12-16. "A verificar" em R1 e R6 quer dizer que o Agente 00 não abriu o catálogo nem o registro por competição.
 Não é afirmação de falha. O Mundial de LoL fica fora desta régua (outro esporte, ADR-0013).
 
@@ -77,6 +91,8 @@ Não é afirmação de falha. O Mundial de LoL fica fora desta régua (outro esp
      protocolo atual não separa configurações próximas). Adoção só na temporada 2027/28.
   3. Inventário R1 e R6 por competição, só leitura, pelo Agente 01.
   4. R7 da Série B 2027: critério prospectivo registrado pelo Agente 00 antes da primeira rodada.
+  5. R9 de PL e LaLiga: janela automática e agendamento da captura ao vivo das ligas, sem mudar o comportamento da
+     Série A (Agentes 04 e 07, pelo chat Ao Vivo).
 - **Onda 2** (depende de dado): SOG na Premier League com o coletor do PR #90 em produção e nova hipótese pré-registrada
   (IC com correção de Bonferroni); força inicial dos rebaixados da Série A na Série B como hipótese nova. Não repetir o
   Elo unificado (H002, rejeitada).

@@ -1740,3 +1740,44 @@ ECE por temporada no JSON.
 - Na LaLiga, o sinal muda de temporada para temporada; só 2024-25 é negativo nas duas variantes.
 - A ECE do mandante piora com o SOG na Premier League (2,40 → 3,71 em B) e nas duas variantes da LaLiga; a do visitante
   melhora na Premier League. A calibração de clean sheet, apontada pelo 06, está no `h013b_resultados.json`.
+
+## Critério de avaliação prospectiva da Série B 2027 (ADR-0023, Onda 1, item 4; Agente 00, 2026-12-16) — proposto
+
+Registrado **antes** de qualquer previsão da Série B 2027. Nenhum número abaixo foi calculado: é a regra, não o
+resultado. O 06 revisa antes da primeira rodada; sem essa revisão, a avaliação de 2027 fica só descritiva.
+
+**Modelo avaliado.** Só o publicado, `serie-b-0.2.0+cmp-elo-ad-0.3.0` (`data/gold/serie_b_model_config.json`),
+congelado durante a temporada (ADR-0018, item 2). Não há modelo sombra na Série B em 2027. Uma hipótese da Onda 2 do
+ADR-0023 (força inicial dos rebaixados da Série A) só vira sombra com pré-registro próprio, feito antes da primeira
+rodada.
+
+**Unidade e elegibilidade.** As mesmas da Série A 2027 (seção "Critério de avaliação prospectiva de 2027"):
+- uma gravação oficial por rodada, pelas regras de `eligible_by_round`
+  (`src/brasileirao/storage/prospective_archive.py`);
+- jogo avaliado com a gravação da rodada dele;
+- jogo sem placar `finished` fica fora, e nenhum resultado é imputado.
+
+Pré-requisito: a Série B precisa estar no registro prospectivo (R6 do ADR-0023). Hoje, `src/brasileirao/prospective_run.py`
+não cita a Série B (verificado por busca de texto; a conferência completa é o inventário da Onda 1, item 3). Se mais de
+10% das rodadas ficarem sem gravação elegível, a avaliação da temporada é **inconclusiva**.
+
+**Referência fixa.** A taxa base é a frequência de vitória do mandante, empate e vitória do visitante na Série B de
+2021 a 2026, só jogos `finished`. O 06 calcula esses valores do silver antes da primeira rodada e registra os três
+números e o hash dos dados nesta seção. Nada de 2027 entra na referência.
+
+**Métricas de partidas.**
+- Log loss 1X2 e RPS, do publicado e da taxa base.
+- Diferença média por jogo (publicado − taxa base), com IC 95% por bootstrap em blocos de rodada (10.000
+  reamostragens, semente 2027). Descritivas: Brier e log loss de placar.
+
+**Métricas de temporada** (rodadas 1 a 37, 20 clubes):
+- cobertura da faixa de 90% dos pontos finais, no geral e por fase (1–12, 13–25, 26–37);
+- log loss da posição final;
+- Brier das zonas do TOML `serie_b_2027.toml`, que ainda não existe: acesso direto, playoff e rebaixamento. Sem o
+  TOML aprovado antes da primeira rodada, só cobertura e log loss de posição contam.
+
+**Uso do resultado** (só a régua do ADR-0023; nada muda no modelo durante 2027):
+- R4: verde se o log loss 1X2 do publicado for menor que o da taxa base; senão, vermelho, e a Série B vira prioridade
+  da Onda 2.
+- R5: os limiares do ADR-0023 (0,87 e 0,83) aplicados à cobertura de cada fase.
+- Troca de modelo para 2028 só por ADR, com backtest e este registro (ADR-0018, item 2).
