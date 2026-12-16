@@ -5621,3 +5621,28 @@ Pedido do Agente 00 (`docs/project/virada-2027.md`, linha V3, dono 01), confirma
 4. **Próximo responsável:** Agente 01, escudos com proveniência; Agente 03, V2 quando o regulamento de 2027 sair.
    Rerrodar o `serie-b-virada` deve terminar sem problemas.
 5. **Para o Agente 08:** nada a implementar agora; escudo dos dois clubes pendente.
+
+## Upsert do ao vivo com as mesmas chaves em cada POST, PR sem merge (ressalva R1 do 06, 2026-12-16)
+
+Pedido do Agente 00 a partir do parecer do 06 no card cerebro-operacao#89; confirmado pelo dono no chat. Ajustado na
+auditoria do 00 ao VitorBSP/aindada#93: em vez de preencher com `null`, o lote é dividido por conjunto de chaves.
+
+1. **O que mudou:** `scripts/update_live_scores.py` ganhou `batches_by_keys`. O `upsert` faz um POST por conjunto de
+   chaves e devolve as linhas de todos os POSTs. Chave ausente continua a querer dizer "manter o valor do banco".
+   Lote homogêneo (flags desligadas, ou tudo com as mesmas colunas) segue em um POST igual ao de hoje. Lote vazio não
+   faz POST. O `update` (PATCH de uma linha) não mudou. Testes novos em `tests/unit/test_update_live_scores.py`.
+2. **Evidência:** pytest, ruff (check e format), mypy e CI; números no PR.
+3. **Premissas e limitações:**
+   - o problema é inferido, não testado contra o Supabase: com `LIVE_WRITE_RED_CARDS=1` ou
+     `LIVE_WRITE_ADDED_MINUTE=1`, um lote misto teria chaves diferentes por linha, e o PostgREST recusa isso com
+     PGRST102 ("All object keys must match");
+   - nenhuma expulsão vira `null`: leitura sem `details` não manda a coluna e o banco mantém a contagem;
+   - `added_minute` antigo pode ficar no banco em linha de intervalo ou encerrada (opção ii do 00). A página só lê
+     `added_minute` com `status` ao vivo e minuto 45 ou 90 (`knowsStoppage` e `row.status === "live"` em
+     `apps/web/assets/live-round.js` e `apps/web/assets/league-live.js`), e a ESPN com a gravação ligada manda o `k`
+     em toda leitura ao vivo (0 fora do acréscimo);
+   - caso residual: se a ESPN falhar e a football-data ler o jogo ao vivo no minuto 45 ou 90, a página usa o último
+     `k` gravado, que pode ser de outro momento do jogo (até do 1º tempo, se a ESPN falhar o 2º tempo inteiro).
+4. **Próximo responsável:** 06 (revisão); 00 (merge antes de criar as variáveis `LIVE_WRITE_*`, conforme a ordem
+   proposta; o VitorBSP/aindada#88 fica por último).
+5. **Para o Agente 08:** nada a implementar.
