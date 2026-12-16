@@ -1610,3 +1610,81 @@ Rodado depois do pré-registro `ab22484`, sem mudança nele.
 - A referência reproduz o log loss 1X2 do tuning de produção no teste (0,98211 e 0,96830); S1 e S2 = 0,0.
 - A diferença entre A e B na validação (≈0,0005) é menor que a parcimônia: a contagem de SOG não é decidida pelos dados.
 - O limite superior do IC da Premier League fica colado em 0. A produção das ligas não muda; adotar é decisão do dono.
+
+## H010c: resultado contra o pré-registro (2026-12-15) — PRECISA_REFINO
+
+Notebook: `notebooks/hipoteses/H010c_xg_proprio_npxg.ipynb` (etapas em `h010c_resultado.py`). Segue o pré-registro
+acima sem mudar nada. `src/` e a produção não mudam. Só agregados (B1).
+
+- **Entrada:**
+  - `duckai-aindada-acervo`, branch `claude/h010c-tabelas`, commit `a47f439`, arquivo
+    `tabelas_h010c/v1/shots_commentary.parquet`.
+  - SHA-256 `606a134e…8fd27`, igual ao do manifesto (`manifest.json`, SHA-256 `37da412e…`). As coordenadas
+    recalculadas conferem.
+  - 339.645 chutes: Série A 114.582, Premier League 116.231, LaLiga 108.832.
+  - Série A excluída: 7 jogos (207 chutes), todos por gols acima do placar.
+  - A Série A 2015–2017 vem de coleta nova do chat de Dados, não do cache deste ambiente.
+- **Ajuste no pipeline:** `expected_sha256` passou a ler também o formato `{arquivo: {sha256: …}}` do manifesto
+  real. A conferência continua sendo de igualdade exata.
+
+### Nível 1 (log loss dos chutes sem pênalti da Série A, 36.827 chutes na validação)
+
+| Opção | Validação 2018–21 | Teste 2022–25 | AUC teste |
+|---|---|---|---|
+| P1 serie_a / base | 0,22449 | 0,23188 | 0,8119 |
+| **P1 serie_a / interações (escolhida)** | **0,22399** | 0,23135 | 0,8129 |
+| P2 cross_league / base | 0,22407 | 0,23136 | 0,8135 |
+| P2 cross_league / interações | 0,22350 | 0,23073 | 0,8145 |
+
+- **Escolha pela regra pré-registrada:** P1/interações ganha da P1/base por 0,00050 (acima da margem de 0,0005). A
+  P2/base não ganha da P1/interações. A P2/interações ganha dela por 0,00049, abaixo da margem.
+- As margens são de quinta casa decimal. O pré-treino em PL/LaLiga é a melhor opção em log loss e AUC, mas não passa
+  a margem.
+- **Calibração (escolhida):** ECE por decis de 0,0072 na validação, 0,0047 no teste e 0,0072 em 2026. No decil mais
+  alto, o npxG médio é 0,385 no teste e a taxa de gol 0,368.
+- **Pênaltis:** 1.327 chutes de pênalti na Série A sem jogos excluídos, nenhum com npxG. Foram contados à parte, por
+  temporada, no notebook.
+
+### Nível 2 (log loss, 1.520 jogos na validação e no teste, 380 em 2026)
+
+| Configuração | Validação Δ 1X2 / Δ placar | Teste Δ 1X2 [IC 95%] | Teste Δ placar [IC 95%] | 2026 Δ 1X2 / Δ placar |
+|---|---|---|---|---|
+| Sem finalizações | +0,00303 / +0,00558 | +0,00209 | +0,00035 | +0,00270 / +0,00295 |
+| **B: npxG + SOG (3, 8) (escolhida)** | −0,00038 / −0,00092 | **−0,00091 [−0,00185; −0,00002]** | −0,00004 [−0,00154; +0,00150] | −0,00005 / −0,00125 |
+| B: npxG + SOG (5, 5) | −0,00004 / −0,00064 | −0,00094 [−0,00190; +0,00003] | −0,00083 [−0,00240; +0,00076] | −0,00064 / −0,00190 |
+| B: npxG + SOG (5, 10) | −0,00023 / −0,00061 | −0,00088 [−0,00172; −0,00005] | −0,00018 [−0,00157; +0,00120] | −0,00067 / −0,00139 |
+| A: npxG substitui (3, 8) | +0,00159 / +0,00229 | −0,00014 | −0,00005 | +0,00064 / −0,00230 |
+| A: npxG substitui (5, 5) | +0,00190 / +0,00267 | −0,00006 | −0,00107 | −0,00058 / −0,00345 |
+| A: npxG substitui (5, 10) | +0,00180 / +0,00276 | +0,00019 | −0,00005 | −0,00010 / −0,00243 |
+
+- **Elegíveis:** as 3 variantes do modo B. A escolhida foi a de menor log loss de placar na validação: B (3, 8).
+- No modo A, o npxG sozinho é pior que o SOG na validação.
+- **Teste da escolhida:** 1X2 −0,00091, com IC 95% inteiro abaixo de 0, mas acima da parcimônia de −0,001. O placar
+  fica em −0,00004, com IC cruzando 0.
+- **SG:** nenhuma métrica piora com IC acima de 0. O 2026 tem a direção do 1X2 só no limite (−0,00005).
+
+### Sanidades e reprodução
+- Sanidades:
+  1. Desfechos futuros em 2018, 2022 e 2026: 0,0.
+  2. Corte cross-league em 2018 e 2022, nas duas variantes: 0,0.
+  3. Leituras futuras (25 jogos desde 2018; npxG com meias-vidas 3 e 10, SOG com 8): 0,0.
+  4. Placares futuros (S = 2022, B (3, 8)): 0,0.
+  5. Produção sem finalizações igual a `walk_forward_predictions`: 0,0.
+- As temporadas e as amostras das sanidades foram fixadas no código antes da execução. O pré-registro não as listava.
+- **Reprodução:**
+  - a referência é igual ao `walk_forward_predictions` de produção com `elo_attack_defense_sog` (diferença 0,0);
+  - log loss 1X2 2019–2025 = 1,01855, igual ao ADR-0022;
+  - sem finalizações = 1,02093.
+
+### Veredito: `PRECISA_REFINO`
+- **Critérios:**
+  - elegível na validação: sim;
+  - ganho consistente no teste: **não** (o 1X2 melhora com IC abaixo de 0, mas −0,00091 não passa a parcimônia de
+    −0,001);
+  - sem piora de SG: sim;
+  - direção confirmada em 2026: não, porque nenhum critério de ganho se qualificou.
+- **Leitura:**
+  - O ganho do H010c sobre a referência é da ordem de 0,001 no 1X2, no limite da parcimônia.
+  - As três variantes do modo B dão o mesmo sinal no teste.
+  - Mais histórico de chutes não fez o npxG substituir o SOG.
+- Não há recomendação de adoção. A decisão sobre um refinamento (novo pré-registro) é do dono.

@@ -5499,3 +5499,25 @@ merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
    - dono: decidir se o SOG entra na produção da Premier League, o que exige ADR próprio, como o ADR-0022, porque o
      ADR-0022 limita o SOG à Série A;
    - 02: se a LaLiga for refinada, pré-registrar meias-vidas próprias.
+
+## H010c: resultado contra o pré-registro, veredito PRECISA_REFINO (card cerebro-operacao#209, 2026-12-15)
+
+1. **O que mudou:**
+   - `notebooks/hipoteses/H010c_xg_proprio_npxg.ipynb` e `h010c_resultado.py` são novos;
+   - `h010c_xg_proprio.py`: o manifesto aninhado `{arquivo: {sha256}}` passou a ser lido;
+   - `docs/methodology/validation.md` ganhou a seção do resultado.
+   - `src/` não mudou.
+2. **Evidência:**
+   - Entrada: parquet do acervo `a47f439`, com SHA-256 igual ao do manifesto.
+   - Nível 1: escolhido P1/interações (log loss de validação 0,22399).
+   - Nível 2: escolhida B npxG + SOG (3, 8). No teste, Δ 1X2 −0,00091 [−0,00185; −0,00002] e Δ placar −0,00004.
+   - Cinco sanidades em 0,0; reprodução de 1,01855.
+3. **Premissas e limitações:**
+   - O SOG da referência vem do cache local da ESPN, fora do Git.
+   - Termos da ESPN `[não lido]`.
+   - As temporadas das sanidades foram fixadas no código, porque o pré-registro não as listava.
+   - Margens do Nível 1 na quinta casa decimal.
+4. **Próximo responsável:**
+   - Agente 06: auditar o resultado.
+   - Dono: decidir se há um refinamento (novo pré-registro) ou o encerramento da linha xG.
+5. **Para o Agente 08:** nada a implementar.

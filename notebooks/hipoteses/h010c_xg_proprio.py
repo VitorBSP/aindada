@@ -112,10 +112,14 @@ def sha256_file(path: Path) -> str:
 
 
 def expected_sha256(manifest: Mapping[str, Any], file_name: str) -> str:
-    """SHA-256 do arquivo no manifesto: `files` como {nome: sha} ou lista de {file|path, sha256}."""
+    """SHA-256 do arquivo no manifesto: `files` como {nome: sha}, {nome: {sha256}} ou lista de {file|path, sha256}."""
     files = manifest.get("files")
     if isinstance(files, Mapping) and isinstance(files.get(file_name), str):
         return str(files[file_name])
+    if isinstance(files, Mapping) and isinstance(files.get(file_name), Mapping):
+        nested = files[file_name].get("sha256")
+        if isinstance(nested, str):
+            return nested
     if isinstance(files, list):
         for entry in files:
             name = entry.get("file") or entry.get("path") or ""

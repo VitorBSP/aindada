@@ -863,16 +863,26 @@ pesquisa não entram nos notebooks (decisão B1).
   - qual `SOG` está certo quando atletas e time divergem;
   - se a Série A 2015–2017 inteira tem a mesma cobertura da amostra;
   - a Série A antes de 2015.
-| H010c | xG próprio sem pênaltis (npxG), com pré-treino em PL/LaLiga 2014-15+ e Série A desde 2015, no modelo de gols de produção contra `cmp-elo-ad-0.3.0 + SOG (3, 8)`; validação 2018–2021, teste 2022–2025, 2026 à parte | [cerebro-operacao#209](https://github.com/VitorBSP/cerebro-operacao/issues/209) | **PRÉ-REGISTRADA; sem resultado.** O pipeline está validado só com dados sintéticos (sanidades 0,0). Aguarda o parquet de chutes do acervo | `h010c_xg_proprio.py` (notebook do resultado ainda não existe) |
+| H010c | xG próprio sem pênaltis (npxG), com pré-treino em PL/LaLiga 2014-15+ e Série A desde 2015, no modelo de gols de produção contra `cmp-elo-ad-0.3.0 + SOG (3, 8)`; validação 2018–2021, teste 2022–2025, 2026 à parte | [cerebro-operacao#209](https://github.com/VitorBSP/cerebro-operacao/issues/209) | **PRECISA_REFINO.** Nível 1: P1/interações. Nível 2: B npxG + SOG (3, 8). Teste: Δ 1X2 −0,00091 [−0,00185; −0,00002] (não passa a parcimônia de −0,001), Δ placar −0,00004. Sanidades 0,0; reprodução 1,01855 | [`H010c_xg_proprio_npxg.ipynb`](H010c_xg_proprio_npxg.ipynb) |
 
-## H010c — xG próprio sem pênaltis com pré-treino cross-league (2026-12-15) — pré-registrada
+## H010c — xG próprio sem pênaltis com pré-treino cross-league (2026-12-15) — PRECISA_REFINO
 
 - **Pré-registro:** seção H010c de `docs/methodology/validation.md`, commit `eb20a9a`, anterior ao código e a qualquer
   dado real.
 - **Pipeline:** `h010c_xg_proprio.py`; checagem com dados sintéticos em `h010c_checagem_sintetica.py`. Sem coleta
   externa. `src/` não muda.
-- **Estado:** sem resultado nem veredito até o parquet do acervo chegar (`duckai-aindada-acervo`, branch
-  `claude/h010c-tabelas`). O SHA-256 dele será conferido contra o manifesto.
+- **Entrada:**
+  - `duckai-aindada-acervo` `a47f439`, com SHA-256 conferido contra o manifesto;
+  - 339.645 chutes; 7 jogos da Série A excluídos.
+- **Nível 1:** P1 serie_a/interações (log loss de validação 0,22399). O pré-treino em PL/LaLiga dá 0,22350, mas não
+  passa a margem de 0,0005 na ordem de complexidade.
+- **Nível 2:**
+  - escolhida B npxG + SOG (3, 8), elegível;
+  - teste: Δ 1X2 −0,00091 [−0,00185; −0,00002] e Δ placar −0,00004 [−0,00154; +0,00150];
+  - SG sem piora;
+  - 2026: Δ 1X2 −0,00005.
+- **Veredito `PRECISA_REFINO`:** ganho no limite da parcimônia. O npxG sozinho (modo A) não substitui o SOG.
+  Sanidades 0,0; reprodução 1,01855. Notebook: [`H010c_xg_proprio_npxg.ipynb`](H010c_xg_proprio_npxg.ipynb).
 
 ## H012 — Pressão em jogo no ao vivo (2026-12-15)
 
