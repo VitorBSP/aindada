@@ -5609,7 +5609,7 @@ Pedido do Agente 00 (`docs/project/virada-2027.md`, linha V3, dono 01), confirma
      `juventude`, `vila-nova` e `fortaleza`; único problema "promovidos sem linha em data/reference/clubs.csv (item
      V3): ['novorizontino', 'vila-nova']";
    - o teste novo falha sem as duas linhas (6 de 7) e passa com elas (7 de 7);
-   - `ruff check`/`format --check` (src apps tests scripts infrastructure), `mypy src` (116 arquivos) e `pytest -q`:
+   - `ruff check`/`format --check` (src apps tests scripts infrastructure), `mypy src` (117 arquivos) e `pytest -q`:
      1860 passed, 6 skipped; ficou de fora o teste de `test_supabase_sync` que falha só localmente por falta de `httpx`.
 3. **Premissas e limitações:**
    - **Escudo: bloqueado.** Os dois clubes ficam sem escudo e sem entrada em `crests_provenance_serie_a.json`.
