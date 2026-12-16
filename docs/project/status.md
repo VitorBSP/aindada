@@ -5593,3 +5593,31 @@ confirmado pelo dono no chat. Só o coletor: nada ligado a workflow, ao publish-
    - os aliases da LaLiga foram conferidos à mão na H013a e agora têm teste contra `clubs_la_liga.csv`.
 4. **Próximo responsável:** Agente 07, com o 00, para uma rodada em sombra; Agente 06 confere que a Série A não mudou.
 5. **Para o Agente 08:** nada a implementar.
+
+## Virada 2026→2027, item V3: promovidos no cadastro da Série A (2026-12-16)
+
+Pedido do Agente 00 (`docs/project/virada-2027.md`, linha V3, dono 01), confirmado pelo dono no chat.
+
+1. **O que mudou:**
+   - `data/reference/clubs.csv`: linhas `novorizontino` (Novorizontino, NOV, SP; aliases "Grêmio Novorizontino" e
+     "Grêmio Novorizontino SP") e `vila-nova` (Vila Nova, VIL, GO; aliases "Vila Nova-GO" e "Vila Nova GO"). O nome
+     de exibição também resolve ("Novorizontino", "Vila Nova"). Os `club_id` são os de `clubs_serie_b.csv`;
+   - `tests/unit/test_virada_v3_cadastro.py`: os 4 promovidos têm linha no cadastro, mantêm o id da Série B, o
+     validador da virada (`next_season_problems`) não aponta problema e os nomes da fonte resolvem. Sem rede.
+2. **Evidência:**
+   - run 49781798432 do `serie-b-virada` (`main` 96d51b9), lida pelo log do job: promovidos `novorizontino`,
+     `juventude`, `vila-nova` e `fortaleza`; único problema "promovidos sem linha em data/reference/clubs.csv (item
+     V3): ['novorizontino', 'vila-nova']";
+   - o teste novo falha sem as duas linhas (6 de 7) e passa com elas (7 de 7);
+   - `ruff check`/`format --check` (src apps tests scripts infrastructure), `mypy src` (117 arquivos) e `pytest -q`:
+     1860 passed, 6 skipped; ficou de fora o teste de `test_supabase_sync` que falha só localmente por falta de `httpx`.
+3. **Premissas e limitações:**
+   - **Escudo: bloqueado.** Os dois clubes ficam sem escudo e sem entrada em `crests_provenance_serie_a.json`.
+     `en.wikipedia.org` recusado pelo proxy desta sessão (403, uma tentativa, 2026-12-16); licença do arquivo
+     `[não lido]`. Desbloqueia: rodar `python -m brasileirao.crests` (as linhas já existem em `crest_sources.csv`,
+     hoje só para `serie-b`) de uma máquina com acesso, ou liberar o host;
+   - os nomes desses clubes no football-data.org (fonte de publicação da Série A) não foram vistos: se vierem
+     diferentes, faltará alias quando a temporada 2027 começar.
+4. **Próximo responsável:** Agente 01, escudos com proveniência; Agente 03, V2 quando o regulamento de 2027 sair.
+   Rerrodar o `serie-b-virada` deve terminar sem problemas.
+5. **Para o Agente 08:** nada a implementar agora; escudo dos dois clubes pendente.
