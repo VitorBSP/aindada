@@ -6,8 +6,24 @@ const model = require("../../apps/web/assets/live-model.js");
 
 const close = (actual, expected, tolerance = 1e-9) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} ≉ ${expected}`);
 
-test("default variant is the current linear model", () => assert.equal(model.remainingRates(1, 1, { minute: 30 }).variant, "atual"));
-test("current model keeps (95 − m) / 95", () => close(model.remainingRates(1.5, 1, { minute: 30 }).home, 1.5 * 65 / 95));
+test("default variant is h011c", () => assert.equal(model.variantFromFlag(), "h011c"));
+test("default without red cards nor added minute is exactly variant A (curve only)", () => {
+  const rates = model.remainingRates(1.5, 1, { minute: 30 });
+  assert.deepEqual([rates.variant, rates.home, rates.away], ["h011a", 1.5 * model.curveRemaining(30), model.curveRemaining(30)]);
+});
+test("rollback flag atual keeps (95 − m) / 95", () => close(model.remainingRates(1.5, 1, { minute: 30 }, "atual").home, 1.5 * 65 / 95));
+test("rollback flag atual is read from the global flag", () => {
+  globalThis.AINDA_DA_LIVE_MODEL = "atual";
+  const rates = model.remainingRates(1.5, 1, { minute: 30, redsHome: 1, redsAway: 0, added: 3 });
+  delete globalThis.AINDA_DA_LIVE_MODEL;
+  assert.deepEqual([rates.variant, rates.home], ["atual", 1.5 * 65 / 95]);
+});
+test("unknown flag falls back to h011c", () => {
+  globalThis.AINDA_DA_LIVE_MODEL = "h011b";
+  const variant = model.variantFromFlag();
+  delete globalThis.AINDA_DA_LIVE_MODEL;
+  assert.equal(variant, "h011c");
+});
 test("current model uses minute 45 at half-time", () => close(model.linearRemaining(70, "ht"), 50 / 95));
 
 test("H011 C: 0-0 at half-time leaves 55.38% of the goals", () => {
@@ -57,7 +73,8 @@ function leagueDistribution(flag, start) {
   return home / dist.total;
 }
 const htStart = { status: "ht", minute: 45, homeGoals: 0, awayGoals: 0, homeReds: 1, awayReds: 0 };
-test("league page without the flag keeps the linear model", () => close(leagueDistribution(undefined, htStart), 1.4 * 50 / 95, 1e-6));
+test("league page without the flag applies curve and red card", () => close(leagueDistribution(undefined, htStart), 1.4 * 0.5538 * 0.665, 1e-6));
+test("league page with the rollback flag keeps the linear model", () => close(leagueDistribution("atual", htStart), 1.4 * 50 / 95, 1e-6));
 test("league page with the flag applies curve and red card", () => close(leagueDistribution("h011c", htStart), 1.4 * 0.5538 * 0.665, 1e-6));
 test("league page row without red cards is backward compatible", () => {
   const { homeReds, awayReds, ...old } = htStart;
@@ -72,7 +89,8 @@ test("H011d: half-time ignores the stoppage minute", () => close(model.remaining
 test("H011d: minute outside 45/90 keeps the curve", () => close(model.remainingRates(1, 1, { minute: 60, added: 0 }, "h011c").home, model.curveRemaining(60)));
 test("H011d: stoppage beyond 15 uses k = 15", () => close(model.stoppageRemaining(90, "live", 23), model.STOPPAGE_SECOND_HALF[15]));
 test("H011d: without k the stoppage keeps the h011c curve", () => close(model.remainingRates(1, 1, { minute: 90 }, "h011c").home, 0.0763));
-test("H011d: current model ignores the stoppage minute", () => close(model.remainingRates(1, 1, { minute: 90, added: 3 }).home, 5 / 95));
+test("H011d: rollback model ignores the stoppage minute", () => close(model.remainingRates(1, 1, { minute: 90, added: 3 }, "atual").home, 5 / 95));
+test("H011d: default model uses the stoppage minute", () => close(model.remainingRates(1, 1, { minute: 90, added: 3 }).home, 0.0432));
 
 /* clockMinute/clockAdded nas duas páginas: sem k (ou sem a flag), o relógio de hoje; com k, o minuto fica e o k anda. */
 const UPDATED = "2026-12-14T20:00:00Z";
@@ -94,7 +112,8 @@ for (const [file, exported] of [["../../apps/web/assets/league-live.js", "AIndaD
     assert.deepEqual(pageClock(file, exported, "h011c", row), [pageClock(file, exported, undefined, row)[0], null]);
   });
   test(`H011d ${name}: today's clock drifts to 93`, () => assert.deepEqual(pageClock(file, exported, "h011c", { minute: 90, updated_at: UPDATED }), [93, null]));
-  test(`H011d ${name}: without the flag added_minute is ignored`, () => assert.deepEqual(pageClock(file, exported, undefined, { minute: 90, added_minute: 2, updated_at: UPDATED }), [93, null]));
+  test(`H011d ${name}: with the rollback flag added_minute is ignored`, () => assert.deepEqual(pageClock(file, exported, "atual", { minute: 90, added_minute: 2, updated_at: UPDATED }), [93, null]));
+  test(`H011d ${name}: without a flag the stoppage clock advances k`, () => assert.deepEqual(pageClock(file, exported, undefined, { minute: 90, added_minute: 2, updated_at: UPDATED }), [90, 5]));
   test(`H011d ${name}: with the flag the stoppage clock advances k`, () => assert.deepEqual(pageClock(file, exported, "h011c", { minute: 90, added_minute: 2, updated_at: UPDATED }), [90, 5]));
   test(`H011d ${name}: stoppage clock stops at 15`, () => assert.deepEqual(pageClock(file, exported, "h011c", { minute: 45, added_minute: 14, updated_at: UPDATED }), [45, 15]));
   test(`H011d ${name}: added_minute outside 45/90 keeps today's clock`, () => assert.deepEqual(pageClock(file, exported, "h011c", { minute: 67, added_minute: 0, updated_at: UPDATED }), [70, null]));

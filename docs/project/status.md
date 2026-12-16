@@ -5521,3 +5521,30 @@ merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
    - Agente 06: auditar o resultado.
    - Dono: decidir se há um refinamento (novo pré-registro) ou o encerramento da linha xG.
 5. **Para o Agente 08:** nada a implementar.
+
+## `h011c` como padrão do modo ao vivo, PR sem merge (card cerebro-operacao#89, 2026-12-16)
+
+- **Decisão:** o dono decidiu em 2026-12-14 promover a `h011c` a padrão depois do PR B (VitorBSP/aindada#82) e das
+  variáveis. Este PR prepara a troca e **não deve ser mesclado** antes dos pré-requisitos abaixo.
+- **O que mudou:**
+  - `apps/web/assets/live-model.js`: `variantFromFlag()` devolve `h011c` sem flag ou com flag desconhecida; `atual`
+    continua forçando a regra linear (rollback por `?modelo-ao-vivo=atual` ou `window.AINDA_DA_LIVE_MODEL = "atual"`).
+  - `src/brasileirao/live_model.py`: `remaining_rates(..., variant="h011c")` como padrão; `"atual"` é o rollback.
+  - `live-round.js` e `league-live.js`: só comentários. O relógio do acréscimo já seguia a variante.
+  - Constantes, D2, `scripts/update_live_scores.py`, workflows e migrações: sem mudança.
+- **Sem dados novos**, o padrão dá exatamente a Variante A (só a curva por minuto). Há teste para isso.
+- **Evidência:**
+  - `node --test tests/js/*.test.js`: 455 passados;
+  - `pytest -q`: 1829 passados e 1 pulado;
+  - ruff e mypy sem erro;
+  - `tests/browser/visual-lab.cjs` local: 628 passados;
+  - novos testes: padrão `h011c`, Variante A sem colunas novas, rollback `atual` (argumento e flag global), flag
+    desconhecida → `h011c`, e paridade JS × Python ≤ 1e-9 no padrão sem flag.
+- **Pré-requisitos do merge** (nenhum foi aplicado ou criado por esta sessão):
+  1. o dono aplica a migração `0011_live_red_cards.sql`;
+  2. o dono aplica a migração `0012_live_added_minute.sql`;
+  3. o dono cria a variável do repositório `LIVE_WRITE_RED_CARDS=1`;
+  4. o dono cria a variável do repositório `LIVE_WRITE_ADDED_MINUTE=1`;
+  5. o 06 dá parecer no card cerebro-operacao#89.
+- **Rollback em produção:** `?modelo-ao-vivo=atual` na URL, sem deploy. Rollback para todos: reverter este PR.
+- **Próximo responsável:** 06 (parecer no #89); dono (itens 1 a 4); 00 (merge depois disso).

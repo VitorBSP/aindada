@@ -1118,6 +1118,18 @@ temporada com `summary`; em 2020 entram os 268 jogos do calendário de 2020.
   `tests/unit/test_live_model.py` para três casos: vermelho com atleta, vermelho sem atleta e vermelho anulado pelo
   VAR sem atleta. Só passa a valer em produção quando a migração 0011 e `LIVE_WRITE_RED_CARDS=1` forem aplicadas.
 
+#### `h011c` como padrão do ao vivo (decisão do dono de 2026-12-14; PR `feat/h011c-padrao`)
+
+- Sem flag, `live-model.js` e `live_model.py` passam a usar a `h011c`, com a curva por minuto, os κ do vermelho e a D2
+  no acréscimo. `?modelo-ao-vivo=atual` (ou `window.AINDA_DA_LIVE_MODEL = "atual"`) volta à regra linear antiga: é o
+  rollback de um clique. Constantes e D2 não mudam.
+- **Sem dados novos:** enquanto a linha do ao vivo não traz expulsões (migração 0011 e `LIVE_WRITE_RED_CARDS=1`) nem
+  `added_minute` (migração 0012 e `LIVE_WRITE_ADDED_MINUTE=1`), o padrão dá exatamente a Variante A do H011: só a
+  curva por minuto, sem fator de vermelho e sem D2. O teste `test_default_without_new_columns_is_exactly_variant_a`
+  confere isso.
+- Evidência do H011 para a Variante A sozinha: aprovada no H011 (seção acima). A `h011c` aprovou contra a C atual nos
+  minutos 1–89; a D2, no acréscimo.
+
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 
 Notebook `notebooks/hipoteses/H006b_backtest_calendario_copas.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.

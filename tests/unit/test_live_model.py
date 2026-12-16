@@ -58,8 +58,19 @@ def test_missing_red_cards_fall_back_to_variant_a() -> None:
     assert (rates.variant, rates.home) == ("h011a", pytest.approx(0.239))
 
 
-def test_current_model_is_unchanged() -> None:
-    assert live_model.remaining_rates(1.5, 1.0, minute=30).home == pytest.approx(1.5 * 65 / 95)
+def test_rollback_model_is_the_old_linear_rule() -> None:
+    assert live_model.remaining_rates(1.5, 1.0, minute=30, variant="atual").home == pytest.approx(1.5 * 65 / 95)
+
+
+def test_default_variant_is_h011c() -> None:
+    rates = live_model.remaining_rates(1.0, 1.0, minute=60, reds_home=1, reds_away=0)
+    assert rates.variant == "h011c"
+
+
+def test_default_without_new_columns_is_exactly_variant_a() -> None:
+    rates = live_model.remaining_rates(1.5, 1.0, minute=30)
+    share = live_model.curve_remaining(30)
+    assert (rates.variant, rates.home, rates.away) == ("h011a", 1.5 * share, 1.0 * share)
 
 
 def test_unknown_variant_rejected() -> None:
@@ -240,8 +251,8 @@ def test_stoppage_ignored_outside_45_and_90() -> None:
     assert rates.home == pytest.approx(live_model.curve_remaining(60))
 
 
-def test_stoppage_ignored_by_the_current_model() -> None:
-    assert live_model.remaining_rates(1.0, 1.0, minute=90, added=3).home == pytest.approx(5 / 95)
+def test_stoppage_ignored_by_the_rollback_model() -> None:
+    assert live_model.remaining_rates(1.0, 1.0, minute=90, added=3, variant="atual").home == pytest.approx(5 / 95)
 
 
 def test_stoppage_beyond_fifteen_uses_fifteen() -> None:
@@ -307,3 +318,44 @@ def test_espn_added_minute(clock: str, expected: int | None) -> None:
 def test_added_minute_only_in_the_row_when_known() -> None:
     row = live.build_score("2099-sintetico-a-sintetico-b", "live", "1-0", 90, 38).as_row()
     assert "added_minute" not in row
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node indisponível")
+def test_javascript_default_matches_python_default_within_1e_9() -> None:
+    """Padrão novo (sem flag) nos dois lados, com e sem expulsões e acréscimo."""
+    cases = [
+        (minute, status, added, reds, *state)
+        for minute in (0, 15, 44.5, 45, 60, 89, 90, 93, 120)
+        for status in ("live", "ht")
+        for added in (None, 0, 3, 20)
+        for reds in (None, 1)
+        for state in STATES
+    ]
+    js = _node(
+        "const m = require(process.argv[1]);"
+        f"const cases = {json.dumps(cases)};"
+        "process.stdout.write(JSON.stringify(cases.map(([minute, status, added, reds, rh, ra, gh, ga]) => {"
+        " const state = {minute, status};"
+        " if (added !== null) state.added = added;"
+        " if (reds !== null) { state.redsHome = reds; state.redsAway = 0; }"
+        " const r = m.remainingRates(rh, ra, state);"
+        " return [r.variant, ...m.outcomeProbabilities(r.home, r.away, gh, ga)]; })));"
+    )
+    gap = 0.0
+    variants_match = True
+    for (variant, *probabilities), (minute, status, added, reds, rate_home, rate_away, goals_home, goals_away) in zip(
+        js, cases, strict=True
+    ):
+        rates = live_model.remaining_rates(
+            rate_home,
+            rate_away,
+            minute=minute,
+            status=status,
+            reds_home=reds,
+            reds_away=None if reds is None else 0,
+            added=added,
+        )
+        variants_match = variants_match and variant == rates.variant
+        python = live_model.outcome_probabilities(rates.home, rates.away, goals_home, goals_away)
+        gap = max(gap, *(abs(a - b) for a, b in zip(probabilities, python, strict=True)))
+    assert (variants_match, gap <= 1e-9) == (True, True)

@@ -3,10 +3,12 @@
 O cálculo roda no navegador; este módulo é a referência testável da Variante C do H011
 (`notebooks/hipoteses/H011_ao_vivo_vermelho_e_ritmo.ipynb`, aprovada em 2026-12-08) e da conta atual.
 
-- ``atual``: fração linear ``max(0,01, (95 − min(m, 95)) / 95)``, com ``m = 45`` no intervalo; sem expulsão.
-- ``h011c``: curva empírica da fração de gols restante minuto a minuto (H011c, ajuste de 2026, treino 2018–2025;
-  1,0 no minuto 0 e piso 0,01 no 95; interpolação linear entre minutos) e efeito do saldo de expulsões: 0,665× para
-  quem está com um a menos e 1,515× para o adversário. Expulsões ausentes contam 0 (vira a Variante A).
+- ``atual``: fração linear ``max(0,01, (95 − min(m, 95)) / 95)``, com ``m = 45`` no intervalo; sem expulsão. Fica
+  como rollback (``?modelo-ao-vivo=atual`` no navegador).
+- ``h011c`` (padrão desde a promoção decidida pelo dono em 2026-12-14): curva empírica da fração de gols restante
+  minuto a minuto (H011c, ajuste de 2026, treino 2018–2025; 1,0 no minuto 0 e piso 0,01 no 95; interpolação linear
+  entre minutos) e efeito do saldo de expulsões: 0,665× para quem está com um a menos e 1,515× para o adversário.
+  Expulsões ausentes contam 0 (vira a Variante A).
   No acréscimo (minuto 45 ao vivo ou 90, com ``added`` = k conhecido), usa a D2 do H011d (aprovada em 2026-12-14):
   fração restante em 45+k e 90+k, k = 0…15 (acima de 15, o valor de 15). Sem ``added``, nada muda.
 """
@@ -219,10 +221,14 @@ def remaining_rates(
     status: str | None = None,
     reds_home: int | None = None,
     reds_away: int | None = None,
-    variant: str = "atual",
+    variant: str = "h011c",
     added: int | None = None,
 ) -> RemainingRates:
-    """Gols esperados que faltam (mandante, visitante). Sem expulsões no feed, a h011c vira a Variante A (``h011a``)."""
+    """Gols esperados que faltam (mandante, visitante). Padrão ``h011c``; ``atual`` é o rollback linear.
+
+    Sem expulsões e sem ``added`` (linha anterior às migrações 0011/0012), a h011c dá exatamente a Variante A
+    (``h011a``): só a curva por minuto.
+    """
     if variant not in VARIANTS:
         raise ValueError(f"variante desconhecida: {variant!r}")
     if variant == "atual":
