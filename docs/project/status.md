@@ -5522,6 +5522,21 @@ merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
    - Dono: decidir se há um refinamento (novo pré-registro) ou o encerramento da linha xG.
 5. **Para o Agente 08:** nada a implementar.
 
+## H013b: apêndice pedido pelo 06 (2026-12-16)
+
+Pedido do Agente 00 após a decisão do dono de não adotar o SOG na Premier League agora; confirmado pelo dono no chat.
+
+1. **O que mudou:** `notebooks/hipoteses/h013b_apendice_06.py`, `h013b_apendice_06.json` (só agregados) e a seção
+   "H013b — apêndice pedido pelo 06" no fim de `docs/methodology/validation.md`. `src/` não mudou.
+2. **Evidência:**
+   - `PYTHONPATH=notebooks/hipoteses:src python notebooks/hipoteses/h013b_apendice_06.py` (2 min 47 s);
+   - médias e IC 95% do teste inteiro iguais às de `h013b_resultados.json`;
+   - com IC 97,5% (Bonferroni), a B da Premier League cruza 0 (Δ 1X2 −0,00418 [−0,00883; +0,00042]).
+3. **Premissas e limitações:** ECE pelo `calibration_report` do repositório (10 faixas por resultado); sem coleta
+   nova; termos da ESPN `[não lido]`.
+4. **Próximo responsável:** Agente 06 confere o apêndice; o veredito da H013b não muda.
+5. **Para o Agente 08:** nada a implementar.
+
 ## Card #40, desbloqueio B: leitor da Série B 2026 e workflow manual `serie-b-virada` (2026-12-16)
 
 1. **O que mudou:**
