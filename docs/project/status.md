@@ -5625,8 +5625,8 @@ Pedido do Agente 00 (`docs/project/virada-2027.md`, linha V3, dono 01), confirma
 ## Card #40: V3 e promovidos no `serie_a_2027.toml` (2026-12-16)
 
 1. **O que mudou:**
-   - `data/reference/clubs.csv` ganhou `novorizontino` e `vila-nova`. Os IDs são os mesmos do `clubs_serie_b.csv`;
-     os aliases vêm dos nomes já usados na Série B.
+   - O cadastro de `novorizontino` e `vila-nova` no `data/reference/clubs.csv` (V3) veio do #91, do chat de Dados.
+     Este PR não mexe nele.
    - No `serie_a_2027.toml`, `transition.promoted_from_b` ficou `["novorizontino", "juventude", "vila-nova",
      "fortaleza"]`, com as revisões da Wikipédia fixadas (página 73706949, classificação 73578521). O item saiu
      da lista `pending`.
