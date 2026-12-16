@@ -5521,3 +5521,31 @@ merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
    - Agente 06: auditar o resultado.
    - Dono: decidir se há um refinamento (novo pré-registro) ou o encerramento da linha xG.
 5. **Para o Agente 08:** nada a implementar.
+
+## Coletor do `summary` da ESPN para a Premier League e a LaLiga (2026-12-16)
+
+Pedido do Agente 00 após a auditoria do 06 sobre a H013b (ressalva alta: produção sem coletor do `summary` das ligas);
+confirmado pelo dono no chat. Só o coletor: nada ligado a workflow, ao publish-site ou ao modelo das ligas.
+
+1. **O que mudou:**
+   - `src/brasileirao/data_pipeline/espn_shots.py`: `league=` em `resolve_club`, `parse_team_shots` e `collect_season`
+     (padrão `bra.1`); aliases da ESPN por liga (`LEAGUE_ESPN_ALIASES`, os da LaLiga vêm da H013a);
+     `raw_dir_for(league)` (Série A continua em `data/raw/espn_shots`); `write_season_tables` grava
+     `events_/team_shots_/captures_<ano>.csv` no formato que `team_shots` lê;
+   - `src/brasileirao/data_pipeline/team_shots.py`: `league=` e `timezone=` em `load_espn_team_shots` e
+     `load_team_shot_data` (padrões da Série A); `calendar_years` lê os dois anos civis de uma temporada europeia;
+     `TeamShotData.league` define a URL da proveniência;
+   - `tests/unit/test_espn_shots_leagues.py`: 14 testes com payloads e tabelas sintéticos.
+2. **Evidência:**
+   - os 177 testes existentes de `test_espn_shots`, `test_shot_features`, `test_espn_prefechamento`,
+     `test_espn_cup_calendar` e `test_validation_report_production` passam iguais antes e depois, sem alteração;
+   - `ruff check`/`ruff format --check` (src apps tests scripts infrastructure), `mypy src` (116 arquivos) e
+     `pytest -q`: 1822 passed, 6 skipped; o teste de `test_supabase_sync` que falta `httpx` ficou de fora (falha
+     anterior, só local);
+   - nenhuma requisição à ESPN nesta entrega.
+3. **Premissas e limitações:**
+   - calendário da ESPN por ano civil (`dates=<ano>&limit=500`); um ano civil das ligas tem ~380 jogos;
+   - termos da ESPN `[não lido]`; uso só de pesquisa e cálculo interno, como na Série A;
+   - os aliases da LaLiga foram conferidos à mão na H013a e agora têm teste contra `clubs_la_liga.csv`.
+4. **Próximo responsável:** Agente 07, com o 00, para uma rodada em sombra; Agente 06 confere que a Série A não mudou.
+5. **Para o Agente 08:** nada a implementar.
