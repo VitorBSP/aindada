@@ -5522,6 +5522,78 @@ merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
    - Dono: decidir se há um refinamento (novo pré-registro) ou o encerramento da linha xG.
 5. **Para o Agente 08:** nada a implementar.
 
+## H013b: apêndice pedido pelo 06 (2026-12-16)
+
+Pedido do Agente 00 após a decisão do dono de não adotar o SOG na Premier League agora; confirmado pelo dono no chat.
+
+1. **O que mudou:** `notebooks/hipoteses/h013b_apendice_06.py`, `h013b_apendice_06.json` (só agregados) e a seção
+   "H013b — apêndice pedido pelo 06" no fim de `docs/methodology/validation.md`. `src/` não mudou.
+2. **Evidência:**
+   - `PYTHONPATH=notebooks/hipoteses:src python notebooks/hipoteses/h013b_apendice_06.py` (2 min 47 s);
+   - médias e IC 95% do teste inteiro iguais às de `h013b_resultados.json`;
+   - com IC 97,5% (Bonferroni), a B da Premier League cruza 0 (Δ 1X2 −0,00418 [−0,00883; +0,00042]).
+3. **Premissas e limitações:** ECE pelo `calibration_report` do repositório (10 faixas por resultado); sem coleta
+   nova; termos da ESPN `[não lido]`.
+4. **Próximo responsável:** Agente 06 confere o apêndice; o veredito da H013b não muda.
+5. **Para o Agente 08:** nada a implementar.
+
+## Card #40, desbloqueio B: leitor da Série B 2026 e workflow manual `serie-b-virada` (2026-12-16)
+
+1. **O que mudou:**
+   - `src/brasileirao/serie_b/virada.py` (novo) lê da Wikipédia (pt):
+     - a classificação final, pela predefinição `Sports table`, na ordem `team_order` ou `team1…teamN`;
+     - os jogos dos playoffs do Art. 13, pela seção de playoffs da página da temporada.
+   - Decide os vencedores pelo regulamento (`serie_b_2026.toml`) e confere os promovidos com `expected_transition`.
+   - Grava a proveniência: URL com `oldid`, `revision_id`, data da revisão e SHA-256.
+   - `.github/workflows/serie-b-virada.yml` (novo, espelho em `infrastructure/github-workflows/`): só
+     `workflow_dispatch`, `contents: read`. Escreve no `GITHUB_STEP_SUMMARY`, sem commit, sem artefato e sem
+     tocar o `publish-site`.
+   - Testes em `tests/unit/test_serie_b_virada.py`.
+   - `serie_a_2027.toml` não mudou.
+2. **Evidência:** `pytest -q` com 1.840 passando e 6 pulados; ruff e mypy limpos; 448 testes JS passando.
+3. **Premissas e limitações:**
+   - A Wikipédia é inalcançável nesta sessão, então o leitor só foi testado com wikitext sintético.
+   - O formato dos jogos de playoff é suposto: `Futebol caixa`/`Football box` com `time1`, `placar` e `time2`,
+     numa seção cujo título fala de playoffs, mata-mata, fase final ou acesso.
+   - Se a página real usar outro formato, o resumo diz "seção não encontrada" ou "sem vencedor" e não preenche
+     nada.
+   - Pênaltis na página viram aviso: o Art. 13 não os prevê.
+   - Sem o gold no runner, o lado da Série A (rebaixados) não entra; o validador roda só com o lado da B.
+   - O repositório é público, então o resumo do job é visível a qualquer pessoa. Ele traz só a classificação,
+     os placares e a atribuição CC BY-SA.
+4. **Próximo responsável:**
+   - Dono: disparar o workflow no Actions e conferir o resumo.
+   - Agente 03: depois disso, preencher o `serie_a_2027.toml` em PR posterior, com as revisões fixadas.
+5. **Para o Agente 08:** nada.
+
+## Coletor do `summary` da ESPN para a Premier League e a LaLiga (2026-12-16)
+
+Pedido do Agente 00 após a auditoria do 06 sobre a H013b (ressalva alta: produção sem coletor do `summary` das ligas);
+confirmado pelo dono no chat. Só o coletor: nada ligado a workflow, ao publish-site ou ao modelo das ligas.
+
+1. **O que mudou:**
+   - `src/brasileirao/data_pipeline/espn_shots.py`: `league=` em `resolve_club`, `parse_team_shots` e `collect_season`
+     (padrão `bra.1`); aliases da ESPN por liga (`LEAGUE_ESPN_ALIASES`, os da LaLiga vêm da H013a);
+     `raw_dir_for(league)` (Série A continua em `data/raw/espn_shots`); `write_season_tables` grava
+     `events_/team_shots_/captures_<ano>.csv` no formato que `team_shots` lê;
+   - `src/brasileirao/data_pipeline/team_shots.py`: `league=` e `timezone=` em `load_espn_team_shots` e
+     `load_team_shot_data` (padrões da Série A); `calendar_years` lê os dois anos civis de uma temporada europeia;
+     `TeamShotData.league` define a URL da proveniência;
+   - `tests/unit/test_espn_shots_leagues.py`: 14 testes com payloads e tabelas sintéticos.
+2. **Evidência:**
+   - os 177 testes existentes de `test_espn_shots`, `test_shot_features`, `test_espn_prefechamento`,
+     `test_espn_cup_calendar` e `test_validation_report_production` passam iguais antes e depois, sem alteração;
+   - `ruff check`/`ruff format --check` (src apps tests scripts infrastructure), `mypy src` (116 arquivos) e
+     `pytest -q`: 1822 passed, 6 skipped; o teste de `test_supabase_sync` que falta `httpx` ficou de fora (falha
+     anterior, só local);
+   - nenhuma requisição à ESPN nesta entrega.
+3. **Premissas e limitações:**
+   - calendário da ESPN por ano civil (`dates=<ano>&limit=500`); um ano civil das ligas tem ~380 jogos;
+   - termos da ESPN `[não lido]`; uso só de pesquisa e cálculo interno, como na Série A;
+   - os aliases da LaLiga foram conferidos à mão na H013a e agora têm teste contra `clubs_la_liga.csv`.
+4. **Próximo responsável:** Agente 07, com o 00, para uma rodada em sombra; Agente 06 confere que a Série A não mudou.
+5. **Para o Agente 08:** nada a implementar.
+
 ## `h011c` como padrão do modo ao vivo, PR sem merge (card cerebro-operacao#89, 2026-12-16)
 
 - **Decisão:** o dono decidiu em 2026-12-14 promover a `h011c` a padrão depois do PR B (VitorBSP/aindada#82) e das

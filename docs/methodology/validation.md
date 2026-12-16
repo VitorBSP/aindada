@@ -1702,3 +1702,55 @@ acima sem mudar nada. `src/` e a produção não mudam. Só agregados (B1).
   - As três variantes do modo B dão o mesmo sinal no teste.
   - Mais histórico de chutes não fez o npxG substituir o SOG.
 - Não há recomendação de adoção. A decisão sobre um refinamento (novo pré-registro) é do dono.
+
+## H013b — apêndice pedido pelo 06 (2026-12-16)
+
+Só relato: **o veredito e o pré-registro da H013b não mudam.** Pedido pelo Agente 06 na auditoria da H013b (liberada
+com ressalvas). Script `notebooks/hipoteses/h013b_apendice_06.py`; agregados em
+`notebooks/hipoteses/h013b_apendice_06.json` (B1). Mesmas previsões walk-forward da H013b (reproduzidas: médias e IC
+95% do teste inteiro iguais às de `h013b_resultados.json`), semente 2027, 2.000 reamostragens pareadas. Sem coleta nova.
+
+**Teste inteiro (2023-24 a 2025-26), Δ = variante − produção, IC 95% e IC 97,5% (Bonferroni para 2 ligas):**
+
+| Liga | Variante | Δ 1X2 | IC 95% | IC 97,5% | Δ placar | IC 97,5% placar |
+|---|---|---|---|---|---|---|
+| Premier League | A atletas | −0,00376 | [−0,00758; −0,00002] | [−0,00803; +0,00048] | −0,00612 | [−0,01277; +0,00035] |
+| Premier League | **B time (escolhida)** | −0,00418 | [−0,00823; −0,00003] | [−0,00883; +0,00042] | −0,00710 | [−0,01422; +0,00012] |
+| LaLiga | **A atletas (escolhida)** | −0,00090 | [−0,00303; +0,00115] | [−0,00333; +0,00149] | +0,00095 | [−0,00308; +0,00489] |
+| LaLiga | B time | −0,00024 | [−0,00240; +0,00192] | [−0,00282; +0,00224] | +0,00119 | [−0,00255; +0,00500] |
+
+**Por temporada de teste (380 jogos cada), Δ e IC 95%:**
+
+| Liga | Temporada | A: Δ 1X2 | A: Δ placar | B: Δ 1X2 | B: Δ placar |
+|---|---|---|---|---|---|
+| Premier League | 2023-24 | −0,0055 [−0,0114; +0,0005] | −0,0072 [−0,0172; +0,0023] | −0,0059 [−0,0124; +0,0006] | −0,0134 [−0,0250; −0,0022] |
+| Premier League | 2024-25 | −0,0026 [−0,0097; +0,0040] | −0,0043 [−0,0153; +0,0064] | −0,0029 [−0,0105; +0,0042] | −0,0004 [−0,0126; +0,0113] |
+| Premier League | 2025-26 | −0,0032 [−0,0100; +0,0038] | −0,0069 [−0,0155; +0,0019] | −0,0038 [−0,0112; +0,0038] | −0,0075 [−0,0166; +0,0016] |
+| LaLiga | 2023-24 | +0,0005 [−0,0029; +0,0039] | +0,0041 [−0,0016; +0,0099] | +0,0008 [−0,0029; +0,0044] | +0,0037 [−0,0024; +0,0093] |
+| LaLiga | 2024-25 | −0,0033 [−0,0069; +0,0002] | −0,0009 [−0,0066; +0,0051] | −0,0024 [−0,0062; +0,0011] | −0,0006 [−0,0056; +0,0045] |
+| LaLiga | 2025-26 | +0,0001 [−0,0040; +0,0043] | −0,0004 [−0,0076; +0,0064] | +0,0009 [−0,0034; +0,0050] | +0,0005 [−0,0063; +0,0069] |
+
+O IC 97,5% por temporada está no JSON.
+
+**Cobertura de SOG nas temporadas de teste:** leitura do próprio jogo em 100% dos jogos, nas duas variantes e nas duas
+ligas; as quatro variáveis existem antes da imputação em 99,7% a 100% (a causa das faltas não foi
+investigada).
+
+**Calibração do 1X2 no teste (ECE de 10 faixas, `calibration_report`, em p.p.; mandante / empate / visitante):**
+
+| Liga | Produção | A atletas | B time |
+|---|---|---|---|
+| Premier League | 2,40 / 1,80 / 2,52 | 4,65 / 1,63 / 2,05 | 3,71 / 1,86 / 1,50 |
+| LaLiga | 3,84 / 3,48 / 2,62 | 4,74 / 3,74 / 3,52 | 5,02 / 3,69 / 3,50 |
+
+ECE por temporada no JSON.
+
+**Leitura (relato, sem decisão):**
+
+- Com a correção de Bonferroni, nenhum IC do teste inteiro fica abaixo de 0: a variante B da Premier League passa a
+  cruzar 0 (limite superior +0,00042).
+- Na Premier League, o sinal do 1X2 é negativo nas três temporadas para A e B, sem IC por temporada abaixo de 0; no
+  placar, só B em 2023-24 fica abaixo de 0.
+- Na LaLiga, o sinal muda de temporada para temporada; só 2024-25 é negativo nas duas variantes.
+- A ECE do mandante piora com o SOG na Premier League (2,40 → 3,71 em B) e nas duas variantes da LaLiga; a do visitante
+  melhora na Premier League. A calibração de clean sheet, apontada pelo 06, está no `h013b_resultados.json`.
