@@ -226,8 +226,9 @@ def remaining_rates(
 ) -> RemainingRates:
     """Gols esperados que faltam (mandante, visitante). Padrão ``h011c``; ``atual`` é o rollback linear.
 
-    Sem expulsões e sem ``added`` (linha anterior às migrações 0011/0012), a h011c dá exatamente a Variante A
-    (``h011a``): só a curva por minuto.
+    Sem expulsões e sem ``added`` (linha anterior às migrações 0011/0012), a h011c dá a curva por minuto sem vermelho
+    e sem acréscimo (rótulo ``h011a``). Não foi avaliada isoladamente no minuto 90; o 06 infere que fica pior que
+    ``atual`` no 45+/90', por isso as migrações e as variáveis são pré-requisito do merge da promoção.
     """
     if variant not in VARIANTS:
         raise ValueError(f"variante desconhecida: {variant!r}")

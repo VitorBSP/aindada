@@ -93,8 +93,9 @@
   }
 
   /* Gols esperados que faltam [mandante, visitante] no estado do jogo. `variant` padrão: a da flag (sem flag, h011c).
-     Linha sem expulsões e sem `added_minute` (antes das migrações 0011/0012) dá exatamente a Variante A: só a curva
-     por minuto, sem fator de vermelho nem D2. */
+     Linha sem expulsões e sem `added_minute` (antes das migrações 0011/0012) dá a curva por minuto sem vermelho e sem
+     acréscimo (não avaliada isoladamente no minuto 90; o 06 infere que fica pior que `atual` no 45+/90', por isso as
+     migrações e as variáveis são pré-requisito do merge da promoção). */
   function remainingRates(rateHome, rateAway, state = {}, variant = variantFromFlag()) {
     if (variant !== "h011c") {
       const fraction = linearRemaining(state.minute, state.status);

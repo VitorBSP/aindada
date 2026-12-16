@@ -5532,13 +5532,15 @@ merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
   - `src/brasileirao/live_model.py`: `remaining_rates(..., variant="h011c")` como padrão; `"atual"` é o rollback.
   - `live-round.js` e `league-live.js`: só comentários. O relógio do acréscimo já seguia a variante.
   - Constantes, D2, `scripts/update_live_scores.py`, workflows e migrações: sem mudança.
-- **Sem dados novos**, o padrão dá exatamente a Variante A (só a curva por minuto). Há teste para isso.
+- **Sem dados novos**, o padrão dá a curva por minuto sem vermelho e sem acréscimo (há teste para a conta). Não é a
+  Variante A do H011, e não foi avaliada isoladamente no 90'. O 06 infere que fica pior que `atual` no 45+/90', por
+  isso os itens 1 a 4 abaixo são pré-requisito do merge.
 - **Evidência:**
   - `node --test tests/js/*.test.js`: 455 passados;
   - `pytest -q`: 1829 passados e 1 pulado;
   - ruff e mypy sem erro;
   - `tests/browser/visual-lab.cjs` local: 628 passados;
-  - novos testes: padrão `h011c`, Variante A sem colunas novas, rollback `atual` (argumento e flag global), flag
+  - novos testes: padrão `h011c`, curva sem vermelho e sem acréscimo sem colunas novas, rollback `atual` (argumento e flag global), flag
     desconhecida → `h011c`, e paridade JS × Python ≤ 1e-9 no padrão sem flag.
 - **Pré-requisitos do merge** (nenhum foi aplicado ou criado por esta sessão):
   1. o dono aplica a migração `0011_live_red_cards.sql`;

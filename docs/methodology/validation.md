@@ -1124,11 +1124,13 @@ temporada com `summary`; em 2020 entram os 268 jogos do calendário de 2020.
   no acréscimo. `?modelo-ao-vivo=atual` (ou `window.AINDA_DA_LIVE_MODEL = "atual"`) volta à regra linear antiga: é o
   rollback de um clique. Constantes e D2 não mudam.
 - **Sem dados novos:** enquanto a linha do ao vivo não traz expulsões (migração 0011 e `LIVE_WRITE_RED_CARDS=1`) nem
-  `added_minute` (migração 0012 e `LIVE_WRITE_ADDED_MINUTE=1`), o padrão dá exatamente a Variante A do H011: só a
-  curva por minuto, sem fator de vermelho e sem D2. O teste `test_default_without_new_columns_is_exactly_variant_a`
-  confere isso.
-- Evidência do H011 para a Variante A sozinha: aprovada no H011 (seção acima). A `h011c` aprovou contra a C atual nos
-  minutos 1–89; a D2, no acréscimo.
+  `added_minute` (migração 0012 e `LIVE_WRITE_ADDED_MINUTE=1`), o padrão dá a curva por minuto sem vermelho e sem
+  acréscimo. O teste `test_default_without_new_columns_is_exactly_variant_a` confere a conta.
+  - Não é a Variante A do H011, que usava a curva por checkpoint, avaliada em 15–75'.
+  - Essa combinação não foi avaliada isoladamente no minuto 90. O 06 infere que ela fica pior que `atual` no 45+/90',
+    e por isso as migrações e as variáveis são pré-requisito do merge da promoção.
+- Evidência: a `h011c` aprovou contra a C atual nos minutos 1–89 (H011c) e a D2, no acréscimo (H011d), as duas com
+  vermelho e acréscimo disponíveis.
 
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 
