@@ -1,0 +1,67 @@
+# Leitor da virada da Série B (card #40, "desbloqueio B"; docs/project/virada-2027.md, item V1).
+#
+# Lê da Wikipédia em português (CC BY-SA 4.0, ADR-0010) a classificação final da Série B e os jogos dos
+# playoffs do Art. 13, decide os vencedores pelo regulamento versionado (serie_b_<ano>.toml) e confere os
+# promovidos com o validador da virada (competition_rules/season_transition.py).
+#
+# Só leitura: escreve o resultado no resumo do job (GITHUB_STEP_SUMMARY). Não faz commit, não publica
+# artefato e não toca o publish-site. O preenchimento do serie_a_2027.toml vem num PR posterior, depois que
+# o dono conferir o resumo. Revisões vazias = as mais recentes; o resumo traz o revision_id de cada uma,
+# para fixar na conferência.
+#
+# Sem segredo: só `contents: read` para o checkout.
+name: serie-b-virada
+
+on:
+  workflow_dispatch:
+    inputs:
+      season:
+        description: "Temporada da Série B que terminou"
+        required: false
+        default: "2026"
+      page_revision:
+        description: "Revisão fixada da página da temporada (vazio = a mais recente)"
+        required: false
+        default: ""
+      standings_revision:
+        description: "Revisão fixada da predefinição de classificação (vazio = a mais recente)"
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: serie-b-virada
+  cancel-in-progress: false
+
+jobs:
+  virada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar
+        run: pip install -e .
+
+      - name: Ler classificação e playoffs
+        env:
+          SEASON: ${{ inputs.season }}
+          PAGE_REVISION: ${{ inputs.page_revision }}
+          STANDINGS_REVISION: ${{ inputs.standings_revision }}
+        run: |
+          python -m brasileirao.serie_b.virada --season "$SEASON" \
+            ${PAGE_REVISION:+--page-revision "$PAGE_REVISION"} \
+            ${STANDINGS_REVISION:+--standings-revision "$STANDINGS_REVISION"} \
+            --raw-dir "$RUNNER_TEMP/serie-b-virada"
