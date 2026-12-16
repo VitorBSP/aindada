@@ -48,7 +48,7 @@
   function distribution(match, start) {
     const rateHome = Math.max(0, match.expected_home_goals);
     const rateAway = Math.max(0, match.expected_away_goals);
-    // live-model.js decide a variante (flag; padrão "atual", igual à conta linear). Sem ele, a conta de sempre.
+    // live-model.js decide a variante (flag; padrão "h011c", `?modelo-ao-vivo=atual` volta à conta linear).
     const model = root.AIndaDaLiveModel;
     const fraction = start ? remainingFraction(start.status === "ht" ? HALF_TIME_MINUTE : start.minute || 0) : 1;
     const left = start && model
@@ -93,7 +93,7 @@
     return !Number.isNaN(updated) && now - updated > STALE_LIVE_MINUTES * 60000;
   }
 
-  /* Acréscimo conhecido (H011d, migração 0012): só com `?modelo-ao-vivo=h011c`, minuto 45 ou 90 e `added_minute`
+  /* Acréscimo conhecido (H011d, migração 0012): só na variante h011c (o padrão), minuto 45 ou 90 e `added_minute`
      inteiro. Aí o minuto fica no 45/90 e o relógio anda no k; sem isso, tudo como antes. */
   const STOPPAGE_BASES = new Set([45, 90]);
   const MAX_ADDED_MINUTE = 15;

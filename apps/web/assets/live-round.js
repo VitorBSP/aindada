@@ -179,7 +179,7 @@
   function liveDistribution(match, row) {
     const rates = expectedGoals(match);
     if (!rates) return null;
-    // live-model.js decide a variante (flag; padrão "atual", igual à conta abaixo). Sem ele, a conta linear de sempre.
+    // live-model.js decide a variante (flag; padrão "h011c", `?modelo-ao-vivo=atual` volta à conta linear abaixo).
     const model = root.AIndaDaLiveModel;
     const fraction = remainingFraction(liveMinute(row));
     const left = model
@@ -248,7 +248,7 @@
     return !Number.isNaN(updated) && now - updated > STALE_LIVE_MINUTES * 60000;
   }
 
-  /* Acréscimo conhecido (H011d, migração 0012): só com `?modelo-ao-vivo=h011c`, minuto 45 ou 90 e `added_minute`
+  /* Acréscimo conhecido (H011d, migração 0012): só na variante h011c (o padrão), minuto 45 ou 90 e `added_minute`
      inteiro. Aí o minuto fica no 45/90 e o relógio anda no k; sem isso, tudo como antes. */
   const STOPPAGE_BASES = new Set([45, 90]);
   const MAX_ADDED_MINUTE = 15;

@@ -1,7 +1,7 @@
 /* Modelo dos gols que faltam no modo ao vivo (Série A em live-round.js; ligas em league-live.js).
    - "atual": Poisson com os gols esperados × fração linear do tempo restante, max(0,01, (95 − min(m, 95)) / 95),
-     com m = 45 no intervalo; sem efeito de expulsão. É o padrão.
-   - "h011c": Variante C do H011 (notebooks/hipoteses/H011_ao_vivo_vermelho_e_ritmo.ipynb, aprovada em 2026-12-08):
+     com m = 45 no intervalo; sem efeito de expulsão. Fica como rollback de um clique: `?modelo-ao-vivo=atual`.
+   - "h011c" (o padrão desde a promoção decidida pelo dono em 2026-12-14): Variante C do H011 (notebooks/hipoteses/H011_ao_vivo_vermelho_e_ritmo.ipynb, aprovada em 2026-12-08):
      curva empírica da fração de gols restante minuto a minuto (H011c, ajuste de 2026, treino 2018–2025; 0,5538
      restante no intervalo) e efeito do cartão vermelho no saldo de expulsões: 0,665× para quem está com um a menos
      e 1,515× para o adversário; um de cada lado se anula. Estudo: notebooks/hipoteses/h011c_curva_por_minuto.py.
@@ -10,8 +10,9 @@
      D2 do H011d (aprovada em 2026-12-14): fração restante em 45+k e 90+k, k = 0…15 (acima de 15, o valor de 15).
      Estudo: notebooks/hipoteses/h011d_acrescimos.py; tabela em notebooks/hipoteses/h011d_produto.json. Sem `added`,
      nada muda.
-   A variante sai da flag explícita: `?modelo-ao-vivo=h011c` no endereço ou `window.AINDA_DA_LIVE_MODEL = "h011c"`
-   antes deste arquivo. Sem flag, nada muda. Espelho em Python: src/brasileirao/live_model.py (mesmas constantes). */
+   A variante sai da flag: `?modelo-ao-vivo=atual` no endereço ou `window.AINDA_DA_LIVE_MODEL = "atual"` antes deste
+   arquivo voltam à conta linear (rollback de um clique). Sem flag, ou com flag desconhecida, vale a h011c.
+   Espelho em Python: src/brasileirao/live_model.py (mesmas constantes). */
 (function (root) {
   "use strict";
 
@@ -49,7 +50,7 @@
       const query = root.location && new URLSearchParams(root.location.search).get("modelo-ao-vivo");
       if (query) flag = query;
     } catch (error) { /* sem endereço (Node): fica a flag global */ }
-    return VARIANTS.has(flag) ? flag : "atual";
+    return VARIANTS.has(flag) ? flag : "h011c";
   }
 
   const clampMinute = (minute, status) => {
@@ -91,7 +92,10 @@
     return [1, 1];
   }
 
-  /* Gols esperados que faltam [mandante, visitante] no estado do jogo. `variant` padrão: a da flag. */
+  /* Gols esperados que faltam [mandante, visitante] no estado do jogo. `variant` padrão: a da flag (sem flag, h011c).
+     Linha sem expulsões e sem `added_minute` (antes das migrações 0011/0012) dá a curva por minuto sem vermelho e sem
+     acréscimo (não avaliada isoladamente no minuto 90; o 06 infere que fica pior que `atual` no 45+/90', por isso as
+     migrações e as variáveis são pré-requisito do merge da promoção). */
   function remainingRates(rateHome, rateAway, state = {}, variant = variantFromFlag()) {
     if (variant !== "h011c") {
       const fraction = linearRemaining(state.minute, state.status);

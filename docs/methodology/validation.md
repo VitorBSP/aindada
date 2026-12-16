@@ -1118,6 +1118,20 @@ temporada com `summary`; em 2020 entram os 268 jogos do calendário de 2020.
   `tests/unit/test_live_model.py` para três casos: vermelho com atleta, vermelho sem atleta e vermelho anulado pelo
   VAR sem atleta. Só passa a valer em produção quando a migração 0011 e `LIVE_WRITE_RED_CARDS=1` forem aplicadas.
 
+#### `h011c` como padrão do ao vivo (decisão do dono de 2026-12-14; PR `feat/h011c-padrao`)
+
+- Sem flag, `live-model.js` e `live_model.py` passam a usar a `h011c`, com a curva por minuto, os κ do vermelho e a D2
+  no acréscimo. `?modelo-ao-vivo=atual` (ou `window.AINDA_DA_LIVE_MODEL = "atual"`) volta à regra linear antiga: é o
+  rollback de um clique. Constantes e D2 não mudam.
+- **Sem dados novos:** enquanto a linha do ao vivo não traz expulsões (migração 0011 e `LIVE_WRITE_RED_CARDS=1`) nem
+  `added_minute` (migração 0012 e `LIVE_WRITE_ADDED_MINUTE=1`), o padrão dá a curva por minuto sem vermelho e sem
+  acréscimo. O teste `test_default_without_new_columns_is_exactly_variant_a` confere a conta.
+  - Não é a Variante A do H011, que usava a curva por checkpoint, avaliada em 15–75'.
+  - Essa combinação não foi avaliada isoladamente no minuto 90. O 06 infere que ela fica pior que `atual` no 45+/90',
+    e por isso as migrações e as variáveis são pré-requisito do merge da promoção.
+- Evidência: a `h011c` aprovou contra a C atual nos minutos 1–89 (H011c) e a D2, no acréscimo (H011d), as duas com
+  vermelho e acréscimo disponíveis.
+
 ## H006b: calendário de copas no modelo de gols (card cerebro-operacao#83, 2026-12-07) — rejeitada
 
 Notebook `notebooks/hipoteses/H006b_backtest_calendario_copas.ipynb`, com detalhes em `notebooks/hipoteses/INDEX.md`.
