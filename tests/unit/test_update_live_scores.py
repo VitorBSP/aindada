@@ -807,3 +807,45 @@ def test_added_minute_written_with_the_flag(tmp_path: Path) -> None:
     payload = _espn_payload("in", "STATUS_IN_PROGRESS", "90'+3'", 2, 1)
     writes, _ = _espn_watch((200, payload), tmp_path, {"LIVE_WRITE_ADDED_MINUTE": "1"})
     assert (writes[0]["minute"], writes[0]["added_minute"]) == (90, 3)
+
+
+def _mixed_batch(**live_extra: Any) -> list[Any]:
+    return [
+        live.LiveScore("2099-mix-1", "live", 1, 0, 90, round=38, **live_extra),
+        live.LiveScore("2099-mix-2", "ht", 0, 0, 45, round=38),
+        live.LiveScore("2099-mix-3", "finished", 2, 2, None, round=38),
+    ]
+
+
+def _upserted(scores: list[Any]) -> list[dict[str, Any]]:
+    sender = FakeSender([])
+    live.LiveClient("https://sintetico.supabase.co", "chave-sintetica", sender).upsert(scores)
+    rows: list[dict[str, Any]] = sender.calls[0][3]
+    return rows
+
+
+def test_mixed_batch_with_new_columns_has_equal_keys() -> None:
+    rows = _upserted(_mixed_batch(added_minute=3, home_red_cards=1, away_red_cards=0))
+    assert len({tuple(row) for row in rows}) == 1
+
+
+def test_mixed_batch_fills_missing_new_columns_with_null() -> None:
+    rows = _upserted(_mixed_batch(added_minute=3, home_red_cards=1, away_red_cards=0))
+    assert [row["added_minute"] for row in rows] == [3, None, None]
+
+
+def test_batch_without_new_columns_keeps_the_old_keys() -> None:
+    rows = _upserted(_mixed_batch())
+    assert {"added_minute", "home_red_cards", "away_red_cards"} & {key for row in rows for key in row} == set()
+
+
+def test_mixed_competitions_fill_the_database_default() -> None:
+    scores = [*_mixed_batch()[:1], live.LiveScore("2099-mix-4", "live", 0, 0, 10, round=38, competition="la-liga")]
+    assert [row["competition"] for row in _upserted(scores)] == ["serie-a", "la-liga"]
+
+
+def test_patch_update_body_is_unchanged() -> None:
+    sender = FakeSender([_row()])
+    score = live.LiveScore(MATCH, "ht", 0, 0, 45)
+    live.LiveClient("https://sintetico.supabase.co", "chave-sintetica", sender).update(score)
+    assert sender.calls[0][3] == {"status": "ht", "home_goals": 0, "away_goals": 0, "minute": 45}

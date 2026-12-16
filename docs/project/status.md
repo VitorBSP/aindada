@@ -5593,3 +5593,26 @@ confirmado pelo dono no chat. Só o coletor: nada ligado a workflow, ao publish-
    - os aliases da LaLiga foram conferidos à mão na H013a e agora têm teste contra `clubs_la_liga.csv`.
 4. **Próximo responsável:** Agente 07, com o 00, para uma rodada em sombra; Agente 06 confere que a Série A não mudou.
 5. **Para o Agente 08:** nada a implementar.
+
+## Upsert do ao vivo com as mesmas chaves em todo o lote, PR sem merge (ressalva R1 do 06, 2026-12-16)
+
+Pedido do Agente 00 a partir do parecer do 06 no card cerebro-operacao#89; confirmado pelo dono no chat.
+
+1. **O que mudou:** `scripts/update_live_scores.py` ganhou `uniform_rows`. O `upsert` agora manda todas as linhas do
+   lote com a união das chaves. Chave ausente vira `null`, exceto `competition`, que vira `'serie-a'` (o padrão
+   `not null` da migração 0009, que `as_row` omite). Só entram colunas que alguma linha do lote já traz. O `update`
+   (PATCH de uma linha) não mudou. Testes novos em `tests/unit/test_update_live_scores.py`.
+2. **Evidência:** pytest, ruff (check e format), mypy e CI; números no PR. Sem a correção, 3 dos 5 testes novos falham.
+3. **Premissas e limitações:**
+   - o problema é inferido, não testado contra o Supabase: com `LIVE_WRITE_RED_CARDS=1` ou
+     `LIVE_WRITE_ADDED_MINUTE=1`, um lote misto (ao vivo, intervalo, encerrado) teria chaves diferentes por linha,
+     e o PostgREST recusa isso com PGRST102 ("All object keys must match");
+   - com `merge-duplicates`, `added_minute` nulo numa linha de intervalo ou encerrada apaga o valor guardado. É o
+     desejado: fora do acréscimo não há `k`, e a página só usa o acréscimo no 45' ao vivo e no 90';
+   - o mesmo vale para as expulsões: jogo sem `details` da ESPN naquele ciclo (ou lido pela football-data), num
+     lote em que outro jogo trouxe expulsões, grava `null` e apaga a contagem anterior. A página trata `null` como
+     "sem dado" (rótulo `h011a`) até a próxima leitura com `details`. Aceito como limitação; vale o 06 conferir;
+   - com as duas variáveis desligadas, o lote é idêntico ao de hoje (teste).
+4. **Próximo responsável:** 06 (revisão); 00 (merge antes de criar as variáveis `LIVE_WRITE_*`, conforme a ordem
+   proposta; o VitorBSP/aindada#88 fica por último).
+5. **Para o Agente 08:** nada a implementar.

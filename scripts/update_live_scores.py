@@ -167,6 +167,20 @@ class LiveScore:
         return row
 
 
+# Valor de uma coluna que `as_row` omite quando é o padrão do banco; as demais omitidas são nulas.
+OMITTED_DEFAULTS: dict[str, Any] = {"competition": "serie-a"}
+
+
+def uniform_rows(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Mesmas chaves em todas as linhas do lote: o PostgREST recusa lote com chaves diferentes (PGRST102).
+
+    Só entram colunas que alguma linha do lote já traz; com as gravações novas desligadas, o lote fica igual.
+    """
+    keys = [key for row in rows for key in row]
+    union = list(dict.fromkeys(keys))
+    return [{key: row.get(key, OMITTED_DEFAULTS.get(key)) for key in union} for row in rows]
+
+
 def parse_score(text: str) -> tuple[int, int]:
     match = SCORE.match(text)
     if not match:
@@ -315,7 +329,7 @@ class LiveClient:
             "POST",
             {"on_conflict": "match_id"},
             f"resolution={resolution},return=representation",
-            [score.as_row() for score in scores],
+            uniform_rows([score.as_row() for score in scores]),
         )
         return list(rows or [])
 
