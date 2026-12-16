@@ -811,37 +811,50 @@ def test_added_minute_written_with_the_flag(tmp_path: Path) -> None:
 
 def _mixed_batch(**live_extra: Any) -> list[Any]:
     return [
-        live.LiveScore("2099-mix-1", "live", 1, 0, 90, round=38, **live_extra),
-        live.LiveScore("2099-mix-2", "ht", 0, 0, 45, round=38),
+        live.LiveScore("2099-mix-1", "live", 1, 0, 90, round=38, added_minute=3, **live_extra),
+        live.LiveScore("2099-mix-2", "ht", 0, 0, 45, round=38, home_red_cards=1, away_red_cards=0),
         live.LiveScore("2099-mix-3", "finished", 2, 2, None, round=38),
     ]
 
 
-def _upserted(scores: list[Any]) -> list[dict[str, Any]]:
-    sender = FakeSender([])
-    live.LiveClient("https://sintetico.supabase.co", "chave-sintetica", sender).upsert(scores)
-    rows: list[dict[str, Any]] = sender.calls[0][3]
-    return rows
+def _upsert_calls(scores: list[Any], response: Any = None) -> tuple[list[dict[str, Any]], FakeSender]:
+    sender = FakeSender([] if response is None else response)
+    written = live.LiveClient("https://sintetico.supabase.co", "chave-sintetica", sender).upsert(scores)
+    return written, sender
 
 
-def test_mixed_batch_with_new_columns_has_equal_keys() -> None:
-    rows = _upserted(_mixed_batch(added_minute=3, home_red_cards=1, away_red_cards=0))
-    assert len({tuple(row) for row in rows}) == 1
+def test_mixed_batch_posts_have_equal_keys_inside_each_post() -> None:
+    _, sender = _upsert_calls(_mixed_batch())
+    assert all(len({tuple(sorted(row)) for row in call[3]}) == 1 for call in sender.calls)
 
 
-def test_mixed_batch_fills_missing_new_columns_with_null() -> None:
-    rows = _upserted(_mixed_batch(added_minute=3, home_red_cards=1, away_red_cards=0))
-    assert [row["added_minute"] for row in rows] == [3, None, None]
+def test_mixed_batch_writes_no_null_red_cards() -> None:
+    _, sender = _upsert_calls(_mixed_batch())
+    rows = [row for call in sender.calls for row in call[3]]
+    assert [row.get("home_red_cards", "omitida") for row in rows] == ["omitida", 1, "omitida"]
 
 
-def test_batch_without_new_columns_keeps_the_old_keys() -> None:
-    rows = _upserted(_mixed_batch())
-    assert {"added_minute", "home_red_cards", "away_red_cards"} & {key for row in rows for key in row} == set()
+def test_mixed_batch_keeps_every_row() -> None:
+    _, sender = _upsert_calls(_mixed_batch())
+    assert sorted(row["match_id"] for call in sender.calls for row in call[3]) == [
+        "2099-mix-1",
+        "2099-mix-2",
+        "2099-mix-3",
+    ]
 
 
-def test_mixed_competitions_fill_the_database_default() -> None:
-    scores = [*_mixed_batch()[:1], live.LiveScore("2099-mix-4", "live", 0, 0, 10, round=38, competition="la-liga")]
-    assert [row["competition"] for row in _upserted(scores)] == ["serie-a", "la-liga"]
+def test_mixed_batch_returns_rows_of_every_post() -> None:
+    written, _ = _upsert_calls(_mixed_batch(), [_row()])
+    assert len(written) == 3
+
+
+def test_batch_without_new_columns_is_one_post_as_before() -> None:
+    scores = [
+        live.LiveScore("2099-mix-1", "live", 1, 0, 90, round=38),
+        live.LiveScore("2099-mix-3", "finished", 2, 2, None, round=38),
+    ]
+    _, sender = _upsert_calls(scores)
+    assert [call[3] for call in sender.calls] == [[score.as_row() for score in scores]]
 
 
 def test_patch_update_body_is_unchanged() -> None:

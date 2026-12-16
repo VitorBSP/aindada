@@ -167,18 +167,15 @@ class LiveScore:
         return row
 
 
-# Valor de uma coluna que `as_row` omite quando é o padrão do banco; as demais omitidas são nulas.
-OMITTED_DEFAULTS: dict[str, Any] = {"competition": "serie-a"}
+def batches_by_keys(rows: Sequence[Mapping[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Lote dividido por conjunto de chaves: o PostgREST recusa lote com chaves diferentes (PGRST102).
 
-
-def uniform_rows(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Mesmas chaves em todas as linhas do lote: o PostgREST recusa lote com chaves diferentes (PGRST102).
-
-    Só entram colunas que alguma linha do lote já traz; com as gravações novas desligadas, o lote fica igual.
+    Chave ausente continua a querer dizer "manter o valor do banco"; lote homogêneo segue em um só grupo.
     """
-    keys = [key for row in rows for key in row]
-    union = list(dict.fromkeys(keys))
-    return [{key: row.get(key, OMITTED_DEFAULTS.get(key)) for key in union} for row in rows]
+    groups: dict[tuple[str, ...], list[dict[str, Any]]] = {}
+    for row in rows:
+        groups.setdefault(tuple(sorted(row)), []).append(dict(row))
+    return list(groups.values())
 
 
 def parse_score(text: str) -> tuple[int, int]:
@@ -325,13 +322,13 @@ class LiveClient:
         if any(score.round is None for score in scores):
             raise LiveScoreError("gravar linha nova exige a rodada (--round)")
         resolution = "ignore-duplicates" if keep_existing else "merge-duplicates"
-        rows = self._call(
-            "POST",
-            {"on_conflict": "match_id"},
-            f"resolution={resolution},return=representation",
-            uniform_rows([score.as_row() for score in scores]),
-        )
-        return list(rows or [])
+        written: list[dict[str, Any]] = []
+        for batch in batches_by_keys([score.as_row() for score in scores]):
+            rows = self._call(
+                "POST", {"on_conflict": "match_id"}, f"resolution={resolution},return=representation", batch
+            )
+            written.extend(rows or [])
+        return written
 
     def update(self, score: LiveScore) -> dict[str, Any]:
         """Atualiza um jogo já na tabela (sem precisar repetir a rodada)."""
