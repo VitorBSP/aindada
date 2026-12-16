@@ -5521,3 +5521,32 @@ merge. O resultado e o veredito ficam para quando o parquet do acervo chegar.
    - Agente 06: auditar o resultado.
    - Dono: decidir se há um refinamento (novo pré-registro) ou o encerramento da linha xG.
 5. **Para o Agente 08:** nada a implementar.
+
+## Card #40, desbloqueio B: leitor da Série B 2026 e workflow manual `serie-b-virada` (2026-12-16)
+
+1. **O que mudou:**
+   - `src/brasileirao/serie_b/virada.py` (novo) lê da Wikipédia (pt):
+     - a classificação final, pela predefinição `Sports table`, na ordem `team_order` ou `team1…teamN`;
+     - os jogos dos playoffs do Art. 13, pela seção de playoffs da página da temporada.
+   - Decide os vencedores pelo regulamento (`serie_b_2026.toml`) e confere os promovidos com `expected_transition`.
+   - Grava a proveniência: URL com `oldid`, `revision_id`, data da revisão e SHA-256.
+   - `.github/workflows/serie-b-virada.yml` (novo, espelho em `infrastructure/github-workflows/`): só
+     `workflow_dispatch`, `contents: read`. Escreve no `GITHUB_STEP_SUMMARY`, sem commit, sem artefato e sem
+     tocar o `publish-site`.
+   - Testes em `tests/unit/test_serie_b_virada.py`.
+   - `serie_a_2027.toml` não mudou.
+2. **Evidência:** `pytest -q` com 1.840 passando e 6 pulados; ruff e mypy limpos; 448 testes JS passando.
+3. **Premissas e limitações:**
+   - A Wikipédia é inalcançável nesta sessão, então o leitor só foi testado com wikitext sintético.
+   - O formato dos jogos de playoff é suposto: `Futebol caixa`/`Football box` com `time1`, `placar` e `time2`,
+     numa seção cujo título fala de playoffs, mata-mata, fase final ou acesso.
+   - Se a página real usar outro formato, o resumo diz "seção não encontrada" ou "sem vencedor" e não preenche
+     nada.
+   - Pênaltis na página viram aviso: o Art. 13 não os prevê.
+   - Sem o gold no runner, o lado da Série A (rebaixados) não entra; o validador roda só com o lado da B.
+   - O repositório é público, então o resumo do job é visível a qualquer pessoa. Ele traz só a classificação,
+     os placares e a atribuição CC BY-SA.
+4. **Próximo responsável:**
+   - Dono: disparar o workflow no Actions e conferir o resumo.
+   - Agente 03: depois disso, preencher o `serie_a_2027.toml` em PR posterior, com as revisões fixadas.
+5. **Para o Agente 08:** nada.
