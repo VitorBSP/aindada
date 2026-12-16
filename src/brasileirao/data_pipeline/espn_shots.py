@@ -8,6 +8,10 @@ Duas leituras independentes por time, para auditoria:
 - `team_*`: `boxscore.teams[].statistics` (`totalShots`, `shotsOnTarget`);
 - `athlete_*`: soma de `rosters[].roster[].stats` com abreviação `SHOT` e `SOG`.
 
+Ligas: o padrão é a Série A (`bra.1`). A Premier League (`eng.1`) e a LaLiga (`esp.1`) usam as mesmas funções
+com `league=`; o calendário da ESPN é por ano civil (`dates=<ano>`), então uma temporada europeia ocupa dois anos.
+Cada liga grava em seu próprio diretório (`raw_dir_for`). Nada aqui está ligado a workflow.
+
 Ausente é nulo, nunca 0: estatística que não veio, valor não numérico ou time sem elenco ficam `None`.
 A ESPN também grava 0 no total do time quando falta o boxscore do jogo (H004: em 2022–2025, todo
 `totalShots = 0` veio com finalizações na soma dos atletas). Total 0 contradito por soma de atletas > 0
@@ -16,21 +20,24 @@ vira `None`, com `team_zero_contradicted = True`.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from brasileirao.config import PATHS
 from brasileirao.data_pipeline.clubs import ClubRegistry, UnknownClubError
 
 ESPN_SITE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 LEAGUE = "bra.1"
+EUROPEAN_LEAGUES = {"premier-league": "eng.1", "la-liga": "esp.1"}
 TIMEOUT_SECONDS = 30
 REQUEST_SPACING_SECONDS = 1.2
 FINISHED_STATUSES = frozenset({"STATUS_FULL_TIME", "STATUS_FINAL", "STATUS_FINAL_AET", "STATUS_FINAL_PEN"})
@@ -149,14 +156,32 @@ ESPN_ALIASES = {
 }
 
 
-def resolve_club(registry: ClubRegistry | None, espn_name: str) -> str | None:
-    """`club_id` pelo cadastro e, se faltar, pelo alias da ESPN; alias sem clube no cadastro não vale."""
+# Nomes da ESPN fora de `data/reference/clubs_la_liga.csv` e `clubs_premier_league.csv` (H013a, conferidos à mão).
+# "Deportivo" é o Deportivo La Coruña: o Alavés tem nome próprio na ESPN e as temporadas batem com o silver.
+LEAGUE_ESPN_ALIASES: dict[str, dict[str, str]] = {
+    LEAGUE: ESPN_ALIASES,
+    "eng.1": {},
+    "esp.1": {
+        "Celta Vigo": "celta",
+        "Deportivo": "deportivo-la-coruna",
+        "Racing Santander": "racing-santander",
+    },
+}
+
+
+def raw_dir_for(league: str = LEAGUE) -> Path:
+    """Diretório do bruto e das tabelas por liga; o da Série A é o de sempre (`data/raw/espn_shots`)."""
+    return PATHS.raw / "espn_shots" if league == LEAGUE else PATHS.raw / f"espn_shots_{league}"
+
+
+def resolve_club(registry: ClubRegistry | None, espn_name: str, league: str = LEAGUE) -> str | None:
+    """`club_id` pelo cadastro e, se faltar, pelo alias da ESPN da liga; alias sem clube no cadastro não vale."""
     if registry is None or not espn_name:
         return None
     try:
         return registry.resolve(espn_name)
     except (UnknownClubError, KeyError):
-        alias = ESPN_ALIASES.get(espn_name)
+        alias = LEAGUE_ESPN_ALIASES.get(league, {}).get(espn_name)
         return alias if alias in registry.clubs else None
 
 
@@ -164,7 +189,9 @@ def _zero_contradicted(team_value: int | None, athlete_sum: int | None) -> bool:
     return team_value == 0 and athlete_sum is not None and athlete_sum > 0
 
 
-def parse_team_shots(summary: Mapping[str, Any], event_id: str, registry: ClubRegistry | None) -> list[TeamShots]:
+def parse_team_shots(
+    summary: Mapping[str, Any], event_id: str, registry: ClubRegistry | None, league: str = LEAGUE
+) -> list[TeamShots]:
     teams = (summary.get("boxscore") or {}).get("teams") or []
     rosters = {roster.get("homeAway"): roster for roster in summary.get("rosters") or []}
     header = ((summary.get("header") or {}).get("competitions") or [{}])[0]
@@ -185,7 +212,7 @@ def parse_team_shots(summary: Mapping[str, Any], event_id: str, registry: ClubRe
                 event_id=event_id,
                 side=side,
                 espn_team_name=name,
-                club_id=resolve_club(registry, name),
+                club_id=resolve_club(registry, name, league),
                 team_shots=None if shots_contradicted else team_shots,
                 team_shots_on_target=None if on_target_contradicted else team_on_target,
                 athlete_shots=athlete_shots,
@@ -248,10 +275,14 @@ class Collector:
 
 
 def collect_season(
-    collector: Collector, season: int, registry: ClubRegistry | None, event_ids: Iterable[str] | None = None
+    collector: Collector,
+    season: int,
+    registry: ClubRegistry | None,
+    event_ids: Iterable[str] | None = None,
+    league: str = LEAGUE,
 ) -> tuple[list[EspnEvent], list[TeamShots]]:
-    """Calendário da temporada e finalizações dos jogos encerrados (ou só de `event_ids`, para amostra)."""
-    payload = collector.get_json(season_url(season), f"season_{season}")
+    """Calendário do ano e finalizações dos jogos encerrados (ou só de `event_ids`, para amostra)."""
+    payload = collector.get_json(season_url(season, league), f"season_{season}")
     if payload is None:
         return [], []
     events = parse_season_events(payload)
@@ -260,11 +291,28 @@ def collect_season(
     for event in events:
         if not event.finished or (wanted is not None and event.event_id not in wanted):
             continue
-        summary = collector.get_json(summary_url(event.event_id), f"summary_{event.event_id}")
+        summary = collector.get_json(summary_url(event.event_id, league), f"summary_{event.event_id}")
         if summary is not None:
-            rows.extend(parse_team_shots(summary, event.event_id, registry))
+            rows.extend(parse_team_shots(summary, event.event_id, registry, league))
     return events, rows
 
 
 def rows_as_dicts(rows: Iterable[TeamShots | EspnEvent | Capture]) -> list[dict[str, Any]]:
     return [asdict(row) for row in rows]
+
+
+def write_season_tables(
+    root: Path, year: int, events: Iterable[EspnEvent], rows: Iterable[TeamShots], captures: Iterable[Capture]
+) -> None:
+    """`events_<ano>.csv`, `team_shots_<ano>.csv` e `captures_<ano>.csv`, no formato lido por `team_shots`."""
+    root.mkdir(parents=True, exist_ok=True)
+    tables: tuple[tuple[str, type, Iterable[Any]], ...] = (
+        ("events", EspnEvent, events),
+        ("team_shots", TeamShots, rows),
+        ("captures", Capture, captures),
+    )
+    for kind, row_type, items in tables:
+        with (root / f"{kind}_{year}.csv").open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=[field.name for field in fields(row_type)])
+            writer.writeheader()
+            writer.writerows(asdict(item) for item in items)
