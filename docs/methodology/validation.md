@@ -665,6 +665,53 @@ Limitações: na LaLiga o intervalo de 90% cobre 85–88% (estreito); o backtest
 critérios da Série A (só empates exatos mudam) e não mede rebaixamento (o helper conta 4 rebaixados);
 ratings fixos no que falta da temporada.
 
+### Remedição com as zonas e o desempate da própria liga (ADR-0023, R3; 2026-12-23)
+
+Relato, não reescolha: a configuração congelada (`league_model_config_<liga>.json`, incerteza escolhida no
+`league_tuning_report_<liga>.json`) foi medida de novo. Nada disso muda: o `MODEL_VERSION`, o `model_config`, o
+relatório de tuning e o que está publicado (ADR-0018). Relatórios novos em
+`data/gold/league_backtest_zones_<liga>.json` (`python -m brasileirao.leagues.cli <liga> backtest-zones`; mesmas
+2.000 simulações e semente 7).
+
+- **O que estava errado** (verificado no código):
+  - `_score_checkpoint` contava os 4 últimos como rebaixados em qualquer competição;
+  - a classificação real (`actual_final_order` → `rank_table`) e a simulada (`SeasonSimulator`) usavam a ordem da
+    Série A, sem o `tiebreak_order` da liga.
+- **Correção:**
+  - a zona vem de `SeasonRules.relegation_count` (3 na PL e na LaLiga, 4 na Série A);
+  - com a ordem no vocabulário das ligas, a classificação real usa `leagues.ranking.resolve_order` e a simulação usa
+    o `LeagueSimulator`, o mesmo motor da produção das ligas;
+  - Série A e Série B seguem pelo caminho antigo, sem mudança de número (teste de igualdade em
+    `tests/unit/test_backtest_zones.py`).
+- **Reprodução:** com a régua antiga (ordem da Série A e 4 rebaixados), o código corrigido reproduz o teste do
+  relatório de tuning com diferença máxima 0,0 nas duas ligas.
+
+| Liga | Rodada | Brier título | Brier top 4 | Brier rebaixamento (3) | Log loss da posição | MAE pontos | Cobertura IC 90% |
+|---|---|---|---|---|---|---|---|
+| PL | 10 | 0,020 | 0,068 | 0,043 | 2,326 | 7,39 | 0,90 |
+| PL | 19 | 0,013 | 0,036 | 0,018 | 1,952 | 5,34 | 0,88 |
+| PL | 28 | 0,014 | 0,040 | 0,007 | 1,783 | 3,79 | 0,92 |
+| LaLiga | 10 | 0,027 | 0,019 | 0,055 | 2,197 | 5,34 | 0,87 |
+| LaLiga | 19 | 0,021 | 0,004 | 0,080 | 2,202 | 4,92 | 0,85 |
+| LaLiga | 28 | 0,002 | 0,003 | 0,059 | 1,871 | 3,58 | 0,88 |
+
+- **Brier de rebaixamento no teste (média dos 9 checkpoints):**
+
+  | Liga | Antes (4 últimos, ordem da Série A) | Agora (3 últimos, ordem da liga) | Validação, agora |
+  |---|---|---|---|
+  | Premier League | 0,0633 | **0,0225** | 0,0566 |
+  | LaLiga | 0,0897 | **0,0648** | 0,0768 |
+
+  Referência (prever só a proporção 3/20): 0,1275.
+- **Outras métricas:**
+  - MAE e cobertura não mudam, porque não dependem da ordem;
+  - título, top 4 e log loss da posição mudam pouco, pela ordem de desempate (LaLiga: confronto direto antes do
+    saldo).
+- **R5:** a cobertura da LaLiga segue 0,85–0,88, então o R5 continua amarelo pelos limiares propostos do ADR-0023.
+- **Entrada:** histórico openfootball fixado nos pins (commit e SHA-256), lido pelo mesmo `history_records` da
+  produção. Não havia silver local, porque falta a ingestão do football-data.org da temporada corrente, que o
+  backtest não usa.
+
 ## Champions League (ADR-0012, 2026-10-29)
 
 Modelo `champions-0.1.0+cmp-elo-ad-0.3.0`: Elo único entre ligas e modelo de gols `elo_only` com dispersão,
@@ -1740,3 +1787,44 @@ ECE por temporada no JSON.
 - Na LaLiga, o sinal muda de temporada para temporada; só 2024-25 é negativo nas duas variantes.
 - A ECE do mandante piora com o SOG na Premier League (2,40 → 3,71 em B) e nas duas variantes da LaLiga; a do visitante
   melhora na Premier League. A calibração de clean sheet, apontada pelo 06, está no `h013b_resultados.json`.
+
+## Critério de avaliação prospectiva da Série B 2027 (ADR-0023, Onda 1, item 4; Agente 00, 2026-12-16) — proposto
+
+Registrado **antes** de qualquer previsão da Série B 2027. Nenhum número abaixo foi calculado: é a regra, não o
+resultado. O 06 revisa antes da primeira rodada; sem essa revisão, a avaliação de 2027 fica só descritiva.
+
+**Modelo avaliado.** Só o publicado, `serie-b-0.2.0+cmp-elo-ad-0.3.0` (`data/gold/serie_b_model_config.json`),
+congelado durante a temporada (ADR-0018, item 2). Não há modelo sombra na Série B em 2027. Uma hipótese da Onda 2 do
+ADR-0023 (força inicial dos rebaixados da Série A) só vira sombra com pré-registro próprio, feito antes da primeira
+rodada.
+
+**Unidade e elegibilidade.** As mesmas da Série A 2027 (seção "Critério de avaliação prospectiva de 2027"):
+- uma gravação oficial por rodada, pelas regras de `eligible_by_round`
+  (`src/brasileirao/storage/prospective_archive.py`);
+- jogo avaliado com a gravação da rodada dele;
+- jogo sem placar `finished` fica fora, e nenhum resultado é imputado.
+
+Pré-requisito: a Série B precisa estar no registro prospectivo (R6 do ADR-0023). Hoje, `src/brasileirao/prospective_run.py`
+não cita a Série B (verificado por busca de texto; a conferência completa é o inventário da Onda 1, item 3). Se mais de
+10% das rodadas ficarem sem gravação elegível, a avaliação da temporada é **inconclusiva**.
+
+**Referência fixa.** A taxa base é a frequência de vitória do mandante, empate e vitória do visitante na Série B de
+2021 a 2026, só jogos `finished`. O 06 calcula esses valores do silver antes da primeira rodada e registra os três
+números e o hash dos dados nesta seção. Nada de 2027 entra na referência.
+
+**Métricas de partidas.**
+- Log loss 1X2 e RPS, do publicado e da taxa base.
+- Diferença média por jogo (publicado − taxa base), com IC 95% por bootstrap em blocos de rodada (10.000
+  reamostragens, semente 2027). Descritivas: Brier e log loss de placar.
+
+**Métricas de temporada** (rodadas 1 a 37, 20 clubes):
+- cobertura da faixa de 90% dos pontos finais, no geral e por fase (1–12, 13–25, 26–37);
+- log loss da posição final;
+- Brier das zonas do TOML `serie_b_2027.toml`, que ainda não existe: acesso direto, playoff e rebaixamento. Sem o
+  TOML aprovado antes da primeira rodada, só cobertura e log loss de posição contam.
+
+**Uso do resultado** (só a régua do ADR-0023; nada muda no modelo durante 2027):
+- R4: verde se o log loss 1X2 do publicado for menor que o da taxa base; senão, vermelho, e a Série B vira prioridade
+  da Onda 2.
+- R5: os limiares do ADR-0023 (0,87 e 0,83) aplicados à cobertura de cada fase.
+- Troca de modelo para 2028 só por ADR, com backtest e este registro (ADR-0018, item 2).

@@ -5622,6 +5622,59 @@ Pedido do Agente 00 (`docs/project/virada-2027.md`, linha V3, dono 01), confirma
    Rerrodar o `serie-b-virada` deve terminar sem problemas.
 5. **Para o Agente 08:** nada a implementar agora; escudo dos dois clubes pendente.
 
+## Upsert do ao vivo com as mesmas chaves em cada POST, PR sem merge (ressalva R1 do 06, 2026-12-16)
+
+Pedido do Agente 00 a partir do parecer do 06 no card cerebro-operacao#89; confirmado pelo dono no chat. Ajustado na
+auditoria do 00 ao VitorBSP/aindada#93: em vez de preencher com `null`, o lote é dividido por conjunto de chaves.
+
+1. **O que mudou:** `scripts/update_live_scores.py` ganhou `batches_by_keys`. O `upsert` faz um POST por conjunto de
+   chaves e devolve as linhas de todos os POSTs. Chave ausente continua a querer dizer "manter o valor do banco".
+   Lote homogêneo (flags desligadas, ou tudo com as mesmas colunas) segue em um POST igual ao de hoje. Lote vazio não
+   faz POST. O `update` (PATCH de uma linha) não mudou. Testes novos em `tests/unit/test_update_live_scores.py`.
+2. **Evidência:** pytest, ruff (check e format), mypy e CI; números no PR.
+3. **Premissas e limitações:**
+   - o problema é inferido, não testado contra o Supabase: com `LIVE_WRITE_RED_CARDS=1` ou
+     `LIVE_WRITE_ADDED_MINUTE=1`, um lote misto teria chaves diferentes por linha, e o PostgREST recusa isso com
+     PGRST102 ("All object keys must match");
+   - nenhuma expulsão vira `null`: leitura sem `details` não manda a coluna e o banco mantém a contagem;
+   - `added_minute` antigo pode ficar no banco em linha de intervalo ou encerrada (opção ii do 00). A página só lê
+     `added_minute` com `status` ao vivo e minuto 45 ou 90 (`knowsStoppage` e `row.status === "live"` em
+     `apps/web/assets/live-round.js` e `apps/web/assets/league-live.js`), e a ESPN com a gravação ligada manda o `k`
+     em toda leitura ao vivo (0 fora do acréscimo);
+   - caso residual: se a ESPN falhar e a football-data ler o jogo ao vivo no minuto 45 ou 90, a página usa o último
+     `k` gravado, que pode ser de outro momento do jogo (até do 1º tempo, se a ESPN falhar o 2º tempo inteiro).
+4. **Próximo responsável:** 06 (revisão); 00 (merge antes de criar as variáveis `LIVE_WRITE_*`, conforme a ordem
+   proposta; o VitorBSP/aindada#88 fica por último).
+5. **Para o Agente 08:** nada a implementar.
+
+## ADR-0023, Onda 1, tarefa 1.1 (R3): zonas e desempate da própria competição no backtest (2026-12-23)
+
+1. **O que mudou:**
+   - `src/brasileirao/validation/backtest.py`:
+     - `_score_checkpoint` usa `relegation_count` das `SeasonRules`;
+     - `actual_final_order` e a simulação seguem o `tiebreak_order` da liga, quando ele está no vocabulário das ligas
+       (`leagues.ranking`, `LeagueSimulator`).
+   - `src/brasileirao/validation/report.py` passa a zona da Série A (4).
+   - `src/brasileirao/leagues/validation.py` ganhou `zones_backtest`, e `leagues/cli.py` o subcomando
+     `backtest-zones`.
+   - Relatórios novos: `data/gold/league_backtest_zones_{premier-league,la-liga}.json`.
+   - Testes em `tests/unit/test_backtest_zones.py`.
+   - Relato em `docs/methodology/validation.md`, na seção do ADR-0011.
+   - Não mudaram: `league_tuning_report_*`, `league_model_config_*`, `MODEL_VERSION` e o que está publicado.
+2. **Evidência:**
+   - Reprodução do relatório antigo com a régua antiga: diferença máxima 0,0 nas duas ligas.
+   - Brier de rebaixamento no teste: PL 0,0633 → 0,0225; LaLiga 0,0897 → 0,0648.
+   - Série A: o teste de igualdade passa.
+   - `pytest -q` completo, ruff e mypy: ver o PR.
+3. **Premissas e limitações:**
+   - Entrada: histórico openfootball fixado, porque não há silver local (falta o football-data.org da temporada
+     corrente, que não entra no backtest).
+   - A cobertura da LaLiga segue 0,85–0,88.
+4. **Próximo responsável:**
+   - Agente 06: auditar.
+   - Agente 00: atualizar o R3 da PL e da LaLiga no ADR-0023.
+   - A tarefa 1.2 (pré-registro do H014) vem em seguida, noutra branch.
+
 ## Card #40: V3 e promovidos no `serie_a_2027.toml` (2026-12-16)
 
 1. **O que mudou:**

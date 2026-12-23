@@ -1,0 +1,82 @@
+{
+  "competition": "premier-league",
+  "model_version": "ligas-0.1.0+cmp-elo-ad-0.3.0",
+  "generated_at": "2026-12-23T04:04:24.212154+00:00",
+  "protocol": "medição da configuração congelada, sem reescolha (ADR-0006, ADR-0018, ADR-0023 R3)",
+  "relegation_count": 3,
+  "tiebreak_order": [
+    "points",
+    "goal_difference",
+    "goals_for",
+    "h2h_points",
+    "h2h_away_goals",
+    "draw_lot"
+  ],
+  "validation_seasons": [
+    2020,
+    2021,
+    2022
+  ],
+  "test_seasons": [
+    2023,
+    2024,
+    2025
+  ],
+  "rounds": [
+    10,
+    19,
+    28
+  ],
+  "n_simulations": 2000,
+  "seed": 7,
+  "chosen_uncertainty": "forca_sd_0.1",
+  "validation": {
+    "title_brier": 0.010756994444444444,
+    "top4_brier": 0.05703896666666667,
+    "relegation_brier": 0.056637349999999996,
+    "position_log_loss": 1.8535232020613859,
+    "points_mae": 4.913991666666666,
+    "points_interval_90_coverage": 0.8722222222222222
+  },
+  "test": {
+    "title_brier": 0.01595601666666667,
+    "top4_brier": 0.04794183611111111,
+    "relegation_brier": 0.022512424999999996,
+    "position_log_loss": 2.0200250871829972,
+    "points_mae": 5.510224999999999,
+    "points_interval_90_coverage": 0.8999999999999999
+  },
+  "test_by_round": {
+    "10": {
+      "title_brier": 0.020459233333333337,
+      "top4_brier": 0.06782664166666666,
+      "relegation_brier": 0.042534058333333326,
+      "position_log_loss": 2.3255895489536886,
+      "points_mae": 7.392708333333332,
+      "points_interval_90_coverage": 0.9
+    },
+    "19": {
+      "title_brier": 0.013149725000000001,
+      "top4_brier": 0.036272475,
+      "relegation_brier": 0.018310399999999998,
+      "position_log_loss": 1.9517066843123023,
+      "points_mae": 5.344508333333333,
+      "points_interval_90_coverage": 0.8833333333333333
+    },
+    "28": {
+      "title_brier": 0.014259091666666668,
+      "top4_brier": 0.039726391666666666,
+      "relegation_brier": 0.006692816666666666,
+      "position_log_loss": 1.7827790282830012,
+      "points_mae": 3.7934583333333336,
+      "points_interval_90_coverage": 0.9166666666666666
+    }
+  },
+  "previous_tuning_report": {
+    "generated_at": "2026-10-29T17:14:15.421549+00:00",
+    "relegation_brier_test_bottom_4": 0.06333983333333333,
+    "note": "o relatório de tuning contou os 4 últimos como rebaixados e ordenou pela régua da Série A"
+  },
+  "reproduction_of_previous_report_max_abs_diff": 0.0,
+  "input": "openfootball@9ee7a0c35180 (temporadas 2010–2025, SHA-256 fixados nos pins)"
+}
