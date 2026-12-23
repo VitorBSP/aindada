@@ -58,12 +58,15 @@ ADR-0018 vale: uma mudança aprovada no meio da temporada de uma competição en
 |---|---|---|---|---|---|---|---|---|---|
 | Série A | verde | verde | verde | verde | verde | a verificar | verde (2027) | verde | verde |
 | Série B | a verificar | verde | verde | verde | verde (0,92–0,93) | a verificar | vermelho | verde | vermelho (sem fonte ao vivo) |
-| Premier League | a verificar | verde | amarelo (rebaixamento não medido) | verde | verde (0,88–0,92) | a verificar | vermelho | verde | amarelo (ver nota do R9) |
-| LaLiga | a verificar | verde | amarelo (rebaixamento não medido) | verde | amarelo (0,85–0,88) | a verificar | vermelho | verde | amarelo (ver nota do R9) |
+| Premier League | a verificar | verde | verde (PR #95) | verde | verde (0,88–0,92) | a verificar | vermelho | verde | amarelo (ver nota do R9) |
+| LaLiga | a verificar | verde | verde (PR #95) | verde | amarelo (0,85–0,88) | a verificar | vermelho | verde | amarelo (ver nota do R9) |
 | Champions League | a verificar | verde (Art. 18 e 19) | amarelo (2 temporadas) | verde | não se aplica (ver nota) | a verificar | vermelho | verde | vermelho (sem ao vivo na página) |
 
 Notas:
 
+- **R3 de PL e LaLiga**: o PR #95 (merge `a36c800`) passou o backtest a usar 3 rebaixados e o desempate da própria
+  liga. Brier de rebaixamento no teste: PL 0,0225 e LaLiga 0,0648, contra 0,1275 da referência
+  (`data/gold/league_backtest_zones_*.json`). Tuning, `model_config` e `MODEL_VERSION` não mudaram.
 - **R5 da PL**: os três checkpoints ficam entre 0,88 e 0,92, dentro do verde proposto.
 - **R2 da Champions**: fase de liga pelo Art. 18 e mata-mata pelo Art. 19 e Anexo B do regulamento 2026/27
   (`src/brasileirao/europe/simulation.py:1` e `:157`, `src/brasileirao/europe/knockout.py:1`, ADR-0012).
