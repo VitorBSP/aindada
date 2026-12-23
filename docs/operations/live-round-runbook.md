@@ -6,7 +6,7 @@ Guia operacional para iniciar, monitorar, intervir, recuperar e encerrar o acomp
 
 - **Fonte primária:** `football-data.org` API v4 (plano gratuito: 10 chamadas/minuto).
 - **Frequência padrão:** 1 chamada a cada `30 s` (`2 chamadas/min`), usando apenas **20% do limite gratuito**, com custo **zero**.
-- **Concorrência no GitHub Actions:** `watch-live-scores.yml` usa `concurrency.group: watch-live-scores-${{ inputs.competition || 'BSA' }}` com `cancel-in-progress: false`. Apenas uma instância por liga roda por vez.
+- **Concorrência no GitHub Actions:** `watch-live-scores.yml` roda um job por liga (matriz `BSA`, `PL`, `PD` no agendamento; só a liga informada no disparo manual ou do Supabase), cada um com `concurrency.group: watch-live-scores-${{ matrix.competition }}` e `cancel-in-progress: false`. Apenas uma instância por liga roda por vez. O cron `*/15 11-12 * * *` (8h às 9h45 de Brasília) roda só `PL` e `PD`.
 - **Disparo automático:** `pg_cron` no Supabase (migração `0008`) verifica a cada 5 min se há jogo na janela (`-15 min` a `+150 min`) e dispara `workflow_dispatch`, complementado pelo `schedule` de 15 em 15 min.
 - **Credenciais:** `SUPABASE_SERVICE_ROLE_KEY` e `FOOTBALL_DATA_ORG_TOKEN` ficam apenas nos Secrets do GitHub Actions / `.env` local. O navegador usa exclusivamente a chave `anon` com RLS restritiva (somente `SELECT`).
 
