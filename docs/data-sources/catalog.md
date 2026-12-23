@@ -314,6 +314,30 @@ Registrados em `data/reference/known_exceptions.csv` e reportados em `data/gold/
 
 Até haver decisão, 2026 segue com a ordem imputada (ADR-0010, Decisão 1).
 
+### Calendário da Série B 2027: proposta de fonte (ADR-0023, R6 e R7; 2026-12-23)
+
+Para quê: o gravador da Série B (`record_serie_b_round` em `src/brasileirao/prospective_run.py`, PR #101) precisa, por
+rodada, do primeiro dia e do primeiro pontapé. Por jogo, isso pede rodada, data e horário com fuso. É só proposta: não
+há coletor e nada muda em `src/`. Consulta feita nesta sessão: 1 clone do openfootball e 7 requisições à TheSportsDB
+(a primeira com a chave antiga, que a TheSportsDB recusa com 403).
+
+| Candidata | O que foi verificado | Licença / termo (URL, data, trecho) | Situação |
+|---|---|---|---|
+| **TheSportsDB** (`www.thesportsdb.com`), liga `4404` "Brazilian Serie B" | **Verificado:** `lookupleague.php?id=4404` devolve `strCurrentSeason` 2026. `eventsseason.php?id=4404&s=2026` devolve, por jogo, `intRound`, `dateEvent`, `strTime`, `strTimestamp`, `dateEventLocal` e `strTimeLocal`. Exemplo da rodada 1 de 2026: `dateEvent` 2026-03-21, `strTimestamp` `2026-03-21T22:15:00`, `strTimeLocal` `19:15:00`. A chave gratuita traz só 15 jogos (10 da rodada 1 e 5 da 2), e a documentação confirma "Free Limit: 15 Premium Limit: 3000". `eventsseason` com `s=2027` devolve `{"events":null}`: **a tabela de 2027 ainda não está lá**. A chave antiga `3` foi desativada; a de teste é `123`. **Inferido:** `strTimestamp` é UTC, porque a documentação diz "Timezone: utc". **Verificado nos 15 jogos:** a diferença entre `strTime` e `strTimeLocal` é de 3 h em 12 jogos, mas de 6 h e 7 h em 3 jogos da rodada 2 (1º/4). Ou o `strTimeLocal` ou o `strTimestamp` está errado nesses jogos, e não dá para saber qual sem outra fonte. Também é inferido que os dados vêm de usuários: os termos falam em artwork "created by our users", e os dados de jogo não têm proveniência declarada | [Terms of use](https://www.thesportsdb.com/docs_terms_of_use.php), "Last updated: 14/12/2026", lidos em 2026-12-23: "You can scrape, copy and modify content returned from the API using the official end points"; "You may use the free API to look up data and artwork while developing and testing your projects"; "All Premium and Business subscribers [...] may use TheSportsDB API and its data for any personal or commercial purpose, except reselling the API itself"; "Attribution to TheSportsDB is welcome but never required". Os preços dos planos estão `[não lido]` ([pricing](https://www.thesportsdb.com/pricing), não aberto) | **Proposta.** Serve para rodada e data; o horário precisa de conferência (3 de 15 jogos inconsistentes). Calendário completo **só com o plano Premium**: a chave gratuita é para desenvolver e testar e traz 15 jogos. Custo e assinatura são decisão do dono |
+| openfootball `south-america` (`brazil/YYYY_br2.txt`) | **Verificado** no clone de 2026-12-23 (commit `87c56de7a684`): não há `2026_br2.txt`. O `2025_br2.txt` entrou em 2025-03-24 (commit `e0421eb`) com rodada, data e hora ("Fri Apr 4 2025 / 19:00"), sem fuso declarado no arquivo. O `2026_br1.txt` entrou em 2026-03-03 | CC0-1.0 em `LICENSE.md` do repositório (lido em 2026-12-23): "CC0 1.0 Universal" | **Não serve** como fonte da rodada de 2027: a Série B de 2026 nunca foi publicada, e o fuso seria inferido |
+| football-data.org, competição `BSB` | Já registrado: 403 no plano gratuito (2026-10-29, seção da Série B acima) | igual à Série A | Fora, salvo plano pago (preço `[não lido]`) |
+| Wikipédia (pt), página da temporada | Esta rede não conecta (`AGENTS.md`); o Actions lê. Se a página de 2027 trará data e horário por jogo **não foi verificado**. A matriz de 2026 não tem data nem rodada (tabela da Série B acima) | CC BY-SA 4.0 (já catalogada) | A verificar, por um job no Actions |
+| CBF e ESPN `bra.2` | Já fora: termos da CBF proíbem copiar dados (tabela acima); a ESPN devolveu 400 para `bra.2` (`AGENTS.md`) | ver acima | Fora |
+
+- **Quando a tabela costuma sair:** não há evidência no repositório da data em que a tabela de 2026 foi publicada nas
+  fontes. O verificado é só que, em 2026-12-23, a TheSportsDB não tem jogo de 2027 e que a rodada 1 de 2026 foi em
+  2026-03-21. Recomendação: conferir a TheSportsDB a cada semana a partir de janeiro, com 1 requisição a
+  `eventsseason.php?id=4404&s=2027`, e registrar a data em que os 380 jogos aparecerem (precisa do Premium para ver
+  além de 15).
+- **Formato proposto para o gravador** (sem código nesta tarefa): por jogo, `round = int(intRound)`,
+  `kickoff_utc = strTimestamp + "Z"` (UTC inferido; jogo em que `strTimeLocal` não fica a 3 h do `strTime` vai para conferência manual, sem horário automático) e `match_date = dateEventLocal`. Por
+  rodada, o primeiro dia é o menor `match_date` e o primeiro pontapé é o menor `kickoff_utc`.
+
 ## Ligas europeias (ADR-0011, 2026-10-29)
 
 | Fonte (`source_name`) | Conteúdo | Cobertura | Acesso | Licença | Papel |
