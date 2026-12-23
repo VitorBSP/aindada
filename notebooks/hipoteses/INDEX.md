@@ -905,6 +905,7 @@ pesquisa não entram nos notebooks (decisão B1).
   - os 581 escanteios sem lado (cerca de 2%).
 
 | H013b | SOG da ESPN (`elo_attack_defense_sog`, meias-vidas 3 e 8 do ADR-0022) no modelo de gols da Premier League e da LaLiga contra a produção das ligas, com duas contagens: soma de atletas (A) e SOG do time (B) | [cerebro-operacao#208](https://github.com/VitorBSP/cerebro-operacao/issues/208) | **Premier League: APROVADA** (B; teste 2023–2025 Δ 1X2 −0,0042, IC 95% −0,0082 a −0,00003). **LaLiga: PRECISA_REFINO** (A; Δ 1X2 −0,0009, IC −0,0030 a +0,0012). Sanidades S1 e S2 = 0,0 | [`H013b_sog_ligas_europeias.ipynb`](H013b_sog_ligas_europeias.ipynb) |
+| H014 | Incerteza da simulação da LaLiga (força latente, coeficientes) escolhida com 21 checkpoints por período e 20.000 simulações (ADR-0023, R5) | ADR-0023 (Onda 1) | **REJEITADA**: a escolhida na validação é a atual (força 0,025), instável entre as sementes 2027/2028/2029. No teste, a atual cobre 0,893 (0,85–0,97 por rodada). Sanidades 0,0 | [`H014_incerteza_laliga.ipynb`](H014_incerteza_laliga.ipynb) |
 
 ## H013b — SOG da ESPN nas ligas europeias (2026-12-15)
 
@@ -931,3 +932,12 @@ pesquisa não entram nos notebooks (decisão B1).
   - a temporada 2026-27 (sem silver local);
   - o efeito no nível de temporada (título, vaga, rebaixamento), porque só o 1X2 por jogo decide aqui;
   - meias-vidas próprias para as ligas.
+
+## H014 — incerteza da simulação da LaLiga com mais simulações e checkpoints (2026-12-23) — REJEITADA
+
+- **Pré-registro:** seção H014 de `docs/methodology/validation.md`, commit `e270d63`.
+- **Resultado:**
+  - a escolhida na validação é a configuração atual (força 0,025);
+  - a escolha é instável entre as sementes (0,025 / coeficientes / sem incerteza);
+  - no teste, a atual cobre 0,893, entre 0,85 e 0,97 por rodada.
+- **Não repetir:** reescolher a incerteza da LaLiga com 3 temporadas de validação; o ruído supera a diferença.

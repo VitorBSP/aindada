@@ -1828,3 +1828,118 @@ números e o hash dos dados nesta seção. Nada de 2027 entra na referência.
   da Onda 2.
 - R5: os limiares do ADR-0023 (0,87 e 0,83) aplicados à cobertura de cada fase.
 - Troca de modelo para 2028 só por ADR, com backtest e este registro (ADR-0018, item 2).
+
+## H014: incerteza da simulação da LaLiga com mais simulações e checkpoints (ADR-0023, Onda 1, R5) — PRÉ-REGISTRO (2026-12-23)
+
+**Pré-registro, gravado antes de qualquer execução.** Este commit não traz código nem resultado.
+- O código vai para `notebooks/hipoteses/h014_incerteza_laliga.py` e o notebook para `H014_incerteza_laliga.ipynb`.
+- Os dois só rodam depois do merge do PR #95 (zonas e desempate da liga no backtest, ADR-0023 R3), sobre a `main`
+  resultante.
+- `src/` não muda. A adoção, se houver, vale só na temporada 2027/28 da LaLiga (ADR-0018) e é decisão do dono.
+
+- **Motivo:**
+  - Na LaLiga, o intervalo de 90% dos pontos finais cobre 0,85–0,88 no teste (`league_backtest_zones_la-liga.json`),
+    abaixo da meta do R5.
+  - O H008 mostrou que 9 checkpoints com 2.000 simulações não separam configurações de incerteza próximas.
+- **Hipótese:** com mais simulações e mais checkpoints, a escolha da incerteza na validação leva a uma cobertura de
+  90% no teste mais perto do nominal, sem piorar o log loss da posição.
+- **Configuração atual (referência):** `forca_sd_0.025`, parâmetros de rating da Série A, `ligas-0.1.0+cmp-elo-ad-0.3.0`
+  (`data/gold/league_model_config_la-liga.json`). Os parâmetros de rating e o modelo de gols ficam congelados: só a
+  incerteza da simulação muda.
+
+### Dados e protocolo
+- **Entrada:** histórico openfootball fixado em `data/reference/league_source_pins.json` (commit e SHA-256), lido por
+  `history_records`, o mesmo da produção.
+- **Temporadas:** validação 2020/21–2022/23; teste 2023/24–2025/26 (`split_seasons(2026)`, ADR-0006/ADR-0011). O
+  teste só é relatado.
+- **Checkpoints:** rodadas 5, 10, 15, 20, 25, 30 e 35 de cada temporada, ou seja, 21 na validação e 21 no teste (eram 9
+  e 9).
+- **Simulações:** 20.000 por checkpoint e variante (eram 2.000).
+- **Motor e régua:** `prepare_checkpoints` e `score_simulation_variants` da `main` depois do #95, com 3 rebaixados,
+  desempate da LaLiga e `LeagueSimulator`. Ratings fixos no resto da temporada, como na produção.
+- **Sementes:** 2027 para a escolha e as métricas relatadas; 2028 e 2029 só para a estabilidade da escolha.
+
+### Grade (em ordem de complexidade)
+1. `sem_incerteza`;
+2. `coeficientes` (sorteio dos coeficientes do modelo de gols);
+3. `forca_sd` ∈ {0,025; 0,05; 0,075; 0,1; 0,125; 0,15}, força latente por clube N(0, sd²) na escala log dos gols.
+
+São 8 variantes, todas `SimulationUncertainty` já existentes. As duas últimas forças ampliam a grade atual (que vai até
+0,1).
+
+### Escolha e critério
+- **Métrica de escolha (só validação):** log loss da posição final, média dos 21 checkpoints. Parcimônia de 0,001: uma
+  variante mais complexa só ganha se melhorar o log loss em mais de 0,001 (`select_with_parsimony`, na ordem acima).
+- **Estabilidade:** a escolha é refeita com as sementes 2028 e 2029. Ela é **estável** se pelo menos 2 das 3 sementes
+  escolhem a mesma variante.
+- **Relatado, sem decidir:**
+  - no teste: log loss da posição, Brier de título, top 4 e rebaixamento (3), MAE dos pontos e cobertura do IC 90% por
+    rodada e na média;
+  - o mesmo para a configuração atual.
+- **Veredito:**
+  - `APROVADA` quando valem todos:
+    1. a escolhida é diferente da atual;
+    2. a escolha é estável;
+    3. no teste, a cobertura média do IC 90% fica em [0,88; 0,92] e nenhuma rodada fica abaixo de 0,83 (limiares
+       propostos do ADR-0023);
+    4. o log loss da posição no teste não piora mais que 0,001 contra a atual.
+  - `REJEITADA` se a escolhida for a atual, ou se a cobertura média no teste da escolhida não ficar mais perto de
+    0,90 que a da atual.
+  - `PRECISA_REFINO` nos demais casos (por exemplo, escolha instável, ou cobertura melhor mas fora de [0,88; 0,92]).
+
+### Sanidades (antes do resultado)
+1. **Reprodução:** com as rodadas 10/19/28, 2.000 simulações, semente 7 e `forca_sd_0.025`, o código do H014 reproduz
+   as métricas de teste de `data/gold/league_backtest_zones_la-liga.json` com diferença 0,0. Sem isso, não há
+   resultado.
+2. **Sem vazamento:** o estado e o modelo de cada checkpoint vêm só de jogos até a data de referência
+   (`build_state_as_of` e `training_window`). Corromper os placares posteriores à data de um checkpoint não muda as
+   previsões dele (diferença 0,0, em 3 checkpoints sorteados com a semente 2027).
+
+### Governança
+- Só agregados (B1); nenhum relatório novo em `data/gold/` sem decisão de adoção.
+- Não muda `league_model_config_la-liga.json`, `league_tuning_report_la-liga.json` nem `MODEL_VERSION`.
+
+## H014: resultado contra o pré-registro (2026-12-23) — REJEITADA
+
+Notebook: `notebooks/hipoteses/H014_incerteza_laliga.ipynb`. Código em `h014_incerteza_laliga.py` e agregados em
+`h014_resultados.json`. A execução seguiu o pré-registro acima sem mudanças, sobre a `main` com o #95 (`a36c800`).
+`src/` e o modelo publicado não mudam.
+
+- **Sanidades:**
+  - reprodução do `league_backtest_zones_la-liga.json` (rodadas 10/19/28, 2.000 simulações, semente 7): diferença 0,0;
+  - placares posteriores a 3 checkpoints sorteados: diferença 0,0 nas simulações.
+- **Validação** (log loss da posição e cobertura do IC 90%; 21 checkpoints; 20.000 simulações; semente 2027):
+
+  | Variante | Log loss da posição | Cobertura |
+  |---|---|---|
+  | sem incerteza | 1,8122 | 0,914 |
+  | coeficientes | 1,8122 | 0,914 |
+  | **força 0,025 (atual, escolhida)** | **1,8103** | 0,917 |
+  | força 0,05 | 1,8139 | 0,936 |
+  | força 0,075 | 1,8215 | 0,940 |
+  | força 0,1 | 1,8330 | 0,955 |
+  | força 0,125 | 1,8482 | 0,971 |
+  | força 0,15 | 1,8681 | 0,981 |
+
+- **Estabilidade:** a semente 2027 escolhe força 0,025, a 2028 escolhe coeficientes e a 2029 escolhe sem incerteza. A
+  escolha **não é estável**: as três primeiras variantes ficam dentro de 0,002 no log loss da posição, e o ruído das
+  sementes basta para trocar a escolha.
+- **Teste** (relatado; 21 checkpoints): a configuração atual cobre 0,893 em média e 0,85–0,97 por rodada.
+
+  | Rodada | 5 | 10 | 15 | 20 | 25 | 30 | 35 |
+  |---|---|---|---|---|---|---|---|
+  | Cobertura | 0,883 | 0,867 | 0,917 | 0,850 | 0,900 | 0,867 | 0,967 |
+
+  Log loss da posição 1,9731; Brier de rebaixamento (3) 0,0603.
+- **Informativo, sem decidir nada:** no teste, força 0,075 tem log loss da posição 1,9612 e cobertura 0,905. É um teste
+  já visto, então não sustenta uma troca.
+- **Veredito: `REJEITADA`.** A escolhida na validação é a configuração atual. Critérios: escolhida diferente da atual,
+  não; escolha estável, não; cobertura média no alvo, sim; nenhuma rodada abaixo de 0,83, sim; log loss sem piora, sim.
+- **Leitura para o R5 (ADR-0023):**
+  - Com 21 checkpoints e 20.000 simulações, a configuração atual da LaLiga cobre 0,893 no teste, dentro da meta de
+    0,88–0,92.
+  - A faixa de 0,85–0,88 vinha de 9 checkpoints com 2.000 simulações.
+  - Pelos limiares propostos, o R5 continua amarelo: há rodadas entre 0,83 e 0,87 (10, 20 e 30). A classificação é do
+    Agente 00.
+- **Não repetir:** reescolher a força latente da LaLiga com 3 temporadas de validação. A diferença entre as variantes
+  mais simples fica abaixo do ruído entre sementes.
