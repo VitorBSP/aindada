@@ -363,16 +363,31 @@ def watch_minutes(predictions: Mapping[str, Any], now: datetime) -> int:
     """Minutos de monitoramento a partir de agora: até 150 min depois do último início de jogo sem placar oficial
     que já começou ou começa em até 15 min. Zero quando nenhum jogo está nessa janela (o agendamento encerra cedo)."""
     ends: list[datetime] = []
-    for match in predictions.get("matches", []):
+    # Série A: `matches` do predictions.json; ligas: `remaining` do forecast.json (só jogos sem placar oficial).
+    for match in [*predictions.get("matches", []), *predictions.get("remaining", [])]:
         if match.get("status") in ("finished", "postponed", "cancelled") or not match.get("kickoff_utc"):
             continue
         kickoff = datetime.fromisoformat(str(match["kickoff_utc"]).replace("Z", "+00:00"))
+        if kickoff.tzinfo is None:
+            kickoff = kickoff.replace(tzinfo=UTC)
         if kickoff - WATCH_BEFORE_KICKOFF <= now <= kickoff + WATCH_AFTER_KICKOFF:
             ends.append(kickoff + WATCH_AFTER_KICKOFF)
     if not ends:
         return 0
     minutes = int((max(ends) - now).total_seconds() // 60) + 1
     return max(1, min(WATCH_MAX_MINUTES, minutes))
+
+
+def plan_window_source(arguments: argparse.Namespace) -> str:
+    """Snapshot publicado que define a janela: o predictions.json da Série A ou o forecast.json da liga."""
+    if arguments.predictions:
+        return str(arguments.predictions)
+    if arguments.competition == "BSA":
+        return PREDICTIONS_URL
+    league = LIVE_LEAGUES.get(arguments.competition)
+    if league is None:
+        raise LiveScoreError(f"--plan-window não tem snapshot para {arguments.competition} (só BSA, PL e PD)")
+    return f"{SITE_URL}/{league[0]}/data/forecast.json"
 
 
 def describe(row: Mapping[str, Any]) -> str:
@@ -1603,7 +1618,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     load_env_file(ROOT / ".env", environ)
     try:
         if arguments.plan_window:
-            print(watch_minutes(read_json(arguments.predictions or PREDICTIONS_URL), datetime.now(UTC)))
+            print(watch_minutes(read_json(plan_window_source(arguments)), datetime.now(UTC)))
             return 0
         if arguments.watch:
             arguments.interval = max(15, arguments.interval)

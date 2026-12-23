@@ -5721,3 +5721,41 @@ auditoria do 00 ao VitorBSP/aindada#93: em vez de preencher com `null`, o lote �
      e 0,87).
    - Agente 06: auditar.
 5. **Para o Agente 08:** nada.
+
+## Ao vivo das ligas no agendamento, PR sem merge (ADR-0023, Onda 1, item 5; 2026-12-23)
+
+Pedido do Agente 00 após a aprovação da Onda 1 pelo dono; confirmado pelo dono no chat.
+
+1. **O que mudou:**
+   - `scripts/update_live_scores.py`: `--plan-window --competition PL|PD` lê o `forecast.json` publicado da liga
+     (`plan_window_source`); `watch_minutes` aceita também a lista `remaining` do forecast das ligas, com a mesma
+     regra da Série A. Horário sem fuso conta como UTC. Competição sem snapshot (SA, BL1...) falha com erro claro.
+   - `.github/workflows/watch-live-scores.yml` e o espelho em `infrastructure/github-workflows/`: matriz por liga.
+     - Agendamento: BSA, PL e PD nos crons de antes; um cron novo (`*/15 11-12 * * *`, 8h às 9h45 de Brasília) roda
+       só PL e PD, para os jogos das 12h30 UTC na Inglaterra e das 12h UTC na Espanha no verão europeu.
+     - Disparo manual ou do Supabase: só a liga informada (padrão BSA), como antes.
+     - `concurrency` por job, `watch-live-scores-<liga>`, sem cancelar o que está rodando; `fail-fast: false`.
+   - A Série A segue igual: mesmos crons, mesmo comando (`--plan-window` sem `--competition`), mesma janela e mesma
+     fila. Testes textuais novos em `tests/unit/test_workflows.py` e de janela em `test_update_live_scores.py`.
+2. **Evidência:** pytest, ruff (check e format), mypy, actionlint e CI; números no PR.
+3. **Orçamento de Actions (estimativa, não medição):**
+   - Calendário da ESPN (`scoreboard?dates=2026` e `dates=2027`, `eng.1` e `esp.1`), lido em 2026-12-23; o pedido
+     por intervalo (`dates=20261223-20270131`) voltou 400. Simulação de 28 dias a partir de 2026-12-23 com os crons
+     acima, a janela de `watch_minutes` e a fila por liga; cada execução conta como os minutos vigiados + 1.
+   - PL: 50 jogos, ~413 execuções por semana, ~1.360 min por semana. PD: 30 jogos, ~430 execuções, ~1.120 min.
+     Somando: ~2.480 min por semana a mais. Mais da metade são execuções sem jogo, que encerram em segundos e
+     contam 1 min cada.
+   - É teto: supõe que o snapshot não marque o jogo como encerrado antes dos 150 min.
+   - O repositório é público; runners padrão em repositório público não são cobrados, segundo a GitHub
+     (`declarado`, documentação `[não lido]` nesta sessão).
+   - Todos os jogos do período ficam cobertos desde 15 min antes do início. Sem o cron da manhã, os 3 jogos das
+     12h30 UTC da PL começariam a ser vigiados só às 13h UTC.
+4. **Premissas e limitações:**
+   - football-data só é chamada quando a ESPN falha. No pior caso (ESPN fora para as três ligas ao mesmo tempo), são
+     até 6 chamadas por minuto no mesmo token, abaixo das 10 do plano gratuito (`declarado` no cabeçalho do script
+     e no catálogo). O intervalo de ≥ 6 s vale dentro de cada job; entre jobs, chamadas podem coincidir.
+   - A janela depende do `forecast.json` publicado das ligas; com `kickoff_utc` nulo, o jogo não abre janela.
+   - Não disparei o workflow; o comportamento agendado só é verificável na `main`.
+   - As flags `LIVE_WRITE_*` e a reserva da ESPN não mudaram.
+5. **Próximo responsável:** 06 (revisão); 00 (merge); 07 (acompanhar as primeiras execuções agendadas das ligas).
+6. **Para o Agente 08:** nada a implementar.
