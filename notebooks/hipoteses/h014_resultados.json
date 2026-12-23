@@ -1,0 +1,296 @@
+{
+ "hipotese": "H014",
+ "competicao": "la-liga",
+ "pre_registro": "docs/methodology/validation.md, seção H014 (commit e270d63)",
+ "validacao": [
+  2020,
+  2021,
+  2022
+ ],
+ "teste": [
+  2023,
+  2024,
+  2025
+ ],
+ "rodadas": [
+  5,
+  10,
+  15,
+  20,
+  25,
+  30,
+  35
+ ],
+ "n_simulacoes": 20000,
+ "semente": 2027,
+ "checkpoints": {
+  "validacao": 21,
+  "teste": 21
+ },
+ "sanidades": {
+  "1_reproducao": 0.0,
+  "2_placares_futuros": 0.0
+ },
+ "validacao_por_variante": {
+  "coeficientes": {
+   "title_brier": 0.015411878142857141,
+   "top4_brier": 0.017763978500000003,
+   "relegation_brier": 0.07733354880952381,
+   "position_log_loss": 1.812165517844662,
+   "points_mae": 3.8309135714285714,
+   "points_interval_90_coverage": 0.9142857142857143
+  },
+  "forca_sd_0.025": {
+   "title_brier": 0.015434194095238093,
+   "top4_brier": 0.01790261555952381,
+   "relegation_brier": 0.07722873579761905,
+   "position_log_loss": 1.8102757255886852,
+   "points_mae": 3.8308198809523812,
+   "points_interval_90_coverage": 0.9166666666666666
+  },
+  "forca_sd_0.05": {
+   "title_brier": 0.01539726982142857,
+   "top4_brier": 0.018257326607142858,
+   "relegation_brier": 0.07709468559523809,
+   "position_log_loss": 1.8139056767738662,
+   "points_mae": 3.833543095238095,
+   "points_interval_90_coverage": 0.9357142857142856
+  },
+  "forca_sd_0.075": {
+   "title_brier": 0.015358644000000001,
+   "top4_brier": 0.018917770035714283,
+   "relegation_brier": 0.07676165509523811,
+   "position_log_loss": 1.8215233515325442,
+   "points_mae": 3.8379777380952382,
+   "points_interval_90_coverage": 0.9404761904761905
+  },
+  "forca_sd_0.1": {
+   "title_brier": 0.01540881242857143,
+   "top4_brier": 0.019744324321428572,
+   "relegation_brier": 0.07672298067857143,
+   "position_log_loss": 1.8330416782604306,
+   "points_mae": 3.845031904761904,
+   "points_interval_90_coverage": 0.9547619047619048
+  },
+  "forca_sd_0.125": {
+   "title_brier": 0.015536957499999999,
+   "top4_brier": 0.020817448511904764,
+   "relegation_brier": 0.07657742383333334,
+   "position_log_loss": 1.848163817585031,
+   "points_mae": 3.8515492857142855,
+   "points_interval_90_coverage": 0.9714285714285713
+  },
+  "forca_sd_0.15": {
+   "title_brier": 0.01573734225,
+   "top4_brier": 0.02201010888095238,
+   "relegation_brier": 0.07641818902380952,
+   "position_log_loss": 1.8681044966401785,
+   "points_mae": 3.8613880952380946,
+   "points_interval_90_coverage": 0.980952380952381
+  },
+  "sem_incerteza": {
+   "title_brier": 0.01541843523809524,
+   "top4_brier": 0.017808993166666665,
+   "relegation_brier": 0.07732423059523809,
+   "position_log_loss": 1.812246302920183,
+   "points_mae": 3.830658214285714,
+   "points_interval_90_coverage": 0.9142857142857143
+  }
+ },
+ "escolhida": "forca_sd_0.025",
+ "estabilidade": {
+  "2027": "forca_sd_0.025",
+  "2028": "coeficientes",
+  "2029": "sem_incerteza"
+ },
+ "teste_por_variante": {
+  "coeficientes": {
+   "title_brier": 0.01396444830952381,
+   "top4_brier": 0.011641367714285714,
+   "relegation_brier": 0.06038909038095238,
+   "position_log_loss": 1.975553648651401,
+   "points_mae": 4.355671785714286,
+   "points_interval_90_coverage": 0.888095238095238
+  },
+  "forca_sd_0.025": {
+   "title_brier": 0.014078618035714283,
+   "top4_brier": 0.011762459333333334,
+   "relegation_brier": 0.06031539002380953,
+   "position_log_loss": 1.9730585502297746,
+   "points_mae": 4.354883333333333,
+   "points_interval_90_coverage": 0.8928571428571429
+  },
+  "forca_sd_0.05": {
+   "title_brier": 0.014191449452380954,
+   "top4_brier": 0.012072807702380955,
+   "relegation_brier": 0.060400066059523805,
+   "position_log_loss": 1.9656890951485022,
+   "points_mae": 4.357754285714286,
+   "points_interval_90_coverage": 0.8976190476190476
+  },
+  "forca_sd_0.075": {
+   "title_brier": 0.014291110738095239,
+   "top4_brier": 0.012527196273809525,
+   "relegation_brier": 0.060596451011904764,
+   "position_log_loss": 1.9612245895285276,
+   "points_mae": 4.362944404761905,
+   "points_interval_90_coverage": 0.9047619047619048
+  },
+  "forca_sd_0.1": {
+   "title_brier": 0.014529478821428573,
+   "top4_brier": 0.01319110958333333,
+   "relegation_brier": 0.06100530591666666,
+   "position_log_loss": 1.9620515540009489,
+   "points_mae": 4.368500833333333,
+   "points_interval_90_coverage": 0.9214285714285715
+  },
+  "forca_sd_0.125": {
+   "title_brier": 0.014822848285714285,
+   "top4_brier": 0.014185200154761905,
+   "relegation_brier": 0.06145373573809523,
+   "position_log_loss": 1.9682372287493866,
+   "points_mae": 4.377562023809524,
+   "points_interval_90_coverage": 0.9428571428571428
+  },
+  "forca_sd_0.15": {
+   "title_brier": 0.015113606416666668,
+   "top4_brier": 0.015290604726190477,
+   "relegation_brier": 0.062087737226190466,
+   "position_log_loss": 1.9719181723830785,
+   "points_mae": 4.385658571428571,
+   "points_interval_90_coverage": 0.9571428571428572
+  },
+  "sem_incerteza": {
+   "title_brier": 0.014073927726190474,
+   "top4_brier": 0.011628067119047618,
+   "relegation_brier": 0.060357359000000006,
+   "position_log_loss": 1.9760053460266753,
+   "points_mae": 4.355313214285714,
+   "points_interval_90_coverage": 0.8904761904761904
+  }
+ },
+ "teste_por_rodada_escolhida": {
+  "5": {
+   "title_brier": 0.018039587166666666,
+   "top4_brier": 0.03878865775000001,
+   "relegation_brier": 0.05928554216666667,
+   "position_log_loss": 2.2304085782774408,
+   "points_mae": 6.1331125,
+   "points_interval_90_coverage": 0.8833333333333334
+  },
+  "10": {
+   "title_brier": 0.02804365941666667,
+   "top4_brier": 0.01884807108333333,
+   "relegation_brier": 0.054165857000000005,
+   "position_log_loss": 2.1786945398045323,
+   "points_mae": 5.333984999999998,
+   "points_interval_90_coverage": 0.8666666666666667
+  },
+  "15": {
+   "title_brier": 0.012799567833333336,
+   "top4_brier": 0.014043893416666668,
+   "relegation_brier": 0.06804889858333334,
+   "position_log_loss": 2.1211281639467088,
+   "points_mae": 4.956995833333334,
+   "points_interval_90_coverage": 0.9166666666666666
+  },
+  "20": {
+   "title_brier": 0.02632748583333333,
+   "top4_brier": 0.0017665316666666663,
+   "relegation_brier": 0.08035592166666666,
+   "position_log_loss": 2.1947847123998554,
+   "points_mae": 4.740949166666668,
+   "points_interval_90_coverage": 0.85
+  },
+  "25": {
+   "title_brier": 0.012946903416666669,
+   "top4_brier": 0.0037260683333333344,
+   "relegation_brier": 0.06195224641666667,
+   "position_log_loss": 2.031931849579481,
+   "points_mae": 4.251067499999999,
+   "points_interval_90_coverage": 0.9
+  },
+  "30": {
+   "title_brier": 0.00039153558333333355,
+   "top4_brier": 0.00438877825,
+   "relegation_brier": 0.05269272083333334,
+   "position_log_loss": 1.746171700821197,
+   "points_mae": 3.1587866666666664,
+   "points_interval_90_coverage": 0.8666666666666667
+  },
+  "35": {
+   "title_brier": 1.5870000000000042e-06,
+   "top4_brier": 0.0007752148333333334,
+   "relegation_brier": 0.045706543499999995,
+   "position_log_loss": 1.3082903067792075,
+   "points_mae": 1.9092866666666657,
+   "points_interval_90_coverage": 0.9666666666666667
+  }
+ },
+ "teste_por_rodada_atual": {
+  "5": {
+   "title_brier": 0.018039587166666666,
+   "top4_brier": 0.03878865775000001,
+   "relegation_brier": 0.05928554216666667,
+   "position_log_loss": 2.2304085782774408,
+   "points_mae": 6.1331125,
+   "points_interval_90_coverage": 0.8833333333333334
+  },
+  "10": {
+   "title_brier": 0.02804365941666667,
+   "top4_brier": 0.01884807108333333,
+   "relegation_brier": 0.054165857000000005,
+   "position_log_loss": 2.1786945398045323,
+   "points_mae": 5.333984999999998,
+   "points_interval_90_coverage": 0.8666666666666667
+  },
+  "15": {
+   "title_brier": 0.012799567833333336,
+   "top4_brier": 0.014043893416666668,
+   "relegation_brier": 0.06804889858333334,
+   "position_log_loss": 2.1211281639467088,
+   "points_mae": 4.956995833333334,
+   "points_interval_90_coverage": 0.9166666666666666
+  },
+  "20": {
+   "title_brier": 0.02632748583333333,
+   "top4_brier": 0.0017665316666666663,
+   "relegation_brier": 0.08035592166666666,
+   "position_log_loss": 2.1947847123998554,
+   "points_mae": 4.740949166666668,
+   "points_interval_90_coverage": 0.85
+  },
+  "25": {
+   "title_brier": 0.012946903416666669,
+   "top4_brier": 0.0037260683333333344,
+   "relegation_brier": 0.06195224641666667,
+   "position_log_loss": 2.031931849579481,
+   "points_mae": 4.251067499999999,
+   "points_interval_90_coverage": 0.9
+  },
+  "30": {
+   "title_brier": 0.00039153558333333355,
+   "top4_brier": 0.00438877825,
+   "relegation_brier": 0.05269272083333334,
+   "position_log_loss": 1.746171700821197,
+   "points_mae": 3.1587866666666664,
+   "points_interval_90_coverage": 0.8666666666666667
+  },
+  "35": {
+   "title_brier": 1.5870000000000042e-06,
+   "top4_brier": 0.0007752148333333334,
+   "relegation_brier": 0.045706543499999995,
+   "position_log_loss": 1.3082903067792075,
+   "points_mae": 1.9092866666666657,
+   "points_interval_90_coverage": 0.9666666666666667
+  }
+ },
+ "veredito": "REJEITADA",
+ "criterios": {
+  "escolhida_diferente_da_atual": false,
+  "escolha_estavel": false,
+  "cobertura_media_no_alvo": true,
+  "nenhuma_rodada_abaixo_de_0_83": true,
+  "log_loss_posicao_sem_piora": true
+ }
+}

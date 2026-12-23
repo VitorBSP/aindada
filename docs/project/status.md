@@ -5675,3 +5675,22 @@ auditoria do 00 ao VitorBSP/aindada#93: em vez de preencher com `null`, o lote �
    - Agente 00: atualizar o R3 da PL e da LaLiga no ADR-0023.
    - A tarefa 1.2 (pré-registro do H014) vem em seguida, noutra branch.
 5. **Para o Agente 08:** nada.
+
+## ADR-0023, Onda 1, H014: incerteza da LaLiga, resultado REJEITADA (2026-12-23)
+
+1. **O que mudou:**
+   - Novos: `notebooks/hipoteses/h014_incerteza_laliga.py`, `H014_incerteza_laliga.ipynb` e `h014_resultados.json`.
+   - Resultado em `docs/methodology/validation.md`.
+   - Não mudaram `src/` e o modelo publicado.
+2. **Evidência:**
+   - Sanidades 0,0.
+   - Escolhida na validação: a configuração atual (força 0,025), sem estabilidade entre as sementes (0,025 /
+     coeficientes / sem incerteza).
+   - No teste, a configuração atual cobre 0,893 em média e 0,85–0,97 por rodada.
+3. **Premissas e limitações:**
+   - São 3 temporadas de validação. A separação entre variantes próximas é menor que o ruído das sementes.
+4. **Próximo responsável:**
+   - Agente 00: atualizar o R5 da LaLiga no ADR-0023 com a cobertura nova (média 0,893; rodadas 10, 20 e 30 entre 0,83
+     e 0,87).
+   - Agente 06: auditar.
+5. **Para o Agente 08:** nada.
