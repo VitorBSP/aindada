@@ -67,6 +67,9 @@ Notas:
 - **R3 de PL e LaLiga**: o PR #95 (merge `a36c800`) passou o backtest a usar 3 rebaixados e o desempate da própria
   liga. Brier de rebaixamento no teste: PL 0,0225 e LaLiga 0,0648, contra 0,1275 da referência
   (`data/gold/league_backtest_zones_*.json`). Tuning, `model_config` e `MODEL_VERSION` não mudaram.
+- **R5 da LaLiga**: o H014 (PR #97, merge `e271f68`) foi REJEITADO contra o pré-registro `e270d63`. A configuração
+  atual segue a escolhida; nenhuma alternativa foi estável entre sementes. No teste, a cobertura média é 0,893, mas as
+  rodadas 10, 20 e 30 ficam em 0,867, 0,850 e 0,867. O R5 segue amarelo; a Onda 1 não resolve esse item.
 - **R5 da PL**: os três checkpoints ficam entre 0,88 e 0,92, dentro do verde proposto.
 - **R2 da Champions**: fase de liga pelo Art. 18 e mata-mata pelo Art. 19 e Anexo B do regulamento 2026/27
   (`src/brasileirao/europe/simulation.py:1` e `:157`, `src/brasileirao/europe/knockout.py:1`, ADR-0012).
@@ -110,7 +113,7 @@ Não é afirmação de falha. O Mundial de LoL fica fora desta régua (outro esp
 
 ## Decisões pendentes do dono
 
-1. Limiares do R5 (0,87 e 0,83). Recomendação: aceitar. Consequência: a LaLiga fica amarela até o reajuste da
-   Onda 1.
+1. Limiares do R5 (0,87 e 0,83). Recomendação: aceitar. Consequência: a LaLiga fica amarela; o reajuste da Onda 1
+   (H014) foi rejeitado.
 2. O painel #73 deve mostrar o estado da régua por competição (trabalho do 07)? Recomendação: depois da Onda 1.
    Consequência: até lá, o estado fica só neste ADR.
