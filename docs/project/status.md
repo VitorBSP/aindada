@@ -5721,3 +5721,27 @@ auditoria do 00 ao VitorBSP/aindada#93: em vez de preencher com `null`, o lote �
      e 0,87).
    - Agente 06: auditar.
 5. **Para o Agente 08:** nada.
+
+## Régua comum (ADR-0023), Onda 1, item 3: inventário de R1 e R6 (2026-12-23)
+
+Pedido do Agente 00, confirmado pelo dono no chat. Só leitura e documentação: sem `src/`, sem coleta e sem requisição
+às fontes. O ADR-0023 não foi editado.
+
+1. **O que mudou:** `docs/data-sources/regua-r1-r6.md`, com a tabela Competição | R1 | R6 | Evidência | Lacuna para
+   Série A, Série B, Premier League, LaLiga e Champions League, com as citações `arquivo:linha`.
+2. **Evidência:** leitura de `docs/data-sources/catalog.md`, dos `data/reference/*_source_pins.json`, dos adaptadores
+   e composições (`contracts.py`, `data_pipeline/composition.py`, `serie_b/ingest.py`, `leagues/ingest.py`,
+   `europe/ingest.py`), do `publish-site.yml`, de `scripts/update_live_scores.py` e do código do registro
+   (`storage/prospective_archive.py`, `prospective_run.py`, `cli.py`). Os links relativos do arquivo novo foram
+   conferidos.
+3. **Achados:**
+   - R1: licença registrada no catálogo para todas as fontes de publicação. O manifesto com hash existe em cada
+     execução do `publish-site`, mas não é guardado depois dela. Só a composição da Série A guarda o hash do manifesto;
+   - R6: nenhuma competição tem gravação oficial por rodada. O `record-prospective` existe, só para `serie-a`, e
+     nenhum workflow o chama;
+   - termos da ESPN seguem `[não lido]` (decisões do dono no catálogo).
+4. **Premissas e limitações:** se o repositório privado do registro já existir, esta sessão não o vê. A leitura dele
+   fica bloqueada até o dono informar o repositório e dar acesso.
+5. **Próximo responsável:** Agente 00 atualiza R1 e R6 na tabela do ADR-0023; 07, com o dono, a pendência 3 do
+   ADR-0018; 06 confere as citações.
+6. **Para o Agente 08:** nada a implementar.
