@@ -5811,3 +5811,56 @@ Pedido do Agente 00 após a aprovação da Onda 1 pelo dono; confirmado pelo don
    - Agente 00: CLI e agendamento, depois da fonte.
    - Agente 06: auditar.
 5. **Para o Agente 08:** nada.
+
+## Disparo do ao vivo das ligas pelo Supabase, PR sem merge (ADR-0023, R9; 2026-12-23)
+
+Pedido do Agente 00; confirmado pelo dono no chat, com a opção "disparo sem calendário" escolhida por ele.
+
+1. **O que mudou:** migração `infrastructure/supabase/migrations/0013_live_watch_dispatch_ligas.sql` (SHA-256
+   `f0cc9dba3a34419a3c9d40827b6d1759133a77919529acc05a99a8b34a41e3d3`), não aplicada.
+   - Cria a tabela `live_watch_league_dispatches`, a função `live_watch_dispatch_leagues()` e o job
+     `live-watch-dispatch-leagues`.
+   - O job roda a cada 15 min. Das 11h às 21h45 UTC (8h às 18h45 de Brasília), dispara o `watch-live-scores.yml`
+     para PL e PD com `auto=true` e `competition`, no máximo uma vez por liga a cada 14 min. O horário é conferido
+     em UTC dentro da função, sem depender do fuso do pg_cron.
+   - Testes textuais em `tests/unit/test_live_watch_dispatch_migrations.py`.
+2. **Evidência:**
+   - A 0008 só dispara a Série A (`m.competition = 'serie-a'`, corpo sem `competition`).
+   - `sim_matches` só recebe a Série A (`publish-site.yml:165`), por isso o disparo das ligas é sem calendário.
+   - Execuções `schedule` do `watch-live-scores.yml` desde 2026-12-16: 28. A última foi o run 51252076605, criado
+     em 2026-12-23T05:00:31Z, fora das horas dos crons, e terminou em 12 s. O #100 entrou na `main` em
+     2026-12-23T16:03:41Z; nenhuma execução agendada depois disso até 2026-12-23T18:21Z.
+   - Disparos `workflow_dispatch` até 2026-12-03 em minutos :10:01, :35:01, :50:01, :55:01: padrão do pg_cron a
+     cada 5 min, o que indica a 0008 ativa em produção (inferido pelo horário, não verificado no banco).
+   - Postgres 16 local, com stubs de `cron`, `net` e `vault`: 0008 e 0013 aplicadas, a 0013 duas vezes.
+     - Sem token: nada é disparado.
+     - Com token: corpos `{"ref": "main", "inputs": {"auto": "true", "competition": "PL"}}` e o mesmo com `"PD"`.
+     - Segunda chamada no mesmo minuto: nada é disparado.
+     - O job não duplica.
+     - A 0008 continua disparando a Série A com o corpo de antes (`{"auto": "true"}`), mesmo logo depois dos
+       disparos das ligas.
+     - Servidor parado e diretório removido no fim.
+   - O disparo da Série A não mudou: a 0008 está igual byte a byte. O SHA-256 dela fica fixado em teste, e a 0013
+     não usa a tabela, a função nem o job da 0008.
+3. **Orçamento (estimativa):**
+   - 44 disparos por liga por dia (11h às 21h45 UTC, a cada 15 min), 88 no total, ~616 por semana. São 88 chamadas
+     por dia à API do GitHub, contra o limite de 5.000 por hora do token (`declarado` pela GitHub, `[não lido]`
+     nesta sessão).
+   - Execução sem jogo: segundos, conta ~1 min. Cerca de 308 execuções por liga por semana a mais que o agendamento
+     do GitHub, quando ele roda; com jogo, os minutos vigiados são os da estimativa do #100.
+   - ESPN e football-data: chamadas só dentro da janela de jogo, como antes; o disparo em si não chama nenhuma das
+     duas.
+4. **Premissas e limitações:**
+   - Jogo que comece depois das 21h45 UTC ou antes das 11h15 UTC fica só com o agendamento do GitHub. Nenhum jogo
+     de PL ou LaLiga no calendário da ESPN lido em 2026-12-23 está fora dessa faixa (o último começa às 20h15 UTC).
+   - A janela depende do `forecast.json` publicado das ligas, como no #100.
+   - Disparos com uma execução da mesma liga em andamento ficam na fila do GitHub (concurrency por liga); um
+     disparo novo substitui o pendente.
+5. **Pendências do dono:**
+   - conferir que a 0008 está aplicada e que o segredo `github_actions_dispatch_token` existe no Vault;
+   - aplicar a 0013 no SQL Editor;
+   - conferir com `select jobname, schedule from cron.job;` e, depois do primeiro horário das ligas,
+     `select * from public.live_watch_league_dispatches order by id desc limit 4;`.
+6. **Próximo responsável:** 06 (revisão); 00 (merge); dono (aplicar a migração); 07 (acompanhar os primeiros
+   disparos das ligas).
+7. **Para o Agente 08:** nada a implementar.
