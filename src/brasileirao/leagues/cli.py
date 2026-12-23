@@ -19,7 +19,7 @@ from brasileirao.leagues.ingest import LeaguePins, compose, load_league_pins, re
 from brasileirao.leagues.rules import LeagueRules, load_league_rules
 from brasileirao.leagues.schema import LeagueForecast
 from brasileirao.leagues.sources import fetch_football_data, fetch_openfootball
-from brasileirao.leagues.validation import backtest_summary, run_tuning
+from brasileirao.leagues.validation import backtest_summary, run_tuning, zones_backtest
 from brasileirao.logging_utils import configure_logging
 from brasileirao.pipeline import ModelConfig, load_model_config
 from brasileirao.ratings.examples import (
@@ -103,6 +103,26 @@ def command_tune(arguments: argparse.Namespace) -> None:
     print(
         f"{pins.code}: ratings {report['chosen_rating_params']}, incerteza {report['chosen_uncertainty']}; "
         f"log loss no teste {summary['log_loss']:.4f} (taxa base {summary['log_loss_base_rate']:.4f})"
+    )
+
+
+def zones_report_path(code: str) -> Path:
+    return PATHS.gold / f"league_backtest_zones_{code}.json"
+
+
+def command_backtest_zones(arguments: argparse.Namespace) -> None:
+    """Relatório novo com rebaixamento e desempate da liga (ADR-0023, R3); não toca tuning nem model_config."""
+    pins = _pins(arguments.league)
+    matches_data, _ = read_silver(PATHS.league_data(pins.code) / "silver")
+    tuning = json.loads(_tuning_report(pins.code).read_text(encoding="utf-8"))
+    report = zones_backtest(
+        matches_data, _rules(pins), _model_config(pins.code), tuning, arguments.simulations, arguments.seed
+    )
+    zones_report_path(pins.code).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"{pins.code}: Brier de rebaixamento ({report['relegation_count']} últimos) no teste "
+        f"{report['test']['relegation_brier']:.5f}; antes (4 últimos) "
+        f"{report['previous_tuning_report']['relegation_brier_test_bottom_4']:.5f}"
     )
 
 
@@ -204,6 +224,13 @@ def build_parser() -> argparse.ArgumentParser:
     tune = commands.add_parser("tune", help="calibração na validação e backtest no teste")
     tune.add_argument("--simulations", type=int, default=2000)
     tune.set_defaults(handler=command_tune)
+
+    zones = commands.add_parser(
+        "backtest-zones", help="backtest da configuração congelada com rebaixamento e desempate da liga (ADR-0023)"
+    )
+    zones.add_argument("--simulations", type=int, default=2000)
+    zones.add_argument("--seed", type=int, default=7)
+    zones.set_defaults(handler=command_backtest_zones)
 
     forecast = commands.add_parser("forecast", help="simula o restante da temporada")
     forecast.add_argument("--simulations", type=int, default=SimulationConfig().n_simulations)

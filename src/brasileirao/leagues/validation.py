@@ -2,7 +2,9 @@
 
 Validação: as três temporadas antes das de teste; teste: as três anteriores à corrente. Tudo é escolhido
 na validação; o teste só é relatado e alimenta o resumo exibido no site. O backtest por temporada usa a
-ordenação da Série A (pontos, vitórias, saldo, gols): só empates exatos mudam, o que pouco afeta as métricas.
+ordem real de desempate e a zona de rebaixamento da própria liga (ADR-0023, R3); a ordem simulada vem do motor da
+Série A, em que só empates exatos mudam. `zones_backtest` remede a configuração congelada com essas zonas, sem
+reescolher nada.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from brasileirao.leagues.rules import LeagueRules
 from brasileirao.pipeline import ModelConfig
 from brasileirao.validation.backtest import (
     MatchMetrics,
+    SimulationVariant,
     compute_features,
     evaluate_predictions,
     prepare_checkpoints,
@@ -169,4 +172,63 @@ def backtest_summary(report: dict[str, Any]) -> dict[str, Any]:
         "late_top4_brier": float(late["top4_brier"]),
         "late_points_interval_90_coverage": float(late["points_interval_90_coverage"]),
         "by_round": rounds,
+    }
+
+
+def zones_backtest(
+    matches_data: pd.DataFrame,
+    rules: LeagueRules,
+    model_config: ModelConfig,
+    tuning_report: dict[str, Any],
+    n_simulations: int = 2000,
+    seed: int = 7,
+) -> dict[str, Any]:
+    """Backtest de temporada da configuração congelada, com o rebaixamento e o desempate da liga (ADR-0023, R3).
+
+    Medição, não seleção: parâmetros e incerteza vêm do `league_model_config_<liga>.json` e a variante é a escolhida
+    no `league_tuning_report_<liga>.json`; nada é reescolhido e nenhum desses arquivos muda (ADR-0018).
+    """
+    chosen = str(tuning_report["chosen_uncertainty"])
+    if asdict(model_config.uncertainty) != tuning_report["model_config"]["simulation_uncertainty"]:
+        raise ValueError("a incerteza do model_config difere da escolhida no relatório de tuning")
+    history = matches_data[matches_data["season"] < rules.season]
+    validation, test = split_seasons(rules.season)
+    variant = SimulationVariant(
+        chosen, False, False, model_config.uncertainty, goal_dispersion=model_config.goal_dispersion
+    )
+
+    def season_records(seasons: tuple[int, ...]) -> list[dict[str, Any]]:
+        prepared = prepare_checkpoints(
+            history, model_config.rating_params, rules.league_rules(), seasons, CHECKPOINT_ROUNDS,
+            model_config.feature_set,
+        )  # fmt: skip
+        return score_simulation_variants(prepared, model_config.rating_params, [variant], n_simulations, seed)
+
+    test_records = season_records(test)
+    by_round = {
+        str(round_number): {metric: float(group[metric].mean()) for metric in SIMULATION_METRIC_NAMES}
+        for round_number, group in pd.DataFrame(test_records).groupby("round")
+    }
+    previous_test = tuning_report["season_level"]["test"][chosen]
+    return {
+        "competition": rules.code,
+        "model_version": tuning_report["model_version"],
+        "generated_at": datetime.now(tz=UTC).isoformat(),
+        "protocol": "medição da configuração congelada, sem reescolha (ADR-0006, ADR-0018, ADR-0023 R3)",
+        "relegation_count": rules.relegation_count,
+        "tiebreak_order": list(rules.tiebreak_order),
+        "validation_seasons": list(validation),
+        "test_seasons": list(test),
+        "rounds": list(CHECKPOINT_ROUNDS),
+        "n_simulations": n_simulations,
+        "seed": seed,
+        "chosen_uncertainty": chosen,
+        "validation": summarize_variants(season_records(validation))[chosen],
+        "test": summarize_variants(test_records)[chosen],
+        "test_by_round": by_round,
+        "previous_tuning_report": {
+            "generated_at": tuning_report["generated_at"],
+            "relegation_brier_test_bottom_4": float(previous_test["relegation_brier"]),
+            "note": "o relatório de tuning contou os 4 últimos como rebaixados e ordenou pela régua da Série A",
+        },
     }
