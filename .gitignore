@@ -45,6 +45,8 @@ data/gold/*
 # Ligas europeias (ADR-0011): hiperparâmetros e métricas agregadas.
 !data/gold/league_model_config_*.json
 !data/gold/league_tuning_report_*.json
+# ADR-0023 (R3): backtest das ligas com as zonas e o desempate da própria liga, só agregados.
+!data/gold/league_backtest_zones_*.json
 # Champions League (ADR-0012): hiperparâmetros e métricas agregadas.
 !data/gold/champions_model_config.json
 !data/gold/champions_tuning_report.json
