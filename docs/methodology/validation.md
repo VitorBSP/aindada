@@ -665,6 +665,53 @@ Limitações: na LaLiga o intervalo de 90% cobre 85–88% (estreito); o backtest
 critérios da Série A (só empates exatos mudam) e não mede rebaixamento (o helper conta 4 rebaixados);
 ratings fixos no que falta da temporada.
 
+### Remedição com as zonas e o desempate da própria liga (ADR-0023, R3; 2026-12-23)
+
+Relato, não reescolha: a configuração congelada (`league_model_config_<liga>.json`, incerteza escolhida no
+`league_tuning_report_<liga>.json`) foi medida de novo. Nada disso muda: o `MODEL_VERSION`, o `model_config`, o
+relatório de tuning e o que está publicado (ADR-0018). Relatórios novos em
+`data/gold/league_backtest_zones_<liga>.json` (`python -m brasileirao.leagues.cli <liga> backtest-zones`; mesmas
+2.000 simulações e semente 7).
+
+- **O que estava errado** (verificado no código):
+  - `_score_checkpoint` contava os 4 últimos como rebaixados em qualquer competição;
+  - a classificação real (`actual_final_order` → `rank_table`) e a simulada (`SeasonSimulator`) usavam a ordem da
+    Série A, sem o `tiebreak_order` da liga.
+- **Correção:**
+  - a zona vem de `SeasonRules.relegation_count` (3 na PL e na LaLiga, 4 na Série A);
+  - com a ordem no vocabulário das ligas, a classificação real usa `leagues.ranking.resolve_order` e a simulação usa
+    o `LeagueSimulator`, o mesmo motor da produção das ligas;
+  - Série A e Série B seguem pelo caminho antigo, sem mudança de número (teste de igualdade em
+    `tests/unit/test_backtest_zones.py`).
+- **Reprodução:** com a régua antiga (ordem da Série A e 4 rebaixados), o código corrigido reproduz o teste do
+  relatório de tuning com diferença máxima 0,0 nas duas ligas.
+
+| Liga | Rodada | Brier título | Brier top 4 | Brier rebaixamento (3) | Log loss da posição | MAE pontos | Cobertura IC 90% |
+|---|---|---|---|---|---|---|---|
+| PL | 10 | 0,020 | 0,068 | 0,043 | 2,326 | 7,39 | 0,90 |
+| PL | 19 | 0,013 | 0,036 | 0,018 | 1,952 | 5,34 | 0,88 |
+| PL | 28 | 0,014 | 0,040 | 0,007 | 1,783 | 3,79 | 0,92 |
+| LaLiga | 10 | 0,027 | 0,019 | 0,055 | 2,197 | 5,34 | 0,87 |
+| LaLiga | 19 | 0,021 | 0,004 | 0,080 | 2,202 | 4,92 | 0,85 |
+| LaLiga | 28 | 0,002 | 0,003 | 0,059 | 1,871 | 3,58 | 0,88 |
+
+- **Brier de rebaixamento no teste (média dos 9 checkpoints):**
+
+  | Liga | Antes (4 últimos, ordem da Série A) | Agora (3 últimos, ordem da liga) | Validação, agora |
+  |---|---|---|---|
+  | Premier League | 0,0633 | **0,0225** | 0,0566 |
+  | LaLiga | 0,0897 | **0,0648** | 0,0768 |
+
+  Referência (prever só a proporção 3/20): 0,1275.
+- **Outras métricas:**
+  - MAE e cobertura não mudam, porque não dependem da ordem;
+  - título, top 4 e log loss da posição mudam pouco, pela ordem de desempate (LaLiga: confronto direto antes do
+    saldo).
+- **R5:** a cobertura da LaLiga segue 0,85–0,88, então o R5 continua amarelo pelos limiares propostos do ADR-0023.
+- **Entrada:** histórico openfootball fixado nos pins (commit e SHA-256), lido pelo mesmo `history_records` da
+  produção. Não havia silver local, porque falta a ingestão do football-data.org da temporada corrente, que o
+  backtest não usa.
+
 ## Champions League (ADR-0012, 2026-10-29)
 
 Modelo `champions-0.1.0+cmp-elo-ad-0.3.0`: Elo único entre ligas e modelo de gols `elo_only` com dispersão,

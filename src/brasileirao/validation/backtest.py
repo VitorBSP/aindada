@@ -22,6 +22,8 @@ from brasileirao.competition_rules.standings import accumulate_table, rank_table
 from brasileirao.config import AttackDefenseParams, EloParams, FormParams, RatingParams, SimulationUncertainty
 from brasileirao.contracts import MatchStatus
 from brasileirao.frame_values import as_int
+from brasileirao.leagues.ranking import SUPPORTED_KEYS as LEAGUE_TIEBREAK_KEYS
+from brasileirao.leagues.ranking import add_results, empty_head_to_head, resolve_order
 from brasileirao.logging_utils import get_logger
 from brasileirao.prediction.goals_model import GoalsModel
 from brasileirao.prediction.metrics import (
@@ -362,9 +364,16 @@ def season_checkpoints(
 
 
 def actual_final_order(season_matches: pd.DataFrame, rules: SeasonRules) -> list[str]:
+    """Classificação final real pelo desempate da própria competição.
+
+    Ordem no vocabulário das ligas (`leagues.ranking`, ADR-0011): critérios do TOML da liga, com o confronto direto
+    recalculado entre os empatados. Ordem no vocabulário da Série A e da Série B: `rank_table` (Art. 15 / Art. 12).
+    """
     clubs = sorted(set(season_matches["home_id"]) | set(season_matches["away_id"]))
     club_index = {club: index for index, club in enumerate(clubs)}
     finished = season_matches[season_matches["status"] == MatchStatus.FINISHED.value]
+    if set(rules.tiebreak_order) <= LEAGUE_TIEBREAK_KEYS:
+        return _league_final_order(clubs, club_index, finished, rules)
     stats = accumulate_table(
         clubs,
         [club_index[club] for club in finished["home_id"]],
@@ -374,6 +383,31 @@ def actual_final_order(season_matches: pd.DataFrame, rules: SeasonRules) -> list
         rules,
     )
     return rank_table(stats, rules)
+
+
+def _league_final_order(
+    clubs: list[str], club_index: dict[str, int], finished: pd.DataFrame, rules: SeasonRules
+) -> list[str]:
+    home = np.array([club_index[club] for club in finished["home_id"]], dtype=np.int64)
+    away = np.array([club_index[club] for club in finished["away_id"]], dtype=np.int64)
+    home_goals = np.asarray(finished["home_goals"].astype(int), dtype=np.int64)
+    away_goals = np.asarray(finished["away_goals"].astype(int), dtype=np.int64)
+    head_to_head = add_results(
+        empty_head_to_head(len(clubs)), home, away, home_goals, away_goals, rules.points_win, rules.points_draw
+    )
+    goals_for = head_to_head.goals_for.sum(axis=1)
+    goals_against = head_to_head.goals_against.sum(axis=1)
+    wins = np.zeros(len(clubs), dtype=np.int64)
+    np.add.at(wins, home, (home_goals > away_goals).astype(np.int64))
+    np.add.at(wins, away, (away_goals > home_goals).astype(np.int64))
+    table = {
+        "points": head_to_head.points.sum(axis=1),
+        "goal_difference": goals_for - goals_against,
+        "goals_for": goals_for,
+        "wins": wins,
+    }
+    order = resolve_order(rules.tiebreak_order, table, head_to_head, np.zeros(len(clubs)))
+    return [clubs[index] for index in order]
 
 
 @dataclass(frozen=True)
@@ -439,6 +473,22 @@ def prepare_checkpoints(
     return prepared
 
 
+def _simulator(
+    season_matches: pd.DataFrame,
+    reference_date: date,
+    state: RatingState,
+    model: GoalsModel,
+    params: RatingParams,
+    rules: SeasonRules,
+) -> SeasonSimulator:
+    """Motor da Série A, ou o das ligas quando a ordem de desempate está no vocabulário delas (ADR-0023, R3)."""
+    if set(rules.tiebreak_order) <= LEAGUE_TIEBREAK_KEYS:
+        from brasileirao.leagues.simulator import LeagueSimulator  # noqa: PLC0415 (leagues importa este módulo)
+
+        return LeagueSimulator(season_matches, reference_date, state, model, params, rules, rules.tiebreak_order)
+    return SeasonSimulator(season_matches, reference_date, state, model, params, rules)
+
+
 def score_simulation_variants(
     prepared: Sequence[PreparedCheckpoint],
     params: RatingParams,
@@ -449,7 +499,7 @@ def score_simulation_variants(
     records: list[dict[str, Any]] = []
     for item in prepared:
         for variant in variants:
-            simulator = SeasonSimulator(
+            simulator = _simulator(
                 item.season_matches,
                 item.checkpoint.reference_date,
                 item.state,
@@ -459,7 +509,12 @@ def score_simulation_variants(
             )
             result = simulator.run(n_simulations, seed, variant.dynamic_ratings, variant.uncertainty)
             record = _score_checkpoint(
-                item.checkpoint, variant.dynamic_ratings, result, item.actual_order, item.actual_points
+                item.checkpoint,
+                variant.dynamic_ratings,
+                result,
+                item.actual_order,
+                item.actual_points,
+                relegation_count=item.rules.relegation_count,
             )
             records.append({"variant": variant.name, **record})
     return records
@@ -499,15 +554,22 @@ def _final_points(season_matches: pd.DataFrame, rules: SeasonRules) -> dict[str,
 
 
 def _score_checkpoint(
-    checkpoint: SeasonCheckpoint, dynamic: bool, result: Any, actual_order: list[str], actual_points: dict[str, int]
+    checkpoint: SeasonCheckpoint,
+    dynamic: bool,
+    result: Any,
+    actual_order: list[str],
+    actual_points: dict[str, int],
+    *,
+    relegation_count: int,
 ) -> dict[str, Any]:
+    """Métricas de um checkpoint; a zona de rebaixamento é a da competição (`SeasonRules.relegation_count`)."""
     club_ids = list(result.club_ids)
     n_clubs = len(club_ids)
     actual_position = np.array([actual_order.index(club) for club in club_ids])
     positions = result.positions
     title_probability = (positions == 0).mean(axis=0)
     top4_probability = (positions < 4).mean(axis=0)
-    relegation_probability = (positions >= n_clubs - 4).mean(axis=0)
+    relegation_probability = (positions >= n_clubs - relegation_count).mean(axis=0)
     position_probability = (positions == actual_position[None, :]).mean(axis=0)
     expected_points = result.points.mean(axis=0)
     observed_points = np.array([actual_points[club] for club in club_ids])
@@ -519,7 +581,9 @@ def _score_checkpoint(
         "dynamic_ratings": dynamic,
         "title_brier": binary_brier(title_probability, (actual_position == 0).astype(float)),
         "top4_brier": binary_brier(top4_probability, (actual_position < 4).astype(float)),
-        "relegation_brier": binary_brier(relegation_probability, (actual_position >= n_clubs - 4).astype(float)),
+        "relegation_brier": binary_brier(
+            relegation_probability, (actual_position >= n_clubs - relegation_count).astype(float)
+        ),
         "position_log_loss": float(-np.mean(np.log(np.clip(position_probability, 1e-4, 1.0)))),
         "points_mae": float(np.mean(np.abs(expected_points - observed_points))),
         "points_interval_90_coverage": float(np.mean((observed_points >= lower) & (observed_points <= upper))),
