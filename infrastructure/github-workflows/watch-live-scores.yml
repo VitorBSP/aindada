@@ -1,9 +1,13 @@
-# Atualiza placares ao vivo da Série A no Supabase (`live_round_scores`) via football-data.org.
+# Atualiza placares ao vivo da Série A, da Premier League e da LaLiga no Supabase (`live_round_scores`): ESPN como
+# fonte principal, football-data.org de reserva.
 #
-# Disparado pelo Supabase (pg_cron, migração 0008, `auto=true`), manualmente (`workflow_dispatch`) ou sozinho (`schedule`, a cada 15 min das 10h à 0h45 de Brasília),
-# sempre na `main` com `PUBLISH_ENABLED=true`. No agendamento, `--plan-window` lê o snapshot publicado e calcula a
-# janela: 15 min antes do início até 150 min depois do último jogo sem placar oficial. Sem jogo na janela, encerra
-# em segundos. Com um monitoramento rodando, o próximo agendamento espera na fila (concurrency) e refaz a conta.
+# Disparado pelo Supabase (pg_cron, migração 0008, `auto=true`), manualmente (`workflow_dispatch`) ou sozinho (`schedule`),
+# sempre na `main` com `PUBLISH_ENABLED=true`. O agendamento roda um job por liga (matriz BSA, PL, PD): a cada 15 min
+# das 10h à 0h45 de Brasília para as três, e das 8h às 9h45 de Brasília só para PL e PD (jogos das 12h30 UTC na
+# Inglaterra e das 12h UTC na Espanha no horário de verão europeu). Em cada job, `--plan-window` lê o snapshot
+# publicado da liga (predictions.json da Série A, forecast.json da liga) e calcula a janela: 15 min antes do início
+# até 150 min depois do último jogo sem placar oficial. Sem jogo na janela, encerra em segundos. Com um monitoramento
+# da mesma liga rodando, o próximo agendamento dela espera na fila (concurrency por liga) e refaz a conta.
 # Usa apenas a biblioteca padrão do Python (`scripts/update_live_scores.py --watch`), sem precisar
 # instalar dependências: começa a consultar em segundos e encerra com código 0 ao fim da janela.
 name: watch-live-scores
@@ -12,6 +16,8 @@ on:
   schedule:
     - cron: "*/15 13-23 * * *"
     - cron: "*/15 0-3 * * *"
+    # Só PL e PD (a matriz deixa a Série A de fora neste horário).
+    - cron: "*/15 11-12 * * *"
   workflow_dispatch:
     inputs:
       duration_minutes:
@@ -28,7 +34,7 @@ on:
         required: false
         default: false
       competition:
-        description: "Liga na fonte. Fora de BSA (Série A) é só ensaio: lê e filtra, não grava nada"
+        description: "Liga na fonte. BSA, PL e PD gravam; as outras são só ensaio: leem e filtram, não gravam nada"
         type: choice
         options: [BSA, PL, PD, SA, BL1, FL1, CL]
         default: BSA
@@ -40,14 +46,19 @@ on:
 
 permissions: {}
 
-# Uma fila por liga: um monitor da LaLiga ou da Premier League não segura o da Série A (nem o contrário).
-concurrency:
-  group: watch-live-scores-${{ inputs.competition || 'BSA' }}
-  cancel-in-progress: false
-
 jobs:
   watch:
     if: github.ref == 'refs/heads/main' && vars.PUBLISH_ENABLED == 'true'
+    strategy:
+      fail-fast: false
+      # Disparo manual ou do Supabase: só a liga informada (padrão BSA). Agendamento: as três ligas, ou só PL e PD
+      # no horário da manhã.
+      matrix:
+        competition: ${{ fromJSON(github.event_name != 'schedule' && format('["{0}"]', inputs.competition || 'BSA') || (github.event.schedule == '*/15 11-12 * * *' && '["PL","PD"]' || '["BSA","PL","PD"]')) }}
+    # Uma fila por liga: um monitor da LaLiga ou da Premier League não segura o da Série A (nem o contrário).
+    concurrency:
+      group: watch-live-scores-${{ matrix.competition }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 310
     permissions:
@@ -76,15 +87,21 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           AUTO_INPUT: ${{ inputs.auto || false }}
-          COMPETITION_INPUT: ${{ inputs.competition || 'BSA' }}
+          COMPETITION_INPUT: ${{ matrix.competition }}
           DURATION_INPUT: ${{ inputs.duration_minutes }}
         run: |
-          # A janela automática lê os jogos da Série A; para as outras ligas vale sempre a duração informada.
-          if [[ "$COMPETITION_INPUT" != "BSA" || ( "$EVENT" != "schedule" && "$AUTO_INPUT" != "true" ) ]]; then
+          # A janela automática lê o snapshot da Série A, da Premier League ou da LaLiga; para as outras ligas (ensaio)
+          # e no disparo manual sem `auto` vale a duração informada.
+          if [[ ! "$COMPETITION_INPUT" =~ ^(BSA|PL|PD)$ || ( "$EVENT" != "schedule" && "$AUTO_INPUT" != "true" ) ]]; then
             echo "minutes=$DURATION_INPUT" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          minutes="$(python -I -u scripts/update_live_scores.py --plan-window)"
+          # A Série A segue com o mesmo comando de antes (sem --competition).
+          if [[ "$COMPETITION_INPUT" == "BSA" ]]; then
+            minutes="$(python -I -u scripts/update_live_scores.py --plan-window)"
+          else
+            minutes="$(python -I -u scripts/update_live_scores.py --plan-window --competition "$COMPETITION_INPUT")"
+          fi
           [[ "$minutes" =~ ^[0-9]+$ ]] || { echo "janela inválida: $minutes"; exit 1; }
           echo "jogos na janela: ${minutes} min de monitoramento"
           echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
@@ -95,7 +112,7 @@ jobs:
           DURATION_INPUT: ${{ steps.window.outputs.minutes }}
           INTERVAL_INPUT: ${{ inputs.interval_seconds || '30' }}
           ONCE_INPUT: ${{ inputs.once || false }}
-          COMPETITION_INPUT: ${{ inputs.competition || 'BSA' }}
+          COMPETITION_INPUT: ${{ matrix.competition }}
           FOOTBALL_DATA_ORG_TOKEN: ${{ secrets.FOOTBALL_DATA_ORG_TOKEN }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

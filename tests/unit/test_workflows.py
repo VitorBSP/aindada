@@ -377,3 +377,34 @@ def test_freshness_never_dispatches_publish_site() -> None:
 
 def test_freshness_script_never_comments() -> None:
     assert "/comments" not in _text(FRESHNESS_SCRIPT)
+
+
+# --- ADR-0023, Onda 1, item 5: ao vivo das ligas no agendamento -----------------------------------
+
+LIVE_SCORES = ACTIVE / "watch-live-scores.yml"
+LEAGUES_ONLY_CRON = "*/15 11-12 * * *"
+
+
+def test_live_scores_keeps_serie_a_crons_and_adds_leagues_morning() -> None:
+    crons = re.findall(r'cron:\s*"([^"]+)"', _text(LIVE_SCORES))
+    assert crons == ["*/15 13-23 * * *", "*/15 0-3 * * *", LEAGUES_ONLY_CRON]
+
+
+def test_live_scores_morning_cron_leaves_serie_a_out() -> None:
+    assert f"github.event.schedule == '{LEAGUES_ONLY_CRON}' && '[\"PL\",\"PD\"]'" in _text(LIVE_SCORES)
+
+
+def test_live_scores_schedule_watches_the_three_leagues() -> None:
+    assert '\'["BSA","PL","PD"]\'' in _text(LIVE_SCORES)
+
+
+def test_live_scores_queue_is_per_league() -> None:
+    assert "    concurrency:\n      group: watch-live-scores-${{ matrix.competition }}\n" in _text(LIVE_SCORES)
+
+
+def test_live_scores_league_failure_does_not_cancel_serie_a() -> None:
+    assert "      fail-fast: false\n" in _text(LIVE_SCORES)
+
+
+def test_live_scores_serie_a_window_command_is_unchanged() -> None:
+    assert 'minutes="$(python -I -u scripts/update_live_scores.py --plan-window)"' in _text(LIVE_SCORES)

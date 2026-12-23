@@ -313,6 +313,57 @@ def test_window_never_exceeds_limit() -> None:
     assert live.watch_minutes(late, datetime(2099, 11, 29, 1, 0, tzinfo=UTC)) <= live.WATCH_MAX_MINUTES
 
 
+def _league_forecast(kickoff: str, status: str = "scheduled") -> dict[str, Any]:
+    """forecast.json de liga sintético (synthetic): jogos pendentes em `remaining`, horário no formato do pandas."""
+    return {
+        "synthetic": True,
+        "remaining": [{"match_id": "2099-sintetico-a-sintetico-b", "status": status, "kickoff_utc": kickoff}],
+    }
+
+
+def _plan_arguments(*argv: str) -> Any:
+    return live.build_parser().parse_args(["--plan-window", *argv])
+
+
+def test_window_reads_league_forecast_remaining() -> None:
+    assert live.watch_minutes(_league_forecast("2099-11-28 22:00:00+00:00"), NOW) == 91
+
+
+def test_window_treats_league_kickoff_without_offset_as_utc() -> None:
+    assert live.watch_minutes(_league_forecast("2099-11-28T22:00:00"), NOW) == 91
+
+
+def test_window_ignores_postponed_league_match() -> None:
+    assert live.watch_minutes(_league_forecast("2099-11-28 22:00:00+00:00", status="postponed"), NOW) == 0
+
+
+def test_plan_window_of_serie_a_keeps_the_published_predictions() -> None:
+    assert live.plan_window_source(_plan_arguments()) == live.PREDICTIONS_URL
+
+
+def test_plan_window_of_premier_league_reads_its_forecast() -> None:
+    assert live.plan_window_source(_plan_arguments("--competition", "PL")).endswith(
+        "/premier-league/data/forecast.json"
+    )
+
+
+def test_plan_window_of_la_liga_reads_its_forecast() -> None:
+    assert live.plan_window_source(_plan_arguments("--competition", "PD")).endswith("/la-liga/data/forecast.json")
+
+
+def test_plan_window_rejects_league_without_snapshot() -> None:
+    with pytest.raises(live.LiveScoreError, match="BSA, PL e PD"):
+        live.plan_window_source(_plan_arguments("--competition", "SA"))
+
+
+def test_plan_window_prints_league_minutes(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    sources: list[str] = []
+    kickoff = (datetime.now(UTC) - timedelta(minutes=10)).isoformat()
+    monkeypatch.setattr(live, "read_json", lambda source: sources.append(source) or _league_forecast(kickoff))
+    live.main(["--plan-window", "--competition", "PD"])
+    assert (sources[0].endswith("/la-liga/data/forecast.json"), int(capsys.readouterr().out) > 0) == (True, True)
+
+
 def _reading(score: str, status: str = "live", minute: int | None = 70) -> Any:
     return live.build_score(MATCH, status, score, minute if status == "live" else None, 37)
 
