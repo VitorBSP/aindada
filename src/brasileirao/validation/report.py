@@ -533,7 +533,9 @@ def production_backtest(
                 shot_data=shot_data if config.shot_features.enabled else None,
             )
             result = prepared.simulator.run(n_simulations, seed, False, config.uncertainty, prepared.club_sd)
-            score = _score_checkpoint(checkpoint, False, result, actual_order, actual_points)
+            score = _score_checkpoint(
+                checkpoint, False, result, actual_order, actual_points, relegation_count=rules.relegation_count
+            )
             records.append({"config": label, **{key: score[key] for key in ("season", "round", *SEASON_METRICS)}})
     season_frame = pd.DataFrame(records)
 

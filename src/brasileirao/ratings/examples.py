@@ -610,7 +610,7 @@ def ledger_weights(
     newest_first = [weighted(int(item["season"]), float(item["net"])) for item in reversed(counted)]
     rows = [weighted(match_season, float(current["net_until"])), *newest_first[:WEIGHTED_SEASONS]]
     older = newest_first[WEIGHTED_SEASONS:]
-    older_row = {
+    older_row: dict[str, Any] = {
         "first_season": min((item["season"] for item in older), default=None),
         "last_season": max((item["season"] for item in older), default=None),
         "n_seasons": len(older),
