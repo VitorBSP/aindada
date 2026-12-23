@@ -5832,6 +5832,6 @@ Pedido do Agente 00, confirmado pelo dono no chat. Só documentação: sem colet
    - preço do Premium `[não lido]`;
    - data de publicação da tabela de 2027 desconhecida; a Wikipédia (pt) fica a verificar pelo Actions;
    - nenhum host novo bloqueado: o `AGENTS.md` não muda. O 403 da chave antiga veio do próprio site.
-4. **Próximo responsável:** dono decide sobre o Premium da TheSportsDB. Com a fonte decidida, o 01 implementa o coletor
+4. **Próximo responsável:** o dono decidiu em 2026-12-23 não assinar nenhuma fonte paga (TheSportsDB descartada). O dono escolhe entre buscar uma fonte gratuita e construir o calendário. Com a fonte decidida, o 01 implementa o coletor
    e avisa a Modelagem (02) do formato; o 00 atualiza R6 e R7 da Série B no ADR-0023.
 5. **Para o Agente 08:** nada a implementar.
