@@ -5745,3 +5745,32 @@ Pedido do Agente 00, confirmado pelo dono no chat. Só leitura e documentação:
 5. **Próximo responsável:** Agente 00 atualiza R1 e R6 na tabela do ADR-0023; 07, com o dono, a pendência 3 do
    ADR-0018; 06 confere as citações.
 6. **Para o Agente 08:** nada a implementar.
+
+## ADR-0023, R6/R7 da Série B: registro prospectivo da Série B (2026-12-23)
+
+1. **O que mudou:**
+   - `src/brasileirao/prospective_run.py`:
+     - `entries_by_model` e `_existing` recebem a competição (padrão `serie-a`);
+     - `record_serie_b_round` (novo) grava só o modelo publicado da Série B (`serie-b-0.2.0+cmp-elo-ad-0.3.0`),
+       sem sombra, em `serie-b/`, com a `reference_date` do próprio snapshot;
+     - a gravação é recusada se os dados não forem anteriores ao primeiro dia da rodada, se a rodada já tiver
+       começado ou se já tiver sido gravada.
+   - Testes em `tests/unit/test_prospective_run.py`.
+   - Não mudaram: workflows, migrações, variáveis e `cli.py`.
+2. **Evidência:**
+   - A gravação da Série A sai byte a byte igual entre o módulo da `main` (`0c8d9dc`) e o da branch, com relógio e
+     `run_id` fixos (6 arquivos).
+   - Teste novo: a Série A grava os mesmos bytes com ou sem Série B no registro.
+   - `pytest -q` com 1.893 passando e 6 pulados; ruff e mypy limpos.
+3. **Premissas e limitações (pendências do dono e do 01):**
+   - O silver da Série B não tem rodada nem horário: as datas da temporada corrente são imputadas pela matriz da
+     Wikipédia. Por isso o calendário da rodada (`RoundSchedule`: primeiro dia e primeiro pontapé) vem de quem chama.
+   - Sem uma fonte catalogada do calendário da Série B 2027, a gravação por rodada não tem como rodar sozinha, e a
+     elegibilidade (`eligible_by_round`) não tem com que se conferir.
+   - Falta o comando na CLI (`record-prospective --competition serie-b` com o calendário) e o agendamento. Os dois
+     ficam fora deste PR, que não pode mexer em `cli.py` nem em workflows.
+4. **Próximo responsável:**
+   - Agente 01: fonte catalogada do calendário da Série B 2027 (rodada, data e horário).
+   - Agente 00: CLI e agendamento, depois da fonte.
+   - Agente 06: auditar.
+5. **Para o Agente 08:** nada.

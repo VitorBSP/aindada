@@ -10,6 +10,10 @@ Cada um vira uma gravação do `ProspectiveArchive`. O snapshot usa só jogos en
 véspera do primeiro jogo da rodada); nada depois dela entra. Gravar de novo a mesma rodada levanta
 `ArchiveExistsError` antes de simular: correção é gravação nova com `supersedes`, fora deste comando.
 Não está ligado ao `publish-site.yml` (pendência 3 do ADR-0018, aguarda o dono).
+
+Série B (ADR-0023, R6): `record_serie_b_round` grava só o modelo publicado (`serie-b-0.2.0+cmp-elo-ad-0.3.0`), sem
+sombra, com a `reference_date` do próprio snapshot (data dos dados). O calendário da rodada (primeiro dia e primeiro
+pontapé) vem de quem chama: o silver da Série B não traz rodada nem horário.
 """
 
 from __future__ import annotations
@@ -32,12 +36,17 @@ from brasileirao.data_pipeline.clubs import ClubRegistry
 from brasileirao.data_pipeline.team_shots import TeamShotData
 from brasileirao.exports.round_eligibility import RoundSchedule, round_schedules
 from brasileirao.pipeline import ModelConfig, build_snapshot
+from brasileirao.serie_b.forecast import build_forecast
+from brasileirao.serie_b.rules import SerieBRules
+from brasileirao.serie_b.schema import SerieBForecast
 from brasileirao.storage.prospective_archive import ArchivedSnapshot, ArchiveExistsError, ProspectiveArchive
 from brasileirao.storage.schema import DataInfo, PredictionSnapshot
 from brasileirao.validation.report import configuration_variants
 
 COMPETITION = "serie-a"
+SERIE_B = "serie-b"
 SNAPSHOT_FILE = "predictions.json"
+SERIE_B_FILE = "forecast.json"
 PUBLISHED, SHADOW_S0, SHADOW_S1 = "published", "shadow-s0", "shadow-s1"
 SHADOW_SUFFIXES = {SHADOW_S0: "+shadow-s0", SHADOW_S1: "+shadow-s1"}
 
@@ -114,10 +123,10 @@ def git_commit() -> str | None:
     return completed.stdout.strip() or None
 
 
-def _existing(archive: ProspectiveArchive, season: int, round_number: int) -> list[str]:
+def _existing(archive: ProspectiveArchive, season: int, round_number: int, competition: str = COMPETITION) -> list[str]:
     found = []
     for role in ("published", "shadow"):
-        for entry in archive.entries(COMPETITION, season, role, verify=False):
+        for entry in archive.entries(competition, season, role, verify=False):
             if entry.manifest.round == round_number and entry.manifest.kind == "official":
                 found.append(str(entry.manifest.relative_path))
     return found
@@ -206,13 +215,97 @@ def record_prospective_round(
     return paths
 
 
-def entries_by_model(archive: ProspectiveArchive, season: int) -> dict[str, list[ArchivedSnapshot]]:
+def entries_by_model(
+    archive: ProspectiveArchive, season: int, competition: str = COMPETITION
+) -> dict[str, list[ArchivedSnapshot]]:
     """Gravações separadas por modelo: `eligible_by_round` escolhe uma por rodada, então cada sombra vai à parte."""
-    shadows = archive.entries(COMPETITION, season, "shadow")
+    shadows = archive.entries(competition, season, "shadow")
     return {
-        PUBLISHED: archive.entries(COMPETITION, season, "published"),
+        PUBLISHED: archive.entries(competition, season, "published"),
         **{
             label: [entry for entry in shadows if entry.manifest.model_version.endswith(suffix)]
             for label, suffix in SHADOW_SUFFIXES.items()
         },
     }
+
+
+# --- Série B (ADR-0023, R6 e R7) -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SerieBRoundInputs:
+    """Entradas do snapshot publicado da Série B; `sources` é o `sources.json` do silver (traz `reference_date`)."""
+
+    matches_data: pd.DataFrame
+    sources: Mapping[str, object]
+    rules: SerieBRules
+    registry: ClubRegistry
+    model_config: ModelConfig
+    backtest_summary: Mapping[str, object] | None = None
+    input_files: Mapping[str, Path] | None = None
+
+
+def serie_b_forecast_bytes(forecast: SerieBForecast) -> bytes:
+    """Mesma serialização do `forecast.json` publicado (`brasileirao.serie_b.cli forecast`)."""
+    return (forecast.model_dump_json(indent=1) + "\n").encode("utf-8")
+
+
+def record_serie_b_round(
+    archive: ProspectiveArchive,
+    inputs: SerieBRoundInputs,
+    season: int,
+    schedule: RoundSchedule,
+    n_simulations: int,
+    seed: int,
+    clock: Callable[[], datetime] = lambda: datetime.now(tz=UTC),
+) -> Path:
+    """Grava o snapshot publicado da Série B para a rodada de `schedule`; devolve o caminho da gravação.
+
+    Recusa antes de simular quando a data dos dados não é anterior ao primeiro dia da rodada, quando a rodada já
+    começou ou quando ela já foi gravada (correção é gravação nova com `supersedes`, fora deste comando).
+    """
+    reference_date = date.fromisoformat(str(inputs.sources["reference_date"]))
+    if reference_date >= schedule.first_day:
+        raise ProspectiveRunError(
+            f"dados de {reference_date.isoformat()} não são anteriores à rodada {schedule.round_number} "
+            f"({schedule.first_day.isoformat()}): não é prospectivo"
+        )
+    if clock() >= schedule.first_kickoff:
+        raise ProspectiveRunError(
+            f"rodada {schedule.round_number} já começou ({schedule.first_kickoff.isoformat()}): não é prospectivo"
+        )
+    existing = _existing(archive, season, schedule.round_number, SERIE_B)
+    if existing:
+        raise ArchiveExistsError(f"rodada {schedule.round_number} de {season} já gravada: {existing}")
+    if inputs.rules.season != season:
+        raise ProspectiveRunError(f"regras da temporada {inputs.rules.season}, gravação de {season}")
+    forecast = build_forecast(
+        inputs.matches_data,
+        dict(inputs.sources),
+        inputs.rules,
+        inputs.registry,
+        inputs.model_config,
+        n_simulations,
+        seed,
+        dict(inputs.backtest_summary) if inputs.backtest_summary is not None else None,
+    )
+    hashes = {name: _sha256_file(path) for name, path in (inputs.input_files or {}).items() if path.exists()}
+    effective = json.dumps(asdict(inputs.model_config), sort_keys=True, default=str).encode("utf-8")
+    hashes["effective_model_config"] = hashlib.sha256(effective).hexdigest()
+    return archive.record(
+        {SERIE_B_FILE: serie_b_forecast_bytes(forecast)},
+        competition=SERIE_B,
+        season=season,
+        round_number=schedule.round_number,
+        reference_date=reference_date,
+        generated_at=datetime.fromisoformat(forecast.generated_at),
+        model_version=forecast.model_version,
+        data_version=forecast.data_version,
+        seed=seed,
+        model_role="published",
+        kind="official",
+        n_simulations=n_simulations,
+        input_hashes=hashes,
+        code_commit=git_commit(),
+        run_id=uuid.uuid4().hex,
+    )

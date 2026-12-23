@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
+from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from pathlib import Path
 
 import numpy as np
@@ -14,25 +16,36 @@ import pandas as pd
 import pytest
 
 from brasileirao import cli
+from brasileirao import pipeline as pipeline_module
+from brasileirao import prospective_run as prospective_module
 from brasileirao.competition_rules.season_rules import SeasonRules
 from brasileirao.config import ClubStrengthVariance, RatingParams, ShotFeatures
 from brasileirao.data_pipeline.clubs import ClubRegistry
 from brasileirao.data_pipeline.team_shots import TeamShotData
+from brasileirao.exports.round_eligibility import RoundSchedule, round_schedules
 from brasileirao.pipeline import ModelConfig, build_snapshot
 from brasileirao.prospective_run import (
     PUBLISHED,
+    SERIE_B,
+    SERIE_B_FILE,
     SHADOW_S0,
     SHADOW_S1,
     SNAPSHOT_FILE,
     ProspectiveRunError,
     RoundInputs,
+    SerieBRoundInputs,
     entries_by_model,
     prospective_configs,
     record_prospective_round,
+    record_serie_b_round,
     reference_date_for,
     round_schedule,
+    serie_b_forecast_bytes,
     snapshot_bytes,
 )
+from brasileirao.serie_b.forecast import SERIE_B_MODEL_VERSION
+from brasileirao.serie_b.rules import load_serie_b_rules
+from brasileirao.serie_b.schema import SerieBForecast
 from brasileirao.storage.prospective_archive import ArchiveExistsError, ProspectiveArchive, eligible_by_round
 from brasileirao.storage.schema import DataInfo
 from brasileirao.validation import report as report_module
@@ -352,3 +365,157 @@ def test_s1_is_production_without_club_variance() -> None:
         False,
         GATED.shot_features,
     )
+
+
+# --- Série B (ADR-0023, R6 e R7) e Série A inalterada --------------------------------------------------------
+
+
+def _frozen_clock(monkeypatch: pytest.MonkeyPatch, start: datetime) -> Callable[[], datetime]:
+    """Relógio e `run_id` fixos: cada leitura do relógio avança 1 segundo a partir de `start`."""
+    ticks = {"n": 0}
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> Frozen:  # type: ignore[override]
+            ticks["n"] += 1
+            moment = start + timedelta(seconds=ticks["n"])
+            return cls.fromtimestamp(moment.timestamp(), tz=tz)
+
+    monkeypatch.setattr(pipeline_module, "datetime", Frozen)
+    monkeypatch.setattr(prospective_module.uuid, "uuid4", lambda: uuid.UUID(int=7))
+    return lambda: Frozen.now(UTC)
+
+
+def _serie_b_inputs(matches: pd.DataFrame, registry: ClubRegistry) -> SerieBRoundInputs:
+    """Série B SINTÉTICA: a temporada 2032 do fixture com o regulamento da Série B (temporada trocada)."""
+    finished = matches[(matches["season"] == SEASON) & (matches["status"] == "finished")]
+    sources = {
+        "reference_date": finished["match_date"].max().date().isoformat(),
+        "sources": [
+            {
+                "tag": "synthetic@1",
+                "source_name": "synthetic",
+                "version": "1",
+                "origin": "tests/fixtures",
+                "retrieved_at": "2032-10-01",
+                "license_status": "verified_open",
+                "license_name": "synthetic",
+                "allowed_uses": ["public_display_derived"],
+                "attribution": "dados sintéticos",
+            }
+        ],
+    }
+    rules = replace(load_serie_b_rules(2026), season=SEASON)
+    return SerieBRoundInputs(
+        matches, sources, rules, registry, ModelConfig("elo_attack_defense", RatingParams(), False)
+    )
+
+
+def _next_round(matches: pd.DataFrame, reference: date) -> RoundSchedule:
+    schedules = [schedule for schedule in round_schedules(matches[matches["season"] == SEASON])]
+    return min((schedule for schedule in schedules if schedule.first_day > reference), key=lambda s: s.first_day)
+
+
+@pytest.fixture(scope="module")
+def serie_b_recorded(
+    tmp_path_factory: pytest.TempPathFactory, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
+) -> tuple[Path, Path, SerieBRoundInputs, RoundSchedule]:
+    root = tmp_path_factory.mktemp("prospective-serie-b")
+    inputs = _serie_b_inputs(synthetic_matches, synthetic_registry)
+    schedule = _next_round(synthetic_matches, date.fromisoformat(str(inputs.sources["reference_date"])))
+    path = record_serie_b_round(ProspectiveArchive(root), inputs, SEASON, schedule, SIMULATIONS, SEED)
+    return root, path, inputs, schedule
+
+
+def test_serie_a_recording_is_byte_identical_with_serie_b_in_the_archive(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    synthetic_matches: pd.DataFrame,
+    synthetic_rules: SeasonRules,
+    synthetic_registry: ClubRegistry,
+) -> None:
+    """Mesmo relógio e mesmo `run_id`: a Série A grava os mesmos bytes, com ou sem Série B no registro."""
+    start = round_schedule(synthetic_matches, SEASON, ROUND).first_kickoff.astimezone(UTC) - timedelta(days=2)
+    trees = []
+    for name, with_serie_b in (("so-a", False), ("com-b", True)):
+        root = tmp_path / name
+        if with_serie_b:
+            inputs_b = _serie_b_inputs(synthetic_matches, synthetic_registry)
+            schedule = _next_round(synthetic_matches, date.fromisoformat(str(inputs_b.sources["reference_date"])))
+            record_serie_b_round(ProspectiveArchive(root), inputs_b, SEASON, schedule, SIMULATIONS, SEED)
+        clock = _frozen_clock(monkeypatch, start)
+        inputs = _inputs(synthetic_matches, synthetic_rules, synthetic_registry, _shots(synthetic_matches))
+        record_prospective_round(ProspectiveArchive(root), inputs, SEASON, ROUND, SIMULATIONS, SEED, clock=clock)
+        trees.append({key: value for key, value in _tree(root).items() if key.startswith("serie-a/")})
+    assert trees[0] == trees[1] and len(trees[0]) == 6
+
+
+def test_serie_b_record_is_under_its_own_competition(serie_b_recorded: tuple) -> None:
+    _, path, _, _ = serie_b_recorded
+    assert _manifest(path)["competition"] == SERIE_B and path.parts[-4] == SERIE_B
+
+
+def test_serie_b_records_only_the_published_model(serie_b_recorded: tuple) -> None:
+    root, _, _, _ = serie_b_recorded
+    archive = ProspectiveArchive(root)
+    published, shadows = archive.entries(SERIE_B, SEASON, "published"), archive.entries(SERIE_B, SEASON, "shadow")
+    assert (len(published), len(shadows), published[0].manifest.model_version) == (1, 0, SERIE_B_MODEL_VERSION)
+
+
+def test_serie_b_reference_date_comes_from_the_snapshot(serie_b_recorded: tuple) -> None:
+    _, path, inputs, _ = serie_b_recorded
+    forecast = json.loads((path / SERIE_B_FILE).read_text(encoding="utf-8"))
+    assert _manifest(path)["reference_date"] == forecast["reference_date"] == inputs.sources["reference_date"]
+
+
+def test_serie_b_file_is_the_published_serialization(serie_b_recorded: tuple) -> None:
+    _, path, _, _ = serie_b_recorded
+    content = (path / SERIE_B_FILE).read_bytes()
+    forecast = SerieBForecast.model_validate_json(content)
+    assert content == serie_b_forecast_bytes(forecast)
+
+
+def test_serie_b_record_is_eligible_for_its_round(serie_b_recorded: tuple) -> None:
+    root, path, _, schedule = serie_b_recorded
+    chosen = eligible_by_round(ProspectiveArchive(root).entries(SERIE_B, SEASON, "published"), [schedule])
+    assert chosen[schedule.round_number].path == path
+
+
+def test_serie_b_manifest_has_no_club_names(serie_b_recorded: tuple, synthetic_registry: ClubRegistry) -> None:
+    _, path, _, _ = serie_b_recorded
+    text = (path / "manifest.json").read_text(encoding="utf-8")
+    assert not [club.display_name for club in synthetic_registry.clubs.values() if club.display_name in text]
+
+
+def test_serie_b_does_not_touch_serie_a_entries(serie_b_recorded: tuple) -> None:
+    root, _, _, _ = serie_b_recorded
+    assert all(entries == [] for entries in entries_by_model(ProspectiveArchive(root), SEASON).values())
+
+
+def test_serie_b_second_run_of_the_round_is_refused(serie_b_recorded: tuple) -> None:
+    root, _, inputs, schedule = serie_b_recorded
+    with pytest.raises(ArchiveExistsError):
+        record_serie_b_round(ProspectiveArchive(root), inputs, SEASON, schedule, SIMULATIONS, SEED)
+
+
+def test_serie_b_data_not_older_than_the_round_is_refused(
+    tmp_path: Path, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
+) -> None:
+    inputs = _serie_b_inputs(synthetic_matches, synthetic_registry)
+    schedule = _next_round(synthetic_matches, date.fromisoformat(str(inputs.sources["reference_date"])))
+    late = replace(inputs, sources={**inputs.sources, "reference_date": schedule.first_day.isoformat()})
+    with pytest.raises(ProspectiveRunError, match="não é prospectivo"):
+        record_serie_b_round(ProspectiveArchive(tmp_path), late, SEASON, schedule, SIMULATIONS, SEED)
+
+
+def test_serie_b_round_already_started_is_refused(
+    tmp_path: Path, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
+) -> None:
+    inputs = _serie_b_inputs(synthetic_matches, synthetic_registry)
+    schedule = _next_round(synthetic_matches, date.fromisoformat(str(inputs.sources["reference_date"])))
+    after = schedule.first_kickoff + timedelta(minutes=1)
+    with pytest.raises(ProspectiveRunError, match="já começou"):
+        record_serie_b_round(
+            ProspectiveArchive(tmp_path), inputs, SEASON, schedule, SIMULATIONS, SEED, clock=lambda: after
+        )
+    assert not any(tmp_path.rglob("*"))
