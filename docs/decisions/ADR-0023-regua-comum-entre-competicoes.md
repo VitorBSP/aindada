@@ -52,18 +52,28 @@ ADR-0018 vale: uma mudança aprovada no meio da temporada de uma competição en
 - **Vermelho**: não cumprido, ou R5 com algum checkpoint abaixo de 0,83.
 - **A verificar**: o Agente 00 ainda não conferiu. Nunca vira verde sem evidência.
 
-### 3. Estado em 2026-12-16 (conferência do Agente 00, só leitura)
+### 3. Estado em 2026-12-24 (conferência do Agente 00, só leitura)
 
 | Competição | R1 | R2 | R3 | R4 | R5 | R6 | R7 | R8 | R9 |
 |---|---|---|---|---|---|---|---|---|---|
-| Série A | verde | verde | verde | verde | verde | a verificar | verde (2027) | verde | verde |
-| Série B | a verificar | verde | verde | verde | verde (0,92–0,93) | a verificar | vermelho | verde | vermelho (sem fonte ao vivo) |
-| Premier League | a verificar | verde | verde (PR #95) | verde | verde (0,88–0,92) | a verificar | vermelho | verde | amarelo (ver nota do R9) |
-| LaLiga | a verificar | verde | verde (PR #95) | verde | amarelo (0,85–0,88) | a verificar | vermelho | verde | amarelo (ver nota do R9) |
-| Champions League | a verificar | verde (Art. 18 e 19) | amarelo (2 temporadas) | verde | não se aplica (ver nota) | a verificar | vermelho | verde | vermelho (sem ao vivo na página) |
+| Série A | amarelo (ver nota do R1) | verde | verde | verde | verde | vermelho (ver nota do R6) | verde (2027) | verde | verde |
+| Série B | amarelo (ver nota do R1) | verde | verde | verde | verde (0,92–0,93) | vermelho (ver nota do R6) | verde (2027, PR #94) | verde | vermelho (sem fonte ao vivo) |
+| Premier League | amarelo (ver nota do R1) | verde | verde (PR #95) | verde | verde (0,88–0,92) | vermelho (ver nota do R6) | vermelho | verde | amarelo (ver nota do R9) |
+| LaLiga | amarelo (ver nota do R1) | verde | verde (PR #95) | verde | amarelo (0,85–0,88) | vermelho (ver nota do R6) | vermelho | verde | amarelo (ver nota do R9) |
+| Champions League | amarelo (ver nota do R1) | verde (Art. 18 e 19) | amarelo (2 temporadas) | verde | não se aplica (ver nota) | vermelho (ver nota do R6) | vermelho | verde | vermelho (sem ao vivo na página) |
 
 Notas:
 
+- **R1 (todas)**: pelo inventário do Agente 01 (`docs/data-sources/regua-r1-r6.md`, PR #99), a licença está no
+  catálogo para todas as fontes de publicação, e o manifesto com hash por arquivo existe em cada execução. Mas ele não
+  é guardado depois do job (`publish-site.yml:3-5`). Só a Série A liga a composição ao hash do manifesto
+  (`src/brasileirao/data_pipeline/composition.py:112`). Na Série B, data e rodada de 2026 são imputadas. Amarelo até a
+  proveniência ser guardada.
+- **R6 (todas)**: nenhuma competição tem gravação oficial por rodada. O gravador cobre a Série A e, desde o PR #101
+  (merge `ec24498`), a Série B (`record_serie_b_round`), mas nenhum workflow o chama. Faltam o repositório privado e
+  o passo de gravação (ADR-0018, pendência 3), e, na Série B, uma fonte do calendário de 2027 (PR #102, em teste).
+- **R7 da Série B**: critério de 2027 registrado no `validation.md` pelo PR #94 (merge `a923f13`), antes de qualquer
+  previsão de 2027. Depende do R6 para ser medido.
 - **R3 de PL e LaLiga**: o PR #95 (merge `a36c800`) passou o backtest a usar 3 rebaixados e o desempate da própria
   liga. Brier de rebaixamento no teste: PL 0,0225 e LaLiga 0,0648, contra 0,1275 da referência
   (`data/gold/league_backtest_zones_*.json`). Tuning, `model_config` e `MODEL_VERSION` não mudaram.
@@ -77,15 +87,14 @@ Notas:
   faixa contra a referência (`data/gold/champions_tuning_report.json`, `season_level`). Em 2025/26, a faixa do
   playoff ficou pior que a referência (0,257 e 0,277 contra 0,247).
 - **R9 de PL e LaLiga**: a página das ligas carrega o ao vivo (`apps/web-ligas/index.html:59`, `league-live.js`), e
-  o gravador escreve para `PL` e `PD` (`scripts/update_live_scores.py:61-62` e `:1187`). Mas o agendamento do
-  `watch-live-scores.yml` só roda a Série A: sem `inputs`, a competição é `BSA` (`:79` e `:98`), e a janela
-  automática lê só o snapshot da Série A (`:80-90`). Entre 2026-12-13 e 2026-12-16, as execuções do workflow foram
-  todas `schedule`, nenhuma com PL ou PD (`gh api .../watch-live-scores.yml/runs`). A captura das ligas depende
-  de disparo manual.
+  o gravador escreve para `PL` e `PD`. Desde o PR #100 (merge `2dfe441`), o agendamento roda um job por liga: a
+  execução `51687673007` (2026-12-24) teve os jobs BSA, PL e PD com sucesso. O GitHub, porém, rodou só 28 execuções
+  agendadas entre 16 e 23/12, contra os horários a cada 15 min. O PR #103 (merge `551f7a3`) traz a migração 0013,
+  que faz o Supabase disparar PL e PD; ela ainda não foi aplicada (nenhum disparo desde 23/12). Amarelo até um jogo
+  das ligas ser capturado do início ao fim sem disparo manual.
 
 Os números de R4 e R5 são os do `validation.md` (seções do ADR-0010, ADR-0011 e ADR-0012). R8 vem do painel de
-2026-12-16. "A verificar" em R1 e R6 quer dizer que o Agente 00 não abriu o catálogo nem o registro por competição.
-Não é afirmação de falha. O Mundial de LoL fica fora desta régua (outro esporte, ADR-0013).
+2026-12-24 (6 competições `ok`). O Mundial de LoL fica fora desta régua (outro esporte, ADR-0013).
 
 ### 4. Ondas
 
