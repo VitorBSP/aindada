@@ -5864,3 +5864,28 @@ Pedido do Agente 00; confirmado pelo dono no chat, com a opção "disparo sem ca
 6. **Próximo responsável:** 06 (revisão); 00 (merge); dono (aplicar a migração); 07 (acompanhar os primeiros
    disparos das ligas).
 7. **Para o Agente 08:** nada a implementar.
+
+## Série B sem calendário: gravação por publicação e avaliação por jogo (ADR-0024 proposto, 2026-12-25)
+
+Decisão do dono no chat ("Construir sem calendário"), depois de a TheSportsDB (paga) e a Wikipédia (sem datas da fase de
+pontos, PR #105) não servirem.
+
+1. **O que mudou:**
+   - commit de documentação: `docs/decisions/ADR-0024-registro-serie-b-por-jogo.md` (proposto) e a emenda proposta ao
+     critério da Série B 2027 em `docs/methodology/validation.md`;
+   - commit de código em `src/brasileirao/prospective_run.py`: `serie_b_data_state`, `record_serie_b_publication` e
+     `serie_b_forecast_by_match`. O `record_serie_b_round` e a Série A não mudam;
+   - `tests/unit/test_prospective_serie_b_por_jogo.py`: 9 testes com o fixture sintético.
+2. **Evidência:** ruff e format limpos; mypy limpo em 117 arquivos; `pytest`: 1925 passed, 6 skipped, 1
+   deselected (`test_supabase_sync`, sem `httpx` local).
+3. **Premissas e limitações:**
+   - no manifesto da Série B, `round` passa a ser o estado dos dados (jogos encerrados mais 1), não a rodada do
+     campeonato;
+   - sem horário do pontapé, não há prova de que a gravação veio antes do início do jogo. A garantia que fica é que o
+     jogo estava sem placar nos dados da gravação;
+   - nada chama a gravação ainda: ligá-la ao publish continua com a pendência 3 do ADR-0018.
+4. **Próximo responsável:**
+   - o 00 aceita ou ajusta o ADR-0024 e atualiza R6 e R7 da Série B no ADR-0023;
+   - o 06 revisa a emenda do critério antes da primeira rodada;
+   - o 04 e o 07 ligam `record_serie_b_publication` ao publish quando o repositório privado existir.
+5. **Para o Agente 08:** nada.

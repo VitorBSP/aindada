@@ -13,7 +13,8 @@ Não está ligado ao `publish-site.yml` (pendência 3 do ADR-0018, aguarda o don
 
 Série B (ADR-0023, R6): `record_serie_b_round` grava só o modelo publicado (`serie-b-0.2.0+cmp-elo-ad-0.3.0`), sem
 sombra, com a `reference_date` do próprio snapshot (data dos dados). O calendário da rodada (primeiro dia e primeiro
-pontapé) vem de quem chama: o silver da Série B não traz rodada nem horário.
+pontapé) vem de quem chama: o silver da Série B não traz rodada nem horário. Sem calendário de fonte, a Série B usa
+`record_serie_b_publication` (ADR-0024): uma gravação por estado dos dados e avaliação por jogo.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import json
 import subprocess
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -32,13 +33,14 @@ import pandas as pd
 
 from brasileirao.competition_rules.season_rules import SeasonRules
 from brasileirao.config import PATHS
+from brasileirao.contracts import MatchStatus
 from brasileirao.data_pipeline.clubs import ClubRegistry
 from brasileirao.data_pipeline.team_shots import TeamShotData
 from brasileirao.exports.round_eligibility import RoundSchedule, round_schedules
 from brasileirao.pipeline import ModelConfig, build_snapshot
 from brasileirao.serie_b.forecast import build_forecast
 from brasileirao.serie_b.rules import SerieBRules
-from brasileirao.serie_b.schema import SerieBForecast
+from brasileirao.serie_b.schema import RemainingMatch, SerieBForecast
 from brasileirao.storage.prospective_archive import ArchivedSnapshot, ArchiveExistsError, ProspectiveArchive
 from brasileirao.storage.schema import DataInfo, PredictionSnapshot
 from brasileirao.validation.report import configuration_variants
@@ -309,3 +311,98 @@ def record_serie_b_round(
         code_commit=git_commit(),
         run_id=uuid.uuid4().hex,
     )
+
+
+# --- Série B sem calendário (ADR-0024): gravação por publicação, avaliação por jogo -----------------------------
+
+
+def serie_b_data_state(matches_data: pd.DataFrame, season: int) -> int:
+    """Estado dos dados da temporada: jogos encerrados mais 1. Vai no campo `round` do manifesto da Série B."""
+    season_matches = matches_data[matches_data["season"] == season]
+    return int((season_matches["status"].astype(str) == MatchStatus.FINISHED.value).sum()) + 1
+
+
+def record_serie_b_publication(
+    archive: ProspectiveArchive,
+    inputs: SerieBRoundInputs,
+    season: int,
+    n_simulations: int,
+    seed: int,
+) -> Path:
+    """Grava o snapshot publicado da Série B para o estado atual dos dados; devolve o caminho da gravação.
+
+    Recusa antes de simular quando o mesmo estado já foi gravado (os dados não mudaram) ou quando não há jogo
+    restante. Não precisa de calendário: a avaliação é por jogo (`serie_b_forecast_by_match`).
+    """
+    if inputs.rules.season != season:
+        raise ProspectiveRunError(f"regras da temporada {inputs.rules.season}, gravação de {season}")
+    state = serie_b_data_state(inputs.matches_data, season)
+    if state > int((inputs.matches_data["season"] == season).sum()):
+        raise ProspectiveRunError(f"Série B {season} sem jogo restante: não há o que prever")
+    existing = _existing(archive, season, state, SERIE_B)
+    if existing:
+        raise ArchiveExistsError(f"estado {state} da Série B {season} já gravado: {existing}")
+    forecast = build_forecast(
+        inputs.matches_data,
+        dict(inputs.sources),
+        inputs.rules,
+        inputs.registry,
+        inputs.model_config,
+        n_simulations,
+        seed,
+        dict(inputs.backtest_summary) if inputs.backtest_summary is not None else None,
+    )
+    if not forecast.remaining:
+        raise ProspectiveRunError(f"Série B {season} sem jogo restante: não há o que prever")
+    if forecast.observed_matches + 1 != state:
+        raise ProspectiveRunError(
+            f"estado {state} não confere com {forecast.observed_matches} jogos observados na previsão"
+        )
+    hashes = {name: _sha256_file(path) for name, path in (inputs.input_files or {}).items() if path.exists()}
+    effective = json.dumps(asdict(inputs.model_config), sort_keys=True, default=str).encode("utf-8")
+    hashes["effective_model_config"] = hashlib.sha256(effective).hexdigest()
+    return archive.record(
+        {SERIE_B_FILE: serie_b_forecast_bytes(forecast)},
+        competition=SERIE_B,
+        season=season,
+        round_number=state,
+        reference_date=date.fromisoformat(forecast.reference_date),
+        generated_at=datetime.fromisoformat(forecast.generated_at),
+        model_version=forecast.model_version,
+        data_version=forecast.data_version,
+        seed=seed,
+        model_role="published",
+        kind="official",
+        n_simulations=n_simulations,
+        input_hashes=hashes,
+        code_commit=git_commit(),
+        run_id=uuid.uuid4().hex,
+    )
+
+
+@dataclass(frozen=True)
+class SerieBMatchForecast:
+    """A previsão que vale para um jogo e a gravação de onde ela veio."""
+
+    match: RemainingMatch
+    recording: ArchivedSnapshot
+
+
+def serie_b_forecast_by_match(recordings: Sequence[ArchivedSnapshot]) -> dict[str, SerieBMatchForecast]:
+    """Por jogo, a última gravação em que ele ainda aparece sem placar (ADR-0024).
+
+    A última é a de maior `reference_date` e, no empate, a de maior `generated_at`. Só gravações oficiais e não
+    reconstruídas entram.
+    """
+    official = [
+        recording
+        for recording in recordings
+        if recording.manifest.kind == "official" and recording.reconstructed is False
+    ]
+    ordered = sorted(official, key=lambda recording: (recording.reference_date, recording.generated_at))
+    chosen: dict[str, SerieBMatchForecast] = {}
+    for recording in ordered:
+        forecast = SerieBForecast.model_validate_json(recording.read(SERIE_B_FILE))
+        for match in forecast.remaining:
+            chosen[match.match_id] = SerieBMatchForecast(match, recording)
+    return chosen
