@@ -1800,7 +1800,7 @@ rodada.
 
 **Alteração proposta pelo ADR-0024 (2026-12-25), antes de qualquer previsão de 2027.** Sem calendário da Série B, a
 unidade passa a ser a publicação. Cada jogo é avaliado pela última gravação em que ainda estava sem placar, com
-detector de atraso e sensibilidade de 24 h. As fases passam a ser faixas de jogos observados ([0,120), [120,250) e
+gravação recuada de 96 h e detector de persistência. As fases passam a ser faixas de jogos observados ([0,120), [120,250) e
 [250,370)), e o bootstrap usa blocos de semana. Enquanto o ADR-0024 não for aceito, vale o texto abaixo.
 
 **Unidade e elegibilidade.** As mesmas da Série A 2027 (seção "Critério de avaliação prospectiva de 2027"):

@@ -70,30 +70,33 @@ nesse caso (parecer do 06):
   posterior;
 - os parâmetros globais da liga (`base` e `home_effect`) se movem com todo jogo lançado (`ratings/history.py:142-143`).
 
-**Detector de atraso, pré-registrado.** Sem data de jogo, o detector procura o caso que de fato vaza: outro jogo de um
-dos dois clubes entrou na fonte enquanto o jogo X ainda estava sem placar. O jogo X é marcado `possivelmente_atrasado`
-quando existe um jogo Y tal que:
+**Proteções pré-registradas, com o mesmo limiar T = 96 h.** O valor de T vem da duração típica de uma rodada da Série B,
+de sexta a terça. Essa duração é inferida, não medida; o dono ou o Agente 00 pode ajustar T antes da primeira
+gravação.
 
-1. Y tem o mandante ou o visitante de X;
-2. Y e X aparecem juntos em `remaining` em alguma gravação anterior;
-3. na gravação que avalia X, Y já tem placar.
+1. **Gravação recuada (sensibilidade principal).** Cada jogo também é avaliado pela última gravação feita pelo menos T
+   antes da que o avalia, entre as gravações em que ele ainda estava em `remaining`. Se a gravação que avalia o jogo
+   saiu menos de T depois do pontapé, a recuada é anterior ao pontapé, o que fecha os dois canais de vazamento. A
+   recuada sabe menos, então o viés vai contra o modelo: a proteção é conservadora. Jogo sem gravação recuada fica fora
+   só desta sensibilidade.
+2. **Detector de persistência (atrasos de T ou mais).** O jogo X é marcado `possivelmente_atrasado` quando o mandante ou
+   o visitante tem `played` abaixo da moda de `played` da liga em **todas** as gravações das T horas anteriores à
+   gravação que o avalia. Com empate na moda, vale o maior valor, o que marca mais jogos. Uma rodada parcial não
+   dispara o detector, porque dura menos que T. Um jogo adiado dispara, e isso é conservador. A sensibilidade exclui os
+   jogos marcados.
 
-Nesse caso, a previsão de X pode usar um jogo do mesmo clube que talvez tenha acontecido depois de X. Jogos de outros
-clubes da mesma rodada não marcam X. O canal que sobra, os parâmetros globais da liga, fica declarado acima e não é
-detectado.
+**Regra de inconclusiva:**
 
-**Análise principal e sensibilidade:**
+- a temporada é **inconclusiva** se o sinal da diferença de log loss 1X2 entre o publicado e a taxa base mudar em
+  qualquer uma das duas sensibilidades;
+- também é inconclusiva se mais de 15% dos jogos avaliados forem marcados pelo detector, porque aí a garantia temporal
+  fica fraca demais para sustentar o R4.
 
-- a análise principal usa todos os jogos elegíveis;
-- a sensibilidade principal exclui os jogos `possivelmente_atrasado`. Se o sinal da diferença de log loss 1X2 entre o
-  publicado e a taxa base mudar, a temporada é **inconclusiva**;
-- a sensibilidade secundária avalia cada jogo pela última gravação feita pelo menos 24 h antes da que o avalia, com a
-  mesma regra de sinal;
-- o relatório publica a contagem de jogos marcados e, por jogo, quantas gravações ele atravessou em `remaining`.
+**Ponto cego declarado.** Um atraso de T ou mais com a matriz inteira parada: nenhum jogo do clube entra, então o canal
+dos ratings do clube não existe, mas o dos parâmetros globais também não é detectado.
 
-O detector também marca jogos adiados de verdade, porque o clube joga Y antes de X. Isso deixa a sensibilidade
-conservadora, não otimista. Se mais de 30% dos jogos avaliados forem marcados, a avaliação da temporada é
-**inconclusiva**: a garantia temporal fica fraca demais para sustentar o R4.
+O relatório publica a contagem de jogos marcados, a de jogos sem gravação recuada e, por jogo, quantas gravações ele
+atravessou em `remaining`.
 
 ### 4. Métricas de temporada sem rodada
 
@@ -104,9 +107,9 @@ As fases são **intervalos** de `observed_matches`, com 10 jogos por rodada nomi
 - fase 2: em [120, 250);
 - fase 3: em [250, 370).
 
-Dentro de cada fase, para cada faixa de 10 jogos observados, entra a última gravação da faixa. Uma faixa sem nenhuma
-gravação, por falha de ingestão ou de publicação, fica fora da média da fase e é listada no relatório. Isso imita uma gravação
-por rodada. A cobertura da faixa de 90% dos pontos finais e o log loss da posição final da fase são as médias dessas
+Dentro de cada fase, para cada faixa de 10 jogos observados, entra a última gravação da faixa. Isso imita uma gravação
+por rodada. Uma faixa sem nenhuma gravação, por falha de ingestão ou de publicação, fica fora da média da fase e é
+listada no relatório. A cobertura da faixa de 90% dos pontos finais e o log loss da posição final da fase são as médias dessas
 gravações.
 
 Com uma temporada e 20 clubes por gravação, o R5 da Série B é **indicativo**. Com calibração perfeita, a chance de um
@@ -149,8 +152,8 @@ mudança.
   - jogo que nunca aparece em `remaining`;
   - jogo atravessando várias gravações;
   - placar revertido;
-  - o detector do atraso, com Y do mesmo clube e Y de outro clube da rodada;
-  - a sensibilidade de 24 h.
+  - a gravação recuada de T;
+  - o detector de persistência, com rodada parcial (não marca) e jogo adiado (marca).
 - **Gravação na publicação (07):** depende da mesma pendência 3 do ADR-0018 que a Série A: repositório privado,
   token e passo no `publish-site.yml`. Este ADR não a resolve.
 - **Régua:**
@@ -173,7 +176,7 @@ mudança.
 ## Decisões pendentes do dono
 
 1. Aceitar a unidade por publicação. Recomendação: aceitar. Consequência: a Série B 2027 pode ser avaliada sem
-   custo; o preço é uma garantia temporal mais fraca que a da Série A, medida pelo detector de
-   atraso e com regra de inconclusiva.
+   custo; o preço é uma garantia temporal mais fraca que a da Série A, coberta pela gravação
+   recuada e pelo detector de persistência, com regra de inconclusiva.
 2. Encomendar o gravador por publicação (02) e a elegibilidade (04) depois da revisão do 06. Recomendação: sim, antes
    da primeira rodada de 2027.
