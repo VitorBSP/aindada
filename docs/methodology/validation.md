@@ -2067,3 +2067,29 @@ Notebook: `notebooks/hipoteses/H013c_sombra_sog_ligas.ipynb`. Código em `h013c_
   - A limitação vem da fonte de placares fixada, não do SOG: a cobertura de SOG foi de 100%.
   - Uma remedição com mais jogos depende de uma fonte de placares de 2026-27 mais completa, com novo pré-registro
     ou emenda. Decisão do dono.
+
+### H013c, emenda 1: placares do football-data.org — PRÉ-REGISTRO DA EMENDA (2026-12-25)
+
+**Gravada antes de acessar a fonte nova.** O resultado acima continua registrado como está. Motivo: o openfootball
+fixado só tinha placar até a rodada 6 (PL) e a 7 (LaLiga), e a medição ficou sem poder (largura do IC de 97,5% de
+0,0373 e 0,0199). Pedido do dono no chat de Modelagem ("Remedir com emenda").
+
+- **Muda só a fonte dos placares de 2026-27:** football-data.org v4, a mesma da produção das ligas.
+  - Coleta pelo código de produção, sem alteração: `fetch_football_data`, `parse_football_data` e `current_records`,
+    competições `PL` e `PD`, temporada 2026.
+  - Termos conforme o catálogo, conferidos em 2026-10-29 por outra sessão; não relidos aqui.
+  - Entram só jogos `finished` com data até o **mesmo corte, 2026-12-07**.
+  - O SHA-256 do JSON baixado é gravado no resultado.
+- **Fica igual ao pré-registro `1a94a72`:**
+  - modelos congelados (PL B, LaLiga A, meias-vidas 3 e 8);
+  - SOG do acervo, conferido pelo SHA-256;
+  - walk-forward com o estado da véspera;
+  - métricas, IC de 95% e de 97,5% (Bonferroni), semente e reamostragens;
+  - critério confirma, inconclusiva ou contraria pelo 1X2;
+  - cobertura mínima de 90% e as sanidades S1 e S2.
+- **Conferência (só relatada):** jogo a jogo, os placares do football-data.org contra os do openfootball fixado e
+  contra a ESPN, nos jogos em comum. Uma divergência é contada e relatada; não muda a regra.
+- **Transparência:**
+  - os jogos das rodadas 1 a 6 (PL) e 1 a 7 (LaLiga) já foram vistos na medição anterior e voltam a entrar;
+  - o resultado desta emenda passa a ser a leitura principal da H013c, e o anterior fica como registro;
+  - se o football-data.org não puder ser acessado nesta sessão, não há resultado da emenda e nada muda.
