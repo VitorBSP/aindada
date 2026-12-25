@@ -2026,3 +2026,38 @@ resultado. O código vai para `notebooks/hipoteses/h013c_sombra_sog_ligas.py`, c
 ### Governança
 - B1: só agregados, sem ID nem nome de clube ou jogo nas saídas.
 - O bruto da ESPN fica no cache local, fora do Git.
+
+## H013c: resultado contra o pré-registro (2026-12-25) — inconclusiva nas duas ligas
+
+Notebook: `notebooks/hipoteses/H013c_sombra_sog_ligas.ipynb`. Código em `h013c_sombra_sog_ligas.py` e agregados em
+`h013c_resultados.json`. A execução seguiu o pré-registro acima sem mudanças. `src/` e o modelo publicado não mudam.
+
+- **Sanidades:**
+  - S1, reprodução da H013b (referência e variante, teste 2023–2025): diferença 0,0 nas duas ligas;
+  - S2, leituras posteriores (20 datas de 2026-27): diferença 0,0 nas duas ligas.
+- **Placares de 2026-27 (limite da fonte fixada):** os arquivos do openfootball nos commits do pré-registro só trazem
+  placar até a rodada 6 da Premier League (até 2026-10-12) e a rodada 7 da LaLiga (até 2026-09-20). Pela regra
+  pré-registrada, os jogos seguintes até o corte ficaram fora, sem placar imputado.
+
+  | Liga | Jogos até o corte | Com placar (avaliados) | Fora sem placar | SOG utilizável | Placar openfootball × ESPN divergente |
+  |---|---|---|---|---|---|
+  | Premier League | 140 | 60 | 80 | 60 (100%) | 0 |
+  | LaLiga | 150 | 69 | 81 | 69 (100%) | 0 |
+
+- **Antes × depois** (log loss na temporada 2026-27, jogos avaliados):
+
+  | Liga | Referência 1X2 / placar | Sombra 1X2 / placar | Δ 1X2 [IC 97,5%] | Δ placar [IC 97,5%] |
+  |---|---|---|---|---|
+  | Premier League (B) | 1,0341 / 3,0713 | 1,0436 / 3,0753 | +0,0095 [−0,0094; +0,0279] | +0,0040 [−0,0296; +0,0358] |
+  | LaLiga (A) | 0,9545 / 2,9980 | 0,9474 / 2,9770 | −0,0072 [−0,0172; +0,0027] | −0,0209 [−0,0420; −0,0002] |
+
+- **Clean sheet:** nenhum IC de 97,5% exclui 0. A calibração por faixa está no notebook (só relatada).
+- **Veredito, pelo critério do 1X2:** **inconclusiva** nas duas ligas, porque o IC de 97,5% cruza 0.
+  - Na Premier League, a sombra fica pior em média (+0,0095).
+  - Na LaLiga, fica melhor (−0,0072 no 1X2). O placar exato tem IC inteiro abaixo de 0, mas só relatado; não decide.
+- **Leitura:**
+  - Com 60 e 69 jogos, a amostra é pequena demais para separar diferenças da ordem do ganho da H013b (cerca de 0,004
+    no 1X2).
+  - A limitação vem da fonte de placares fixada, não do SOG: a cobertura de SOG foi de 100%.
+  - Uma remedição com mais jogos depende de uma fonte de placares de 2026-27 mais completa, com novo pré-registro
+    ou emenda. Decisão do dono.
