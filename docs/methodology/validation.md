@@ -1834,16 +1834,6 @@ números e o hash dos dados nesta seção. Nada de 2027 entra na referência.
 - R5: os limiares do ADR-0023 (0,87 e 0,83) aplicados à cobertura de cada fase.
 - Troca de modelo para 2028 só por ADR, com backtest e este registro (ADR-0018, item 2).
 
-**Emenda proposta (2026-12-25; [ADR-0024](../decisions/ADR-0024-registro-serie-b-por-jogo.md), aguarda o 00 e o 06).**
-Feita antes de qualquer previsão de 2027. Sem calendário de fonte para a Série B, a unidade passa a ser o jogo:
-- **Gravação:** uma gravação por publicação que muda os dados. No manifesto, `round` é o número de jogos encerrados
-  mais 1.
-- **Avaliação:** cada jogo usa a última gravação em que ainda aparece sem placar (`remaining`).
-- **Cobertura:** a avaliação é inconclusiva se mais de 10% dos jogos encerrados ficarem sem gravação que os preveja.
-- **Temporada:** as métricas de temporada usam a gravação de estado 1, feita antes de qualquer jogo encerrado.
-
-O resto desta seção não muda.
-
 ## H014: incerteza da simulação da LaLiga com mais simulações e checkpoints (ADR-0023, Onda 1, R5) — PRÉ-REGISTRO (2026-12-23)
 
 **Pré-registro, gravado antes de qualquer execução.** Este commit não traz código nem resultado.
