@@ -5864,3 +5864,25 @@ Pedido do Agente 00; confirmado pelo dono no chat, com a opção "disparo sem ca
 6. **Próximo responsável:** 06 (revisão); 00 (merge); dono (aplicar a migração); 07 (acompanhar os primeiros
    disparos das ligas).
 7. **Para o Agente 08:** nada a implementar.
+
+## Sondagem do calendário da Série B na Wikipédia (ADR-0023, R6 e R7, 2026-12-25)
+
+Pedido do Agente 00, confirmado pelo dono no chat (inclusive o disparo no Actions). Complementa o PR #102.
+
+1. **O que mudou:**
+   - `src/brasileirao/serie_b/sonda_calendario.py` (novo): reaproveita `_template_body`, `_parameters`,
+     `BOX_START_PATTERN` e `HEADING_PATTERN` do `serie_b.virada`, sem mudá-los;
+   - workflow manual `serie-b-sonda-calendario.yml`, com cópia em `infrastructure/github-workflows/`. Ele roda também em
+     `pull_request`, só quando a própria sondagem muda: é o único jeito de rodar antes de o arquivo estar na main;
+   - `tests/unit/test_sonda_calendario.py`: 8 testes com wikitext sintético.
+2. **Evidência:**
+   - ruff limpo; mypy limpo em 118 arquivos;
+   - `pytest`: 1928 passed, 6 skipped, 1 deselected (`test_supabase_sync`, sem `httpx` local).
+   - O resultado da sondagem (oldid, contagens e run id) vai para `docs/data-sources/catalog.md` no PR #102.
+3. **Premissas e limitações:**
+   - só agregados no log: contagens e até 3 trechos de wikitext; nada é gravado no repositório e não há artefato;
+   - a sondagem conta caixas `futebol caixa`/`football box` e linhas com data ou horário. Se a página usar outro formato,
+     as contagens de linha e a lista de predefinições mostram qual é.
+4. **Próximo responsável:** o 00 decide sobre a fonte com o resultado no catálogo; o 01 implementa o coletor se a
+   Wikipédia servir.
+5. **Para o Agente 08:** nada.
