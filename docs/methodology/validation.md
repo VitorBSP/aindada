@@ -1943,3 +1943,122 @@ Notebook: `notebooks/hipoteses/H014_incerteza_laliga.ipynb`. Código em `h014_in
     Agente 00.
 - **Não repetir:** reescolher a força latente da LaLiga com 3 temporadas de validação. A diferença entre as variantes
   mais simples fica abaixo do ruído entre sementes.
+
+## H013c: sombra do SOG nas ligas em 2026-27 (card cerebro-operacao#208) — PRÉ-REGISTRO (2026-12-25)
+
+**Pré-registro, gravado antes de coletar ou rodar qualquer coisa de 2026-27.** Este commit não traz código nem
+resultado. O código vai para `notebooks/hipoteses/h013c_sombra_sog_ligas.py`, com notebook
+`H013c_sombra_sog_ligas.ipynb` e agregados em `h013c_resultados.json`. `src/` e o modelo publicado não mudam.
+
+- **Decisão do dono:**
+  - a H013b deu Premier League `APROVADA` (variante B, IC colado em 0) e LaLiga `PRECISA_REFINO`;
+  - o dono decidiu não adotar agora e medir em sombra na temporada 2026-27, que nenhum teste viu, sem refazer o
+    backtest.
+- **Hipótese:** na temporada 2026-27, o modelo de gols com SOG (meias-vidas 3 e 8) tem log loss 1X2 menor que a
+  produção das ligas.
+
+### Modelos (congelados, sem novo ajuste)
+- **Referência:** a produção das ligas, `elo_attack_defense` com os parâmetros de `league_model_config_<liga>.json`. A
+  janela de treino e a dispersão são as de produção, como na H013b.
+- **Premier League:** variante **B** da H013b, com o SOG do time e preenchimento pela soma de atletas
+  (`elo_attack_defense_sog`).
+- **LaLiga:** variante **A** da H013b, com o SOG pela soma de atletas.
+- Meias-vidas 3 (feito) e 8 (sofrido), sem reinício entre temporadas. Variável nula imputada pela média do treino,
+  como na H013b e no ADR-0022.
+- Código: as mesmas funções da H013b (`h013b_sog_ligas.py`), sem mudar parâmetros.
+
+### Dados
+- **Placares até 2025-26:** openfootball fixado em `data/reference/league_source_pins.json` (commit e SHA-256), como na
+  H013b.
+- **Placares de 2026-27:** openfootball (CC0, a mesma fonte do histórico das ligas), fixado nos commits que existiam
+  antes deste pré-registro:
+  - Premier League: `openfootball/england@6e4993ec11ef5f5951ad0d6406f2c98eafa57c34` (2026-12-11),
+    `2026-27/1-premierleague.txt`;
+  - LaLiga: `openfootball/espana@2a585f770010c88d2bd9875f7ab9ecbcf8a9d5dd` (2026-12-10), `2026-27/1-liga.txt`.
+
+  O SHA-256 de cada arquivo é gravado no resultado. Jogo sem placar no arquivo fica fora (nunca 0 x 0) e é contado.
+- **Leituras de SOG:** `summary` da ESPN do acervo privado `duckai-aindada-acervo`, `espn_summary_ligas/v1`
+  (capturas de 2026-12-14). Antes do uso, cada arquivo é conferido contra o SHA-256 do manifesto.
+  - Se faltar o `summary` de algum jogo de 2026-27 até a data de corte, ele é coletado com o coletor do #90
+    (`brasileirao.data_pipeline.espn_shots`, sem alteração).
+  - Regra de rede: uma tentativa por host; falha passageira, no máximo uma repetição.
+  - Uso interno de pesquisa, sem redistribuição; termos da ESPN `[não lido]`.
+- **Data de corte:** **2026-12-07** nas duas ligas. Entram todos os jogos de 2026-27 com data até o corte e placar no
+  arquivo fixado.
+- **Cobertura relatada:**
+  - jogos até o corte;
+  - jogos com placar;
+  - jogos com SOG utilizável (os dois lados lidos na variante da liga);
+  - jogos inaptos, sem leitura ou com leitura contraditória;
+  - divergências de placar entre openfootball e ESPN (só relatadas).
+
+### Previsão
+- Walk-forward da temporada 2026: o modelo é treinado só com temporadas anteriores (janela de produção) e as variáveis
+  de cada jogo usam o estado da véspera (Elo e ataque/defesa pré-jogo e SOG com decaimento até a data anterior, em lote
+  por data).
+- Não há reajuste dentro da temporada. Nenhuma informação do dia do jogo ou posterior entra.
+
+### Métricas e critério (por liga)
+- **Log loss 1X2 e de placar exato:** diferença pareada (sombra − referência) nos mesmos jogos, com IC por reamostragem
+  (2.000 reamostragens, semente 2027).
+- **Bonferroni para 2 ligas:** o IC de decisão é o de **97,5%** (percentis 1,25 e 98,75), como no apêndice do #87. O IC
+  de 95% também é relatado.
+- **Calibração, só relatada:**
+  - 1X2 por faixa de probabilidade prevista (10 faixas de 0,1), com a frequência observada;
+  - clean sheet por mando, por faixa, contra a observada;
+  - log loss de clean sheet pareado.
+- **Critério** (só o 1X2 decide):
+  - **confirma** se a diferença média for negativa e o IC de 97,5% ficar inteiro abaixo de 0;
+  - **contraria** se a diferença média for positiva e o IC de 97,5% ficar inteiro acima de 0;
+  - **inconclusiva** se o IC de 97,5% cruzar 0.
+- **Dados:** se a cobertura de SOG utilizável ficar abaixo de 90% dos jogos avaliados de uma liga, o resultado dela é
+  relatado como **inconclusivo por dados**, sem confirmar nem contrariar.
+- **Uso:** a sombra informa a decisão do dono sobre adotar o SOG nas ligas na temporada 2027-28 (ADR-0018). Ela não
+  muda nada publicado em 2026-27.
+
+### Sanidades (exigidas antes do resultado)
+1. **Reprodução:** com os dados até 2025-26, o código reproduz a H013b (`h013b_resultados.json`): log loss 1X2 do
+   teste 2023–2025 da referência (0,98211 na PL e 0,96830 na LaLiga) e da variante de cada liga. A diferença tem de ser
+   0,0 (tolerância de 1e-12, por arredondamento de ponto flutuante). Sem isso, não há resultado.
+2. **Leituras posteriores:** apagar as leituras de SOG de jogos com data ≥ D não muda as variáveis de SOG dos jogos até
+   D, em 20 datas de 2026-27 sorteadas com a semente 2027. A diferença tem de ser 0,0.
+
+### Governança
+- B1: só agregados, sem ID nem nome de clube ou jogo nas saídas.
+- O bruto da ESPN fica no cache local, fora do Git.
+
+## H013c: resultado contra o pré-registro (2026-12-25) — inconclusiva nas duas ligas
+
+Notebook: `notebooks/hipoteses/H013c_sombra_sog_ligas.ipynb`. Código em `h013c_sombra_sog_ligas.py` e agregados em
+`h013c_resultados.json`. A execução seguiu o pré-registro acima sem mudanças. `src/` e o modelo publicado não mudam.
+
+- **Sanidades:**
+  - S1, reprodução da H013b (referência e variante, teste 2023–2025): diferença 0,0 nas duas ligas;
+  - S2, leituras posteriores (20 datas de 2026-27): diferença 0,0 nas duas ligas.
+- **Placares de 2026-27 (limite da fonte fixada):** os arquivos do openfootball nos commits do pré-registro só trazem
+  placar até a rodada 6 da Premier League (até 2026-10-12) e a rodada 7 da LaLiga (até 2026-09-20). Pela regra
+  pré-registrada, os jogos seguintes até o corte ficaram fora, sem placar imputado.
+
+  | Liga | Jogos até o corte | Com placar (avaliados) | Fora sem placar | SOG utilizável | Placar openfootball × ESPN divergente |
+  |---|---|---|---|---|---|
+  | Premier League | 140 | 60 | 80 | 60 (100%) | 0 |
+  | LaLiga | 150 | 69 | 81 | 69 (100%) | 0 |
+
+- **Antes × depois** (log loss na temporada 2026-27, jogos avaliados):
+
+  | Liga | Referência 1X2 / placar | Sombra 1X2 / placar | Δ 1X2 [IC 97,5%] | Δ placar [IC 97,5%] |
+  |---|---|---|---|---|
+  | Premier League (B) | 1,0341 / 3,0713 | 1,0436 / 3,0753 | +0,0095 [−0,0094; +0,0279] | +0,0040 [−0,0296; +0,0358] |
+  | LaLiga (A) | 0,9545 / 2,9980 | 0,9474 / 2,9770 | −0,0072 [−0,0172; +0,0027] | −0,0209 [−0,0420; −0,0002] |
+
+- **Clean sheet:** nenhum IC de 97,5% exclui 0. A calibração por faixa está no notebook (só relatada).
+- **Veredito, pelo critério do 1X2:** **inconclusiva** nas duas ligas, porque o IC de 97,5% cruza 0.
+  - Na Premier League, a sombra fica pior em média (+0,0095).
+  - Na LaLiga, fica melhor (−0,0072 no 1X2). O placar exato tem IC inteiro abaixo de 0, mas só relatado; não decide.
+- **Leitura:**
+  - **Falta de poder, não ausência de efeito.** A largura do IC de 97,5% do Δ 1X2 é de 0,0373 na PL e de 0,0199 na
+    LaLiga, várias vezes o ganho da H013b (cerca de 0,004 no 1X2). Com 60 e 69 jogos, um efeito desse tamanho não
+    poderia ser detectado; o resultado não mostra que o SOG não ajuda.
+  - A limitação vem da fonte de placares fixada, não do SOG: a cobertura de SOG foi de 100%.
+  - Uma remedição com mais jogos depende de uma fonte de placares de 2026-27 mais completa, com novo pré-registro
+    ou emenda. Decisão do dono.

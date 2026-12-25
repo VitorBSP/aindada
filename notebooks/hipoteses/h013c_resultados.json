@@ -1,0 +1,564 @@
+{
+ "premier-league": {
+  "liga": "premier-league",
+  "variante": "B_time",
+  "corte": "2026-12-07",
+  "openfootball_2026": {
+   "commit": "6e4993ec11ef5f5951ad0d6406f2c98eafa57c34",
+   "arquivo": "england/2026-27/1-premierleague.txt",
+   "sha256": "4ac909b3d483b71345a06e7649744b2d9a2b3ab68cbdad1866d12372fbebc03a",
+   "jogos_ate_o_corte": 140,
+   "com_placar": 60,
+   "sem_placar_fora": 80
+  },
+  "cobertura": {
+   "jogos_avaliados": 60,
+   "summary_2026_no_acervo": 149,
+   "summary_2026_casados_com_placar": 60,
+   "com_sog_utilizavel": 60,
+   "inaptos": 0,
+   "fracao_utilizavel": 1.0,
+   "placar_openfootball_x_espn_divergente": 0
+  },
+  "sanidades": {
+   "S1_reproducao_h013b": {
+    "referencia": 0.0,
+    "variante": 0.0
+   },
+   "S2_leituras_posteriores": 0.0
+  },
+  "referencia": {
+   "n": 60.0,
+   "log_loss_1x2": 1.0341208442667256,
+   "log_loss_score": 3.0713420375655445,
+   "cs_home_brier": 0.18651448428047415,
+   "cs_home_log_loss": 0.5590940237473667,
+   "cs_home_predicted": 0.28835188068002765,
+   "cs_home_observed": 0.25,
+   "cs_home_ece": 0.048090290916084535,
+   "xg_home_mean": 1.4930040375419091,
+   "goals_home_mean": 1.6166666666666667,
+   "xg_home_rmse": 1.3638336337284982,
+   "xg_home_deviance": 1.3936100379699607,
+   "cs_away_brier": 0.19202578514109508,
+   "cs_away_log_loss": 0.5661667084259177,
+   "cs_away_predicted": 0.23211956748173146,
+   "cs_away_observed": 0.2833333333333333,
+   "cs_away_ece": 0.05684990739468866,
+   "xg_away_mean": 1.2670981047882324,
+   "goals_away_mean": 1.3333333333333333,
+   "xg_away_rmse": 1.0956879983620706,
+   "xg_away_deviance": 1.0652749276680151
+  },
+  "sombra": {
+   "n": 60.0,
+   "log_loss_1x2": 1.043568491587486,
+   "log_loss_score": 3.0753280153656726,
+   "cs_home_brier": 0.18809938879299662,
+   "cs_home_log_loss": 0.563167603967839,
+   "cs_home_predicted": 0.2930838397212011,
+   "cs_home_observed": 0.25,
+   "cs_home_ece": 0.06911615325078864,
+   "xg_home_mean": 1.4889050202349814,
+   "goals_home_mean": 1.6166666666666667,
+   "xg_home_rmse": 1.368420709379729,
+   "xg_home_deviance": 1.3941564871716607,
+   "cs_away_brier": 0.1899531635709874,
+   "cs_away_log_loss": 0.5624240940745937,
+   "cs_away_predicted": 0.23298417053947096,
+   "cs_away_observed": 0.2833333333333333,
+   "cs_away_ece": 0.05245585819863758,
+   "xg_away_mean": 1.2541533391647601,
+   "goals_away_mean": 1.3333333333333333,
+   "xg_away_rmse": 1.0988522585419127,
+   "xg_away_deviance": 1.0713680695892314
+  },
+  "pareado": {
+   "n": 60.0,
+   "1x2_mean": 0.009447647320760344,
+   "1x2_ci95_low": -0.00734797098461625,
+   "1x2_ci95_high": 0.02643735655525846,
+   "1x2_ci975_low": -0.009419604594524589,
+   "1x2_ci975_high": 0.027905013797962792,
+   "score_mean": 0.0039859778001278675,
+   "score_ci95_low": -0.02568868519582116,
+   "score_ci95_high": 0.03243054230748035,
+   "score_ci975_low": -0.029583086946897492,
+   "score_ci975_high": 0.03578815424636849,
+   "cs_home_mean": 0.004073580220472416,
+   "cs_home_ci95_low": -0.008122018590134223,
+   "cs_home_ci95_high": 0.016222447875956638,
+   "cs_home_ci975_low": -0.010247056080238398,
+   "cs_home_ci975_high": 0.01753156361293915,
+   "cs_away_mean": -0.0037426143513239344,
+   "cs_away_ci95_low": -0.019736502227513816,
+   "cs_away_ci95_high": 0.010143302863282208,
+   "cs_away_ci975_low": -0.021552405290184498,
+   "cs_away_ci975_high": 0.011898300887077022
+  },
+  "calibracao": {
+   "referencia": {
+    "1x2": [
+     {
+      "faixa": "0.0-0.1",
+      "n": 2.0,
+      "prevista": 0.08382566884954204,
+      "observada": 0.0
+     },
+     {
+      "faixa": "0.1-0.2",
+      "n": 12.0,
+      "prevista": 0.16600190727453784,
+      "observada": 0.08333333333333333
+     },
+     {
+      "faixa": "0.2-0.3",
+      "n": 80.0,
+      "prevista": 0.2524776911269596,
+      "observada": 0.325
+     },
+     {
+      "faixa": "0.3-0.4",
+      "n": 37.0,
+      "prevista": 0.34585766443999605,
+      "observada": 0.2702702702702703
+     },
+     {
+      "faixa": "0.4-0.5",
+      "n": 27.0,
+      "prevista": 0.44123249741093207,
+      "observada": 0.4074074074074074
+     },
+     {
+      "faixa": "0.5-0.6",
+      "n": 16.0,
+      "prevista": 0.5516595897375813,
+      "observada": 0.375
+     },
+     {
+      "faixa": "0.6-0.7",
+      "n": 3.0,
+      "prevista": 0.6281651190266012,
+      "observada": 1.0
+     },
+     {
+      "faixa": "0.7-0.8",
+      "n": 3.0,
+      "prevista": 0.7403502258645229,
+      "observada": 1.0
+     }
+    ],
+    "clean_sheet": [
+     {
+      "faixa": "0.0-0.1",
+      "n": 2.0,
+      "prevista": 0.0845421231463021,
+      "observada": 0.0
+     },
+     {
+      "faixa": "0.1-0.2",
+      "n": 27.0,
+      "prevista": 0.16453129932625185,
+      "observada": 0.18518518518518517
+     },
+     {
+      "faixa": "0.2-0.3",
+      "n": 57.0,
+      "prevista": 0.2509596733796516,
+      "observada": 0.2631578947368421
+     },
+     {
+      "faixa": "0.3-0.4",
+      "n": 29.0,
+      "prevista": 0.3431976719608501,
+      "observada": 0.3103448275862069
+     },
+     {
+      "faixa": "0.4-0.5",
+      "n": 5.0,
+      "prevista": 0.4718847384198702,
+      "observada": 0.6
+     }
+    ]
+   },
+   "sombra": {
+    "1x2": [
+     {
+      "faixa": "0.0-0.1",
+      "n": 2.0,
+      "prevista": 0.06911820317464015,
+      "observada": 0.0
+     },
+     {
+      "faixa": "0.1-0.2",
+      "n": 16.0,
+      "prevista": 0.16610530320384725,
+      "observada": 0.0625
+     },
+     {
+      "faixa": "0.2-0.3",
+      "n": 76.0,
+      "prevista": 0.25458695492534966,
+      "observada": 0.32894736842105265
+     },
+     {
+      "faixa": "0.3-0.4",
+      "n": 40.0,
+      "prevista": 0.3494066237552438,
+      "observada": 0.35
+     },
+     {
+      "faixa": "0.4-0.5",
+      "n": 22.0,
+      "prevista": 0.43591009539730047,
+      "observada": 0.2727272727272727
+     },
+     {
+      "faixa": "0.5-0.6",
+      "n": 17.0,
+      "prevista": 0.5566433035599954,
+      "observada": 0.47058823529411764
+     },
+     {
+      "faixa": "0.6-0.7",
+      "n": 5.0,
+      "prevista": 0.6531354919235548,
+      "observada": 0.8
+     },
+     {
+      "faixa": "0.7-0.8",
+      "n": 1.0,
+      "prevista": 0.7236183509376306,
+      "observada": 1.0
+     },
+     {
+      "faixa": "0.8-0.9",
+      "n": 1.0,
+      "prevista": 0.8369511480369076,
+      "observada": 1.0
+     }
+    ],
+    "clean_sheet": [
+     {
+      "faixa": "0.0-0.1",
+      "n": 1.0,
+      "prevista": 0.06320086214325522,
+      "observada": 0.0
+     },
+     {
+      "faixa": "0.1-0.2",
+      "n": 26.0,
+      "prevista": 0.15574226559394264,
+      "observada": 0.15384615384615385
+     },
+     {
+      "faixa": "0.2-0.3",
+      "n": 54.0,
+      "prevista": 0.2445534103514655,
+      "observada": 0.25925925925925924
+     },
+     {
+      "faixa": "0.3-0.4",
+      "n": 31.0,
+      "prevista": 0.33780239217963093,
+      "observada": 0.3548387096774194
+     },
+     {
+      "faixa": "0.4-0.5",
+      "n": 7.0,
+      "prevista": 0.4530495749274054,
+      "observada": 0.2857142857142857
+     },
+     {
+      "faixa": "0.6-0.7",
+      "n": 1.0,
+      "prevista": 0.60247550701502,
+      "observada": 1.0
+     }
+    ]
+   }
+  },
+  "veredito": "inconclusiva"
+ },
+ "la-liga": {
+  "liga": "la-liga",
+  "variante": "A_atletas",
+  "corte": "2026-12-07",
+  "openfootball_2026": {
+   "commit": "2a585f770010c88d2bd9875f7ab9ecbcf8a9d5dd",
+   "arquivo": "espana/2026-27/1-liga.txt",
+   "sha256": "1ab49c2553bc7919916495160a49af226ce55e44bf81f93161d60632242374ce",
+   "jogos_ate_o_corte": 150,
+   "com_placar": 69,
+   "sem_placar_fora": 81
+  },
+  "cobertura": {
+   "jogos_avaliados": 69,
+   "summary_2026_no_acervo": 161,
+   "summary_2026_casados_com_placar": 69,
+   "com_sog_utilizavel": 69,
+   "inaptos": 0,
+   "fracao_utilizavel": 1.0,
+   "placar_openfootball_x_espn_divergente": 0
+  },
+  "sanidades": {
+   "S1_reproducao_h013b": {
+    "referencia": 0.0,
+    "variante": 0.0
+   },
+   "S2_leituras_posteriores": 0.0
+  },
+  "referencia": {
+   "n": 69.0,
+   "log_loss_1x2": 0.9545132751575739,
+   "log_loss_score": 2.9979787626162504,
+   "cs_home_brier": 0.19779090756458328,
+   "cs_home_log_loss": 0.5788547490672884,
+   "cs_home_predicted": 0.30223114359695685,
+   "cs_home_observed": 0.30434782608695654,
+   "cs_home_ece": 0.09869296707265907,
+   "xg_home_mean": 1.529123286002924,
+   "goals_home_mean": 1.710144927536232,
+   "xg_home_rmse": 1.3643112257118233,
+   "xg_home_deviance": 1.1746991100213988,
+   "cs_away_brier": 0.15255512404667876,
+   "cs_away_log_loss": 0.4759038418900879,
+   "cs_away_predicted": 0.21442369379439297,
+   "cs_away_observed": 0.18840579710144928,
+   "cs_away_ece": 0.06471748713872276,
+   "xg_away_mean": 1.2049744466446304,
+   "goals_away_mean": 1.3333333333333333,
+   "xg_away_rmse": 1.0772510384212728,
+   "xg_away_deviance": 1.0742630903729389
+  },
+  "sombra": {
+   "n": 69.0,
+   "log_loss_1x2": 0.947363504652887,
+   "log_loss_score": 2.9770359616936473,
+   "cs_home_brier": 0.1952380750568053,
+   "cs_home_log_loss": 0.5732846935204896,
+   "cs_home_predicted": 0.29601724050782474,
+   "cs_home_observed": 0.30434782608695654,
+   "cs_home_ece": 0.06401005017168065,
+   "xg_home_mean": 1.5723843863051123,
+   "goals_home_mean": 1.710144927536232,
+   "xg_home_rmse": 1.3412849353997456,
+   "xg_home_deviance": 1.1458495416352226,
+   "cs_away_brier": 0.15178086376535094,
+   "cs_away_log_loss": 0.4739608437316406,
+   "cs_away_predicted": 0.20626274715915946,
+   "cs_away_observed": 0.18840579710144928,
+   "cs_away_ece": 0.07137874167715791,
+   "xg_away_mean": 1.228527822596192,
+   "goals_away_mean": 1.3333333333333333,
+   "xg_away_rmse": 1.071924746983189,
+   "xg_away_deviance": 1.0648068203644285
+  },
+  "pareado": {
+   "n": 69.0,
+   "1x2_mean": -0.007149770504686999,
+   "1x2_ci95_low": -0.015993955712388826,
+   "1x2_ci95_high": 0.0012819562195824344,
+   "1x2_ci975_low": -0.01720434480262005,
+   "1x2_ci975_high": 0.0026579075089414386,
+   "score_mean": -0.020942800922604053,
+   "score_ci95_low": -0.038979006044737655,
+   "score_ci95_high": -0.003155653519345719,
+   "score_ci975_low": -0.042002761159457724,
+   "score_ci975_high": -0.0001505992771315415,
+   "cs_home_mean": -0.005570055546798993,
+   "cs_home_ci95_low": -0.012408916964127359,
+   "cs_home_ci95_high": 0.002123921825084943,
+   "cs_home_ci975_low": -0.013057242633770023,
+   "cs_home_ci975_high": 0.0034688748045901474,
+   "cs_away_mean": -0.001942998158447164,
+   "cs_away_ci95_low": -0.009696490900394482,
+   "cs_away_ci95_high": 0.006001092142545604,
+   "cs_away_ci975_low": -0.010662251265238797,
+   "cs_away_ci975_high": 0.00724929642196182
+  },
+  "calibracao": {
+   "referencia": {
+    "1x2": [
+     {
+      "faixa": "0.0-0.1",
+      "n": 4.0,
+      "prevista": 0.08195807308168214,
+      "observada": 0.0
+     },
+     {
+      "faixa": "0.1-0.2",
+      "n": 23.0,
+      "prevista": 0.1613951133587624,
+      "observada": 0.043478260869565216
+     },
+     {
+      "faixa": "0.2-0.3",
+      "n": 95.0,
+      "prevista": 0.2612949351299289,
+      "observada": 0.2736842105263158
+     },
+     {
+      "faixa": "0.3-0.4",
+      "n": 22.0,
+      "prevista": 0.33853940540291005,
+      "observada": 0.4090909090909091
+     },
+     {
+      "faixa": "0.4-0.5",
+      "n": 38.0,
+      "prevista": 0.45045823034304283,
+      "observada": 0.39473684210526316
+     },
+     {
+      "faixa": "0.5-0.6",
+      "n": 10.0,
+      "prevista": 0.5307225159308466,
+      "observada": 0.4
+     },
+     {
+      "faixa": "0.6-0.7",
+      "n": 11.0,
+      "prevista": 0.654382437100881,
+      "observada": 0.9090909090909091
+     },
+     {
+      "faixa": "0.7-0.8",
+      "n": 3.0,
+      "prevista": 0.744264171456159,
+      "observada": 1.0
+     },
+     {
+      "faixa": "0.8-0.9",
+      "n": 1.0,
+      "prevista": 0.833557109392211,
+      "observada": 1.0
+     }
+    ],
+    "clean_sheet": [
+     {
+      "faixa": "0.0-0.1",
+      "n": 8.0,
+      "prevista": 0.07505053316758921,
+      "observada": 0.0
+     },
+     {
+      "faixa": "0.1-0.2",
+      "n": 30.0,
+      "prevista": 0.16205569696813946,
+      "observada": 0.23333333333333334
+     },
+     {
+      "faixa": "0.2-0.3",
+      "n": 52.0,
+      "prevista": 0.24804532321779568,
+      "observada": 0.19230769230769232
+     },
+     {
+      "faixa": "0.3-0.4",
+      "n": 38.0,
+      "prevista": 0.3411445128323197,
+      "observada": 0.2631578947368421
+     },
+     {
+      "faixa": "0.4-0.5",
+      "n": 10.0,
+      "prevista": 0.4325260310664712,
+      "observada": 0.7
+     }
+    ]
+   },
+   "sombra": {
+    "1x2": [
+     {
+      "faixa": "0.0-0.1",
+      "n": 4.0,
+      "prevista": 0.07532140793903747,
+      "observada": 0.0
+     },
+     {
+      "faixa": "0.1-0.2",
+      "n": 24.0,
+      "prevista": 0.158185412625516,
+      "observada": 0.041666666666666664
+     },
+     {
+      "faixa": "0.2-0.3",
+      "n": 93.0,
+      "prevista": 0.2576633819861899,
+      "observada": 0.25806451612903225
+     },
+     {
+      "faixa": "0.3-0.4",
+      "n": 24.0,
+      "prevista": 0.34327147467787694,
+      "observada": 0.4583333333333333
+     },
+     {
+      "faixa": "0.4-0.5",
+      "n": 34.0,
+      "prevista": 0.4512706418375081,
+      "observada": 0.4117647058823529
+     },
+     {
+      "faixa": "0.5-0.6",
+      "n": 13.0,
+      "prevista": 0.5353167212649313,
+      "observada": 0.38461538461538464
+     },
+     {
+      "faixa": "0.6-0.7",
+      "n": 8.0,
+      "prevista": 0.6436622043010323,
+      "observada": 0.875
+     },
+     {
+      "faixa": "0.7-0.8",
+      "n": 6.0,
+      "prevista": 0.7314774544496615,
+      "observada": 1.0
+     },
+     {
+      "faixa": "0.8-0.9",
+      "n": 1.0,
+      "prevista": 0.8605729882211562,
+      "observada": 1.0
+     }
+    ],
+    "clean_sheet": [
+     {
+      "faixa": "0.0-0.1",
+      "n": 10.0,
+      "prevista": 0.07176879180842684,
+      "observada": 0.0
+     },
+     {
+      "faixa": "0.1-0.2",
+      "n": 35.0,
+      "prevista": 0.16566381382476478,
+      "observada": 0.22857142857142856
+     },
+     {
+      "faixa": "0.2-0.3",
+      "n": 48.0,
+      "prevista": 0.2492904109554602,
+      "observada": 0.20833333333333334
+     },
+     {
+      "faixa": "0.3-0.4",
+      "n": 33.0,
+      "prevista": 0.33431040685714947,
+      "observada": 0.2727272727272727
+     },
+     {
+      "faixa": "0.4-0.5",
+      "n": 12.0,
+      "prevista": 0.4286012162435706,
+      "observada": 0.5833333333333334
+     }
+    ]
+   }
+  },
+  "veredito": "inconclusiva"
+ }
+}

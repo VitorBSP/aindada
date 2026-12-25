@@ -5864,3 +5864,25 @@ Pedido do Agente 00; confirmado pelo dono no chat, com a opção "disparo sem ca
 6. **Próximo responsável:** 06 (revisão); 00 (merge); dono (aplicar a migração); 07 (acompanhar os primeiros
    disparos das ligas).
 7. **Para o Agente 08:** nada a implementar.
+
+## H013c: sombra do SOG nas ligas em 2026-27, inconclusiva nas duas ligas (card cerebro-operacao#208, 2026-12-25)
+
+1. **O que mudou:**
+   - Pré-registro em `docs/methodology/validation.md` (commit `1a94a72`) e resultado na mesma seção.
+   - Novos: `notebooks/hipoteses/h013c_sombra_sog_ligas.py`, `H013c_sombra_sog_ligas.ipynb` e `h013c_resultados.json`.
+   - Não mudaram `src/` e o modelo publicado.
+2. **Evidência:**
+   - S1 (reprodução da H013b) e S2 (leituras posteriores): 0,0.
+   - PL: 60 jogos avaliados, Δ 1X2 +0,0095 [−0,0094; +0,0279].
+   - LaLiga: 69 jogos avaliados, Δ 1X2 −0,0072 [−0,0172; +0,0027].
+   - SOG utilizável em 100% dos jogos avaliados.
+3. **Premissas e limitações:**
+   - Os placares de 2026-27 vêm do openfootball nos commits fixados (PL até 2026-10-12, LaLiga até 2026-09-20).
+     Ficaram fora 80 e 81 jogos até o corte de 2026-12-07.
+   - O SOG vem do acervo (capturas de 2026-12-14). Não houve coleta nova na ESPN.
+   - Termos da ESPN `[não lido]`.
+4. **Próximo responsável:**
+   - Dono: decidir se remede com uma fonte de placares mais completa (por exemplo, o football-data.org da produção, no
+     Actions), com emenda ao pré-registro.
+   - Agente 06: auditar.
+5. **Para o Agente 08:** nada.
