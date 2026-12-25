@@ -5886,3 +5886,31 @@ Pedido do Agente 00; confirmado pelo dono no chat, com a opção "disparo sem ca
      Actions), com emenda ao pré-registro.
    - Agente 06: auditar.
 5. **Para o Agente 08:** nada.
+
+## Série B sem calendário: gravação por publicação e avaliação por jogo (código do ADR-0024, 2026-12-25)
+
+Decisão do dono no chat ("Construir sem calendário"), depois de a TheSportsDB (paga) e a Wikipédia (sem datas da fase de
+pontos, PR #105) não servirem.
+
+1. **O que mudou:**
+   - o ADR e a emenda ao critério valem pelo [ADR-0024](../decisions/ADR-0024-serie-b-avaliacao-sem-calendario.md)
+     da main (PR #106). O ADR e a emenda que este PR propunha foram retirados para não duplicar o número;
+   - commit de código em `src/brasileirao/prospective_run.py`: `serie_b_data_state`, `record_serie_b_publication` e
+     `serie_b_forecast_by_match`. O `record_serie_b_round` e a Série A não mudam;
+   - `tests/unit/test_prospective_serie_b_por_jogo.py`: 12 testes com o fixture sintético;
+   - conciliação com o ADR-0024 da main: `serie_b_forecast_by_match` usa a última gravação em `remaining` anterior à
+     primeira com placar e marca o jogo `reverted` quando o placar volta. O docstring do gravador diz que a recusa por
+     estado repetido não pode falhar o job.
+2. **Evidência:** ruff e format limpos; mypy limpo em 117 arquivos; `pytest`: 1928 passed, 6 skipped, 1 deselected
+   (`test_supabase_sync`, sem `httpx` local). Com a regra antiga, os 2 testes de placar revertido falham.
+3. **Premissas e limitações:**
+   - no manifesto da Série B, `round` passa a ser o estado dos dados (jogos encerrados mais 1), não a rodada do
+     campeonato;
+   - sem horário do pontapé, não há prova de que a gravação veio antes do início do jogo. A garantia que fica é que o
+     jogo estava sem placar nos dados da gravação;
+   - nada chama a gravação ainda: ligá-la ao publish continua com a pendência 3 do ADR-0018.
+4. **Próximo responsável:**
+   - o 06 revisa o código contra o ADR-0024, seção 2;
+   - a gravação recuada e o detector de persistência (seção 3) ficam para o PR de elegibilidade;
+   - o 04 e o 07 ligam `record_serie_b_publication` ao publish quando o repositório privado existir.
+5. **Para o Agente 08:** nada.
