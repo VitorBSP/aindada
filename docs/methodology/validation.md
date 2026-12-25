@@ -1798,6 +1798,11 @@ congelado durante a temporada (ADR-0018, item 2). Não há modelo sombra na Sér
 ADR-0023 (força inicial dos rebaixados da Série A) só vira sombra com pré-registro próprio, feito antes da primeira
 rodada.
 
+**Alteração proposta pelo ADR-0024 (2026-12-25), antes de qualquer previsão de 2027.** Sem calendário da Série B, a
+unidade passa a ser a publicação. Cada jogo é avaliado pela última gravação em que ainda estava sem placar, com
+sensibilidade de 24 h. Os marcos de fase passam a ser 120, 250 e 370 jogos observados, e o bootstrap usa blocos de
+semana. Enquanto o ADR-0024 não for aceito, vale o texto abaixo.
+
 **Unidade e elegibilidade.** As mesmas da Série A 2027 (seção "Critério de avaliação prospectiva de 2027"):
 - uma gravação oficial por rodada, pelas regras de `eligible_by_round`
   (`src/brasileirao/storage/prospective_archive.py`);
