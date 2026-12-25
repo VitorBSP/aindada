@@ -1,8 +1,8 @@
 # ADR-0024 — Avaliação prospectiva da Série B sem calendário
 
-- Status: **proposto pelo Agente 00** em 2026-12-25, a pedido do dono ("Escrever ADR"). Pareceres do Agente 06:
-  LIBERADO COM RESSALVAS duas vezes; as correções A1–A3, M1–M3, B1–B4 e N1–N3 estão incorporadas. Aguarda a
-  releitura do detector pelo 06 e o aceite do dono.
+- Status: **proposto pelo Agente 00** em 2026-12-25, a pedido do dono ("Escrever ADR"). Agente 06: quatro
+  leituras; a última (detector reescrito) deu LIBERADO COM RESSALVAS, com as ressalvas R1–R3 incorporadas sem nova
+  releitura. Aguarda o aceite do dono.
 - Responsáveis: Agente 00 (decisão), 02 (gravador), 04 e 07 (passo de gravação na publicação), 06 (auditoria).
 - Relacionados: ADR-0010 (Série B), ADR-0018 (registro prospectivo e modelo congelado), ADR-0023 (régua, R6 e R7).
   Altera a seção "Critério de avaliação prospectiva da Série B 2027" do `validation.md` (PR #94).
@@ -72,7 +72,9 @@ nesse caso (parecer do 06):
 
 **Proteções pré-registradas, com o mesmo limiar T = 96 h.** O valor de T vem da duração típica de uma rodada da Série B,
 de sexta a terça. Essa duração é inferida, não medida; o dono ou o Agente 00 pode ajustar T antes da primeira
-gravação.
+gravação. A cobertura das duas proteções juntas depende de duas premissas, também inferidas e não medidas:
+dois jogos do mesmo clube ficam a pelo menos ~72 h um do outro, e a maior parte da rodada entra na fonte em até ~72 h
+depois do pontapé.
 
 1. **Gravação recuada (sensibilidade principal).** Cada jogo também é avaliado pela última gravação feita pelo menos T
    antes da que o avalia, entre as gravações em que ele ainda estava em `remaining`. Se a gravação que avalia o jogo
@@ -80,8 +82,9 @@ gravação.
    recuada sabe menos, então o viés vai contra o modelo: a proteção é conservadora. Jogo sem gravação recuada fica fora
    só desta sensibilidade.
 2. **Detector de persistência (atrasos de T ou mais).** O jogo X é marcado `possivelmente_atrasado` quando o mandante ou
-   o visitante tem `played` abaixo da moda de `played` da liga em **todas** as gravações das T horas anteriores à
-   gravação que o avalia. Com empate na moda, vale o maior valor, o que marca mais jogos. Uma rodada parcial não
+   o visitante tem `played` abaixo da moda de `played` da liga na gravação que o avalia e em todas as gravações do
+   intervalo [t_E − T, t_E], onde t_E é o `generated_at` da gravação que o avalia. A janela só conta se houver uma
+   gravação feita T ou mais antes de t_E com a mesma condição. Sem essa gravação, o jogo é marcado e listado à parte. Com empate na moda, vale o maior valor, o que marca mais jogos. Uma rodada parcial não
    dispara o detector, porque dura menos que T. Um jogo adiado dispara, e isso é conservador. A sensibilidade exclui os
    jogos marcados.
 
@@ -92,8 +95,11 @@ gravação.
 - também é inconclusiva se mais de 15% dos jogos avaliados forem marcados pelo detector, porque aí a garantia temporal
   fica fraca demais para sustentar o R4.
 
-**Ponto cego declarado.** Um atraso de T ou mais com a matriz inteira parada: nenhum jogo do clube entra, então o canal
-dos ratings do clube não existe, mas o dos parâmetros globais também não é detectado.
+**Pontos cegos declarados:**
+
+- atraso simultâneo de mais da metade da liga: a moda acompanha os clubes atrasados, e o detector não marca;
+- canal dos parâmetros globais com atraso entre T e T + ~72 h: a gravação recuada pode já ser posterior ao pontapé, e
+  o detector ainda não marca.
 
 O relatório publica a contagem de jogos marcados, a de jogos sem gravação recuada e, por jogo, quantas gravações ele
 atravessou em `remaining`.
@@ -145,8 +151,7 @@ mudança.
 - **Gravador (02):** uma versão de `record_serie_b_round` por publicação, sem `RoundSchedule`, com `round` = sequência
   da publicação, recusa por `data_version` repetido sem falhar o job e chamada só depois do `gate`. `_existing`
   (`prospective_run.py:126-132`) deduplica por rodada e não pode ser reaproveitado como está.
-  "A gravação mais recente" e a
-  sequência são decididas por `generated_at`, nunca pela ordem dos caminhos: com cerca de 3 publicações por dia,
+  "A gravação mais recente" e a sequência são decididas por `generated_at`, nunca pela ordem dos caminhos: com cerca de 3 publicações por dia,
   `round-100` fica antes de `round-11` na ordem textual de `entries()` (`prospective_archive.py:390`).
 - **Elegibilidade (04):** uma função própria da Série B, ao lado de `eligible_by_round`, com testes de:
   - jogo que nunca aparece em `remaining`;
