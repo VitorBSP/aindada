@@ -906,6 +906,7 @@ pesquisa não entram nos notebooks (decisão B1).
 
 | H013b | SOG da ESPN (`elo_attack_defense_sog`, meias-vidas 3 e 8 do ADR-0022) no modelo de gols da Premier League e da LaLiga contra a produção das ligas, com duas contagens: soma de atletas (A) e SOG do time (B) | [cerebro-operacao#208](https://github.com/VitorBSP/cerebro-operacao/issues/208) | **Premier League: APROVADA** (B; teste 2023–2025 Δ 1X2 −0,0042, IC 95% −0,0082 a −0,00003). **LaLiga: PRECISA_REFINO** (A; Δ 1X2 −0,0009, IC −0,0030 a +0,0012). Sanidades S1 e S2 = 0,0 | [`H013b_sog_ligas_europeias.ipynb`](H013b_sog_ligas_europeias.ipynb) |
 | H014 | Incerteza da simulação da LaLiga (força latente, coeficientes) escolhida com 21 checkpoints por período e 20.000 simulações (ADR-0023, R5) | ADR-0023 (Onda 1) | **REJEITADA**: a escolhida na validação é a atual (força 0,025), instável entre as sementes 2027/2028/2029. No teste, a atual cobre 0,893 (0,85–0,97 por rodada). Sanidades 0,0 | [`H014_incerteza_laliga.ipynb`](H014_incerteza_laliga.ipynb) |
+| H013c | Sombra do SOG nas ligas em 2026-27 (PL variante B, LaLiga variante A da H013b), contra a produção das ligas, com IC pareado e Bonferroni | [cerebro-operacao#208](https://github.com/VitorBSP/cerebro-operacao/issues/208) | **Inconclusiva nas duas ligas.** PL: 60 jogos, Δ 1X2 +0,0095 [−0,0094; +0,0279]. LaLiga: 69 jogos, Δ 1X2 −0,0072 [−0,0172; +0,0027]. Amostra limitada pelos placares do openfootball fixado (até a rodada 6 da PL e a 7 da LaLiga). Sanidades 0,0 | [`H013c_sombra_sog_ligas.ipynb`](H013c_sombra_sog_ligas.ipynb) |
 
 ## H013b — SOG da ESPN nas ligas europeias (2026-12-15)
 
@@ -941,3 +942,13 @@ pesquisa não entram nos notebooks (decisão B1).
   - a escolha é instável entre as sementes (0,025 / coeficientes / sem incerteza);
   - no teste, a atual cobre 0,893, entre 0,85 e 0,97 por rodada.
 - **Não repetir:** reescolher a incerteza da LaLiga com 3 temporadas de validação; o ruído supera a diferença.
+
+## H013c — sombra do SOG nas ligas em 2026-27 (2026-12-25) — inconclusiva
+
+- **Pré-registro:** seção H013c de `docs/methodology/validation.md`, commit `1a94a72`.
+- **Resultado:** inconclusiva nas duas ligas, porque o IC de 97,5% do 1X2 cruza 0.
+  - Na PL a sombra fica pior em média.
+  - Na LaLiga fica melhor no 1X2 e no placar exato (o placar só é relatado).
+- **Limite:** só 60 (PL) e 69 (LaLiga) jogos com placar no openfootball fixado. SOG utilizável em 100% deles.
+- **Próximo passo:** remedir com uma fonte de placares de 2026-27 mais completa, com emenda ao pré-registro. Decisão do
+  dono.
