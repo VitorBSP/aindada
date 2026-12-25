@@ -1,8 +1,8 @@
 # ADR-0024 — Avaliação prospectiva da Série B sem calendário
 
-- Status: **proposto pelo Agente 00** em 2026-12-25, a pedido do dono ("Escrever ADR"). Parecer do Agente 06:
-  LIBERADO COM RESSALVAS; as correções A1–A3, M1–M3 e B1–B4 estão incorporadas. Aguarda a releitura curta do 06 e o
-  aceite do dono.
+- Status: **proposto pelo Agente 00** em 2026-12-25, a pedido do dono ("Escrever ADR"). Pareceres do Agente 06:
+  LIBERADO COM RESSALVAS duas vezes; as correções A1–A3, M1–M3, B1–B4 e N1–N3 estão incorporadas. Aguarda a
+  releitura do detector pelo 06 e o aceite do dono.
 - Responsáveis: Agente 00 (decisão), 02 (gravador), 04 e 07 (passo de gravação na publicação), 06 (auditoria).
 - Relacionados: ADR-0010 (Série B), ADR-0018 (registro prospectivo e modelo congelado), ADR-0023 (régua, R6 e R7).
   Altera a seção "Critério de avaliação prospectiva da Série B 2027" do `validation.md` (PR #94).
@@ -70,12 +70,17 @@ nesse caso (parecer do 06):
   posterior;
 - os parâmetros globais da liga (`base` e `home_effect`) se movem com todo jogo lançado (`ratings/history.py:142-143`).
 
-**Detector de atraso, pré-registrado.** Sem data de jogo, o detector usa o que cada gravação já tem. O jogo X é marcado
-`possivelmente_atrasado` quando, na gravação que o avalia:
+**Detector de atraso, pré-registrado.** Sem data de jogo, o detector procura o caso que de fato vaza: outro jogo de um
+dos dois clubes entrou na fonte enquanto o jogo X ainda estava sem placar. O jogo X é marcado `possivelmente_atrasado`
+quando existe um jogo Y tal que:
 
-1. o mandante ou o visitante tem `played` menor que a moda de `played` da liga naquela gravação; ou
-2. a data de `generated_at`, no horário de Brasília, passa da `reference_date` da matriz em mais de 1 dia (matriz
-   velha).
+1. Y tem o mandante ou o visitante de X;
+2. Y e X aparecem juntos em `remaining` em alguma gravação anterior;
+3. na gravação que avalia X, Y já tem placar.
+
+Nesse caso, a previsão de X pode usar um jogo do mesmo clube que talvez tenha acontecido depois de X. Jogos de outros
+clubes da mesma rodada não marcam X. O canal que sobra, os parâmetros globais da liga, fica declarado acima e não é
+detectado.
 
 **Análise principal e sensibilidade:**
 
@@ -86,8 +91,9 @@ nesse caso (parecer do 06):
   mesma regra de sinal;
 - o relatório publica a contagem de jogos marcados e, por jogo, quantas gravações ele atravessou em `remaining`.
 
-O detector marca também jogos adiados de verdade (o clube fica com `played` abaixo da moda). Isso deixa a sensibilidade
-conservadora, não otimista.
+O detector também marca jogos adiados de verdade, porque o clube joga Y antes de X. Isso deixa a sensibilidade
+conservadora, não otimista. Se mais de 30% dos jogos avaliados forem marcados, a avaliação da temporada é
+**inconclusiva**: a garantia temporal fica fraca demais para sustentar o R4.
 
 ### 4. Métricas de temporada sem rodada
 
@@ -98,7 +104,8 @@ As fases são **intervalos** de `observed_matches`, com 10 jogos por rodada nomi
 - fase 2: em [120, 250);
 - fase 3: em [250, 370).
 
-Dentro de cada fase, para cada faixa de 10 jogos observados, entra a última gravação da faixa. Isso imita uma gravação
+Dentro de cada fase, para cada faixa de 10 jogos observados, entra a última gravação da faixa. Uma faixa sem nenhuma
+gravação, por falha de ingestão ou de publicação, fica fora da média da fase e é listada no relatório. Isso imita uma gravação
 por rodada. A cobertura da faixa de 90% dos pontos finais e o log loss da posição final da fase são as médias dessas
 gravações.
 
@@ -135,11 +142,14 @@ mudança.
 - **Gravador (02):** uma versão de `record_serie_b_round` por publicação, sem `RoundSchedule`, com `round` = sequência
   da publicação, recusa por `data_version` repetido sem falhar o job e chamada só depois do `gate`. `_existing`
   (`prospective_run.py:126-132`) deduplica por rodada e não pode ser reaproveitado como está.
+  "A gravação mais recente" e a
+  sequência são decididas por `generated_at`, nunca pela ordem dos caminhos: com cerca de 3 publicações por dia,
+  `round-100` fica antes de `round-11` na ordem textual de `entries()` (`prospective_archive.py:390`).
 - **Elegibilidade (04):** uma função própria da Série B, ao lado de `eligible_by_round`, com testes de:
   - jogo que nunca aparece em `remaining`;
   - jogo atravessando várias gravações;
   - placar revertido;
-  - o detector do atraso;
+  - o detector do atraso, com Y do mesmo clube e Y de outro clube da rodada;
   - a sensibilidade de 24 h.
 - **Gravação na publicação (07):** depende da mesma pendência 3 do ADR-0018 que a Série A: repositório privado,
   token e passo no `publish-site.yml`. Este ADR não a resolve.
