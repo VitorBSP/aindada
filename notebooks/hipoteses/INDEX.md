@@ -949,6 +949,8 @@ pesquisa não entram nos notebooks (decisão B1).
 - **Resultado:** inconclusiva nas duas ligas, porque o IC de 97,5% do 1X2 cruza 0.
   - Na PL a sombra fica pior em média.
   - Na LaLiga fica melhor no 1X2 e no placar exato (o placar só é relatado).
-- **Limite:** só 60 (PL) e 69 (LaLiga) jogos com placar no openfootball fixado. SOG utilizável em 100% deles.
+- **Limite:** só 60 (PL) e 69 (LaLiga) jogos com placar no openfootball fixado; SOG utilizável em 100% deles. É falta de
+  poder, não ausência de efeito: o IC de 97,5% tem largura 0,0373 (PL) e 0,0199 (LaLiga), contra um ganho esperado de
+  cerca de 0,004.
 - **Próximo passo:** remedir com uma fonte de placares de 2026-27 mais completa, com emenda ao pré-registro. Decisão do
   dono.
