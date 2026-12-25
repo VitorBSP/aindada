@@ -1,7 +1,8 @@
 # ADR-0024 — Avaliação prospectiva da Série B sem calendário
 
-- Status: **proposto pelo Agente 00** em 2026-12-25, a pedido do dono ("Escrever ADR"). Aguarda a revisão do Agente 06
-  e o aceite do dono.
+- Status: **proposto pelo Agente 00** em 2026-12-25, a pedido do dono ("Escrever ADR"). Parecer do Agente 06:
+  LIBERADO COM RESSALVAS; as correções A1–A3, M1–M3 e B1–B4 estão incorporadas. Aguarda a releitura curta do 06 e o
+  aceite do dono.
 - Responsáveis: Agente 00 (decisão), 02 (gravador), 04 e 07 (passo de gravação na publicação), 06 (auditoria).
 - Relacionados: ADR-0010 (Série B), ADR-0018 (registro prospectivo e modelo congelado), ADR-0023 (régua, R6 e R7).
   Altera a seção "Critério de avaliação prospectiva da Série B 2027" do `validation.md` (PR #94).
@@ -29,50 +30,87 @@ Sem calendário, a gravação por rodada não roda, e pelo próprio critério a 
 
 ### 1. Unidade: a publicação, não a rodada
 
-A Série B é gravada **a cada publicação** do `forecast.json` da Série B, com `kind = "official"` e o modelo publicado
-(`serie-b-0.2.0+cmp-elo-ad-0.3.0`), sem sombra. A gravação guarda o `forecast.json` inteiro. A lista `remaining` é a
-dos jogos sem placar naquele momento, com as probabilidades de cada um.
+A Série B é gravada **a cada publicação** do `forecast.json` da Série B, só depois de o `gate` do workflow passar
+(`publish-site.yml:183`), para gravar o que foi de fato publicado. O modelo é o publicado
+(`serie-b-0.2.0+cmp-elo-ad-0.3.0`), sem sombra. A gravação guarda o `forecast.json` inteiro: a lista `remaining`
+(jogos sem placar naquele momento, com as probabilidades), `played` por clube, `observed_matches`, `reference_date` e
+as fontes com o oldid da página.
+
+- **Tipo:** `kind = "official"`, como exceção ao ADR-0018 (seção 7).
+- **Campo `round` do manifesto:** é a sequência da publicação na temporada (1, 2, 3...). O `ArchiveManifest` exige
+  `round ≥ 1` (`prospective_archive.py:120` e `:147`), e o caminho `round-{NN}` passa a significar publicação NN na Série
+  B. O 04 registra isso em `docs/architecture/prospective-registry.md`.
+- **Duplicidade:** não grava se a gravação mais recente da temporada tiver o mesmo `data_version`. Uma recusa por
+  duplicidade não falha o job. Uma edição da página que só muda o oldid gera uma gravação nova com o mesmo conteúdo,
+  o que é aceitável: aumenta o volume, mas não vaza.
 
 ### 2. Elegibilidade por jogo
 
-Um jogo é avaliado pela **última gravação em que ele ainda aparece em `remaining`**. A gravação seguinte, a primeira
-em que o jogo tem placar, só serve para confirmar que o resultado apareceu depois.
+Um jogo é avaliado pela **última gravação em que ele ainda aparece em `remaining`, anterior à primeira gravação em que
+ele tem placar**.
 
-- Não há vazamento do resultado do próprio jogo: quando a gravação foi feita, o jogo ainda estava sem placar na fonte.
-  O modelo nunca viu esse resultado.
-- Jogo que nunca aparece em `remaining` numa gravação (resultado lançado antes da primeira gravação da temporada) fica
-  fora, sem imputação.
-- Jogo sem placar `finished` no fim da temporada fica fora, como hoje.
+- O resultado do próprio jogo não vaza: quando a gravação foi feita, o jogo estava sem placar na fonte.
+- Jogo que nunca aparece em `remaining` (resultado lançado antes da primeira gravação da temporada) fica fora, sem
+  imputação.
+- Jogo que volta a ficar sem placar depois de ter tido um (reversão ou vandalismo na página) é avaliado pela regra
+  acima, e o caso é listado no relatório.
+- Jogo sem placar `finished` no fim da temporada fica fora, como hoje. Um W.O. registrado como placar na matriz entra
+  como `finished` normal. Um W.O. marcado só em nota, sem placar, fica fora.
+- Jogo adiado continua `scheduled` e atravessa várias gravações. Isso é legítimo: o modelo é avaliado com o que sabia
+  antes de o jogo acontecer.
 
-### 3. Defasagem da fonte
+### 3. Garantia temporal e defasagem da fonte
 
-A matriz da Wikipédia pode demorar a receber um placar. Nesse caso, a gravação que avalia o jogo pode ter sido feita
-depois de o jogo acontecer e incluir resultados de jogos posteriores de outros clubes, ou do mesmo. O resultado do
-próprio jogo continua fora, mas a forma recente pode entrar. O risco fica registrado, não escondido:
+A garantia da Série B é **mais fraca** que a da Série A, e este ADR declara isso. Na Série A, a gravação oficial é
+anterior ao primeiro pontapé da rodada (ADR-0018). Na Série B, ela é só **anterior à entrada do placar na fonte**. Se
+a Wikipédia atrasa um placar, a gravação que avalia o jogo pode ser posterior ao pontapé. Há dois canais de vazamento
+nesse caso (parecer do 06):
 
-- cada gravação guarda `generated_at`, `observed_matches` e o oldid da revisão da página lida;
-- o relatório da temporada publica, por jogo, quantas gravações ele atravessou em `remaining` e o intervalo entre a
-  gravação que o avalia e a primeira com placar;
-- sem data de jogo, a defasagem não pode ser detectada jogo a jogo. Por isso há uma **análise de sensibilidade**
-  fixada agora: cada jogo também é avaliado pela última gravação feita pelo menos 24 h antes da que o avalia e em que
-  ele ainda estava em `remaining`. Se o sinal da diferença de log loss 1X2 entre o publicado e a taxa base mudar entre
-  as duas avaliações, a avaliação da temporada é **inconclusiva**. Jogo sem gravação 24 h antes fica fora só da
-  sensibilidade.
+- se o mandante ou o visitante já jogou de novo e o placar entrou, os ratings desses clubes já incorporam um jogo
+  posterior;
+- os parâmetros globais da liga (`base` e `home_effect`) se movem com todo jogo lançado (`ratings/history.py:142-143`).
+
+**Detector de atraso, pré-registrado.** Sem data de jogo, o detector usa o que cada gravação já tem. O jogo X é marcado
+`possivelmente_atrasado` quando, na gravação que o avalia:
+
+1. o mandante ou o visitante tem `played` menor que a moda de `played` da liga naquela gravação; ou
+2. a data de `generated_at`, no horário de Brasília, passa da `reference_date` da matriz em mais de 1 dia (matriz
+   velha).
+
+**Análise principal e sensibilidade:**
+
+- a análise principal usa todos os jogos elegíveis;
+- a sensibilidade principal exclui os jogos `possivelmente_atrasado`. Se o sinal da diferença de log loss 1X2 entre o
+  publicado e a taxa base mudar, a temporada é **inconclusiva**;
+- a sensibilidade secundária avalia cada jogo pela última gravação feita pelo menos 24 h antes da que o avalia, com a
+  mesma regra de sinal;
+- o relatório publica a contagem de jogos marcados e, por jogo, quantas gravações ele atravessou em `remaining`.
+
+O detector marca também jogos adiados de verdade (o clube fica com `played` abaixo da moda). Isso deixa a sensibilidade
+conservadora, não otimista.
 
 ### 4. Métricas de temporada sem rodada
 
-Os marcos de fase deixam de ser rodadas e passam a ser jogos observados, com 10 jogos por rodada nominal:
+As fases são **intervalos** de `observed_matches`, com 10 jogos por rodada nominal, para coincidir com as rodadas 1–12,
+13–25 e 26–37 do critério do PR #94:
 
-- fase 1: primeira gravação com `observed_matches` ≥ 120;
-- fase 2: primeira com `observed_matches` ≥ 250;
-- fase 3: primeira com `observed_matches` ≥ 370.
+- fase 1: `observed_matches` em [0, 120);
+- fase 2: em [120, 250);
+- fase 3: em [250, 370).
 
-A cobertura da faixa de 90% dos pontos finais e o log loss da posição final são medidos nessas três gravações.
+Dentro de cada fase, para cada faixa de 10 jogos observados, entra a última gravação da faixa. Isso imita uma gravação
+por rodada. A cobertura da faixa de 90% dos pontos finais e o log loss da posição final da fase são as médias dessas
+gravações.
+
+Com uma temporada e 20 clubes por gravação, o R5 da Série B é **indicativo**. Com calibração perfeita, a chance de um
+ponto isolado cair abaixo de 0,87 é cerca de 0,32 (binomial com n = 20 e p = 0,90, cálculo do 06; os clubes não são
+independentes). Por isso o R5 usa a média da fase, não um ponto.
 
 ### 5. Intervalo de confiança
 
-O bootstrap em blocos de rodada vira bootstrap em **blocos de semana ISO** da gravação que avalia o jogo: 10.000
-reamostragens, semente 2027.
+O bootstrap em blocos de rodada vira bootstrap em **blocos de semana ISO**, no horário de Brasília, da gravação que
+avalia o jogo: 10.000 reamostragens, semente 2027. A publicação roda 3 vezes ao dia (`publish-site.yml:24-26`), o que dá
+cerca de 30 blocos na temporada.
 
 ### 6. O que não muda
 
@@ -84,17 +122,33 @@ Continuam como no critério do PR #94:
 - o uso do resultado no R4 e no R5;
 - o limite de 10% para inconclusiva, agora contado em jogos sem gravação elegível em vez de rodadas.
 
+### 7. Exceção ao ADR-0018, só para a Série B
+
+O ADR-0018 define "oficial" como uma gravação por rodada, imediatamente antes do primeiro jogo, e marca as gravações
+diárias como `daily`. Na Série B, a partir de 2027, a gravação de cada publicação é `official`, e a data de
+referência de cada jogo passa a ser o `generated_at` da gravação que o avalia, pela regra da seção 2. Essa é a "data
+de referência" que a regra temporal do AGENTS.md exige. A Série A e as demais competições seguem o ADR-0018 sem
+mudança.
+
 ## Consequências
 
-- **Gravador (02):** `record_serie_b_round` precisa de uma versão por publicação, sem `RoundSchedule`, que recuse
-  quando a gravação mais recente da temporada já tiver o mesmo `data_version`. O que ele recusa hoje continua valendo:
-  dados do futuro e gravação repetida.
-- **Elegibilidade (04):** uma função própria da Série B, ao lado de `eligible_by_round`, com testes de jogo nunca em
-  `remaining`, jogo atravessando várias gravações e a gravação da sensibilidade (24 h antes).
+- **Gravador (02):** uma versão de `record_serie_b_round` por publicação, sem `RoundSchedule`, com `round` = sequência
+  da publicação, recusa por `data_version` repetido sem falhar o job e chamada só depois do `gate`. `_existing`
+  (`prospective_run.py:126-132`) deduplica por rodada e não pode ser reaproveitado como está.
+- **Elegibilidade (04):** uma função própria da Série B, ao lado de `eligible_by_round`, com testes de:
+  - jogo que nunca aparece em `remaining`;
+  - jogo atravessando várias gravações;
+  - placar revertido;
+  - o detector do atraso;
+  - a sensibilidade de 24 h.
 - **Gravação na publicação (07):** depende da mesma pendência 3 do ADR-0018 que a Série A: repositório privado,
   token e passo no `publish-site.yml`. Este ADR não a resolve.
-- **Régua:** o R6 da Série B fica vermelho até a primeira gravação real. O R7 da Série B continua verde, com o
-  critério alterado por este ADR antes de qualquer previsão de 2027.
+- **Régua:**
+  - o R6 da Série B fica vermelho até a primeira gravação real;
+  - o R7 da Série B continua verde, com o critério alterado por este ADR antes de qualquer previsão de 2027;
+  - o R4 da Série B **não é diretamente comparável** ao da Série A: a gravação que avalia cada jogo é a mais informada
+    possível, e, quando a fonte atrasa, pode ser posterior ao pontapé. Isso favorece o modelo contra a taxa base fixa.
+    A nota do R4 no ADR-0023 registra isso.
 - **Série A:** sem mudança. Ela continua por rodada, com o calendário do football-data.org.
 
 ## Alternativas descartadas
@@ -109,7 +163,7 @@ Continuam como no critério do PR #94:
 ## Decisões pendentes do dono
 
 1. Aceitar a unidade por publicação. Recomendação: aceitar. Consequência: a Série B 2027 pode ser avaliada sem
-   custo; o preço é o risco de defasagem, coberto pela
-   sensibilidade de 24 h.
+   custo; o preço é uma garantia temporal mais fraca que a da Série A, medida pelo detector de
+   atraso e com regra de inconclusiva.
 2. Encomendar o gravador por publicação (02) e a elegibilidade (04) depois da revisão do 06. Recomendação: sim, antes
    da primeira rodada de 2027.

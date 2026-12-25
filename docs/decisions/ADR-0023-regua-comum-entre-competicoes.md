@@ -73,6 +73,9 @@ Notas:
   (merge `ec24498`), a Série B (`record_serie_b_round`), mas nenhum workflow o chama. Faltam o repositório privado e
   o passo de gravação (ADR-0018, pendência 3). Na Série B não há fonte gratuita do calendário (PRs #102 e #105); o
   ADR-0024 propõe gravar a cada publicação em vez de por rodada.
+- **R4 da Série B (a partir de 2027)**: pelo ADR-0024, a gravação que avalia cada jogo é a mais informada antes da
+  entrada do placar na fonte, e pode ser posterior ao pontapé. O R4 da Série B não é diretamente comparável ao da
+  Série A.
 - **R7 da Série B**: critério de 2027 registrado no `validation.md` pelo PR #94 (merge `a923f13`), antes de qualquer
   previsão de 2027. Depende do R6 para ser medido.
 - **R3 de PL e LaLiga**: o PR #95 (merge `a36c800`) passou o backtest a usar 3 rebaixados e o desempate da própria
