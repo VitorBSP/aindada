@@ -5864,3 +5864,36 @@ Pedido do Agente 00; confirmado pelo dono no chat, com a opção "disparo sem ca
 6. **Próximo responsável:** 06 (revisão); 00 (merge); dono (aplicar a migração); 07 (acompanhar os primeiros
    disparos das ligas).
 7. **Para o Agente 08:** nada a implementar.
+
+## Calendário da Série B 2027: proposta de fonte (ADR-0023, R6 e R7, 2026-12-23)
+
+Pedido do Agente 00, confirmado pelo dono no chat. Só documentação: sem coletor e sem `src/`.
+
+1. **O que mudou:** `docs/data-sources/catalog.md`, seção "Calendário da Série B 2027: proposta de fonte", depois da
+   seção de datas e rodadas de 2026.
+2. **Evidência:**
+   - TheSportsDB, liga 4404: rodada, data e horário por jogo em 2026, com 15 jogos na chave gratuita;
+   - 2027 sem jogos (`{"events":null}`) em 2026-12-23;
+   - termos de uso de 14/12/2026 lidos e citados;
+   - openfootball sem `2026_br2.txt` (clone no commit `87c56de7a684`);
+   - 1 clone e 7 requisições à TheSportsDB.
+3. **Premissas e limitações:**
+   - **Verificado:** a chave gratuita é "while developing and testing" e traz só 15 jogos; o uso em produção pede
+     Premium;
+   - **verificado:** 3 dos 15 jogos de 2026 têm horário local incoerente com o UTC (6–7 h em vez de 3 h);
+   - **inferido:** `strTimestamp` em UTC;
+   - preço do Premium `[não lido]`;
+   - data de publicação da tabela de 2027 desconhecida; a Wikipédia (pt) fica a verificar pelo Actions;
+   - nenhum host novo bloqueado: o `AGENTS.md` não muda. O 403 da chave antiga veio do próprio site.
+4. **Próximo responsável:** o dono decidiu em 2026-12-23 não assinar nenhuma fonte paga (TheSportsDB descartada). O dono escolhe entre buscar uma fonte gratuita e construir o calendário. Com a fonte decidida, o 01 implementa o coletor
+   e avisa a Modelagem (02) do formato; o 00 atualiza R6 e R7 da Série B no ADR-0023.
+5. **Para o Agente 08:** nada a implementar.
+
+### Resultado da sondagem da Wikipédia (2026-12-25)
+
+- **Verificado** ([run 51697097379](https://github.com/VitorBSP/aindada/actions/runs/51697097379), PR #105; oldid
+  73706949): a página da Série B 2026 tem data e horário só nos 4 jogos dos playoffs (`{{UTZ|hh:mm|-3}}`, sem rodada).
+  Nenhum dos 380 jogos da fase de pontos tem rodada, data ou horário.
+- A Wikipédia (pt) não serve como calendário da fase de pontos com o formato de 2026. Registrado no catálogo.
+- Próximo: decisão do dono entre construir sem calendário (gravar a cada publicação e avaliar por jogo, com ADR) e
+  outra fonte gratuita.
