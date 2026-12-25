@@ -1,8 +1,9 @@
 # ADR-0024 — Avaliação prospectiva da Série B sem calendário
 
-- Status: **proposto pelo Agente 00** em 2026-12-25, a pedido do dono ("Escrever ADR"). Agente 06: quatro
+- Status: **aceito**; proposto pelo Agente 00 em 2026-12-25, a pedido do dono ("Escrever ADR"). Agente 06: quatro
   leituras; a última (detector reescrito) deu LIBERADO COM RESSALVAS, com as ressalvas R1–R3 incorporadas sem nova
-  releitura. Aguarda o aceite do dono.
+  releitura. **Aceito pelo dono em 2026-12-25** ("Merge 108 106", PR #106,
+  merge `7c61a4f`).
 - Responsáveis: Agente 00 (decisão), 02 (gravador), 04 e 07 (passo de gravação na publicação), 06 (auditoria).
 - Relacionados: ADR-0010 (Série B), ADR-0018 (registro prospectivo e modelo congelado), ADR-0023 (régua, R6 e R7).
   Altera a seção "Critério de avaliação prospectiva da Série B 2027" do `validation.md` (PR #94).
