@@ -37,12 +37,13 @@ A Série B é gravada **a cada publicação** do `forecast.json` da Série B, s�
 as fontes com o oldid da página.
 
 - **Tipo:** `kind = "official"`, como exceção ao ADR-0018 (seção 7).
-- **Campo `round` do manifesto:** é a sequência da publicação na temporada (1, 2, 3...). O `ArchiveManifest` exige
-  `round ≥ 1` (`prospective_archive.py:120` e `:147`), e o caminho `round-{NN}` passa a significar publicação NN na Série
-  B. O 04 registra isso em `docs/architecture/prospective-registry.md`.
-- **Duplicidade:** não grava se a gravação mais recente da temporada tiver o mesmo `data_version`. Uma recusa por
-  duplicidade não falha o job. Uma edição da página que só muda o oldid gera uma gravação nova com o mesmo conteúdo,
-  o que é aceitável: aumenta o volume, mas não vaza.
+- **Campo `round` do manifesto:** é o estado dos dados, ou seja, os jogos encerrados da temporada mais 1
+  (`serie_b_data_state`, PR #107). O `ArchiveManifest` exige `round ≥ 1` (`prospective_archive.py:120` e `:147`), e o
+  caminho `round-{NN}` passa a significar o estado NN na Série B. O 04 registra isso em
+  `docs/architecture/prospective-registry.md`.
+- **Duplicidade:** não grava se o mesmo estado já tiver sido gravado. Uma recusa por duplicidade não falha o job. Uma
+  correção de placar que mantém a contagem de jogos encerrados não gera gravação nova; isso é aceito e listado no
+  relatório quando o `data_version` da publicação diferir do gravado.
 
 ### 2. Elegibilidade por jogo
 
@@ -148,11 +149,10 @@ mudança.
 
 ## Consequências
 
-- **Gravador (02):** uma versão de `record_serie_b_round` por publicação, sem `RoundSchedule`, com `round` = sequência
-  da publicação, recusa por `data_version` repetido sem falhar o job e chamada só depois do `gate`. `_existing`
-  (`prospective_run.py:126-132`) deduplica por rodada e não pode ser reaproveitado como está.
-  "A gravação mais recente" e a sequência são decididas por `generated_at`, nunca pela ordem dos caminhos: com cerca de 3 publicações por dia,
-  `round-100` fica antes de `round-11` na ordem textual de `entries()` (`prospective_archive.py:390`).
+- **Gravador (02):** `record_serie_b_publication` (PR #107), por estado dos dados, sem `RoundSchedule`, chamado só
+  depois do `gate`. A recusa por estado repetido não pode falhar o job. "A gravação mais recente" é decidida por
+  `generated_at`, nunca pela ordem dos caminhos: `round-100` fica antes de `round-11` na ordem textual de `entries()`
+  (`prospective_archive.py:390`).
 - **Elegibilidade (04):** uma função própria da Série B, ao lado de `eligible_by_round`, com testes de:
   - jogo que nunca aparece em `remaining`;
   - jogo atravessando várias gravações;
