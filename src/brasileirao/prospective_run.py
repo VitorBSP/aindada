@@ -25,7 +25,7 @@ import subprocess
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -332,7 +332,10 @@ def record_serie_b_publication(
     """Grava o snapshot publicado da Série B para o estado atual dos dados; devolve o caminho da gravação.
 
     Recusa antes de simular quando o mesmo estado já foi gravado (os dados não mudaram) ou quando não há jogo
-    restante. Não precisa de calendário: a avaliação é por jogo (`serie_b_forecast_by_match`).
+    restante. Não precisa de calendário: a avaliação é por jogo (`serie_b_forecast_by_match`, ADR-0024).
+
+    Quem ligar esta gravação ao publish trata `ArchiveExistsError` como "nada a gravar": pelo ADR-0024, seção 1, a
+    recusa por estado repetido não pode falhar o job.
     """
     if inputs.rules.season != season:
         raise ProspectiveRunError(f"regras da temporada {inputs.rules.season}, gravação de {season}")
@@ -382,17 +385,19 @@ def record_serie_b_publication(
 
 @dataclass(frozen=True)
 class SerieBMatchForecast:
-    """A previsão que vale para um jogo e a gravação de onde ela veio."""
+    """A previsão que vale para um jogo, a gravação de onde ela veio e se o placar foi revertido depois."""
 
     match: RemainingMatch
     recording: ArchivedSnapshot
+    reverted: bool = False
 
 
 def serie_b_forecast_by_match(recordings: Sequence[ArchivedSnapshot]) -> dict[str, SerieBMatchForecast]:
-    """Por jogo, a última gravação em que ele ainda aparece sem placar (ADR-0024).
+    """Por jogo, a última gravação em que ele aparece em `remaining`, anterior à primeira em que tem placar.
 
-    A última é a de maior `reference_date` e, no empate, a de maior `generated_at`. Só gravações oficiais e não
-    reconstruídas entram.
+    Regra do ADR-0024, seção 2. As gravações são ordenadas por `reference_date` e, no empate, por `generated_at`; só
+    entram as oficiais e não reconstruídas. Jogo que nunca aparece em `remaining` fica fora. Jogo que volta a
+    `remaining` depois de ter tido placar fica com a gravação anterior ao primeiro placar e é marcado `reverted`.
     """
     official = [
         recording
@@ -401,8 +406,15 @@ def serie_b_forecast_by_match(recordings: Sequence[ArchivedSnapshot]) -> dict[st
     ]
     ordered = sorted(official, key=lambda recording: (recording.reference_date, recording.generated_at))
     chosen: dict[str, SerieBMatchForecast] = {}
+    scored: set[str] = set()
     for recording in ordered:
         forecast = SerieBForecast.model_validate_json(recording.read(SERIE_B_FILE))
-        for match in forecast.remaining:
-            chosen[match.match_id] = SerieBMatchForecast(match, recording)
+        remaining = {match.match_id: match for match in forecast.remaining}
+        for match_id in chosen.keys() - remaining.keys():
+            scored.add(match_id)
+        for match_id, match in remaining.items():
+            if match_id in scored:
+                chosen[match_id] = replace(chosen[match_id], reverted=True)
+            else:
+                chosen[match_id] = SerieBMatchForecast(match, recording)
     return chosen

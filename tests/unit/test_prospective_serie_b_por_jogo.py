@@ -150,3 +150,45 @@ def test_rules_of_another_season_are_refused(
     other = replace(inputs, rules=replace(inputs.rules, season=SEASON + 1))
     with pytest.raises(ProspectiveRunError, match="regras da temporada"):
         record_serie_b_publication(ProspectiveArchive(tmp_path), other, SEASON, SIMULATIONS, SEED)
+
+
+def _scheduled_ids(matches: pd.DataFrame, count: int) -> list[str]:
+    season_matches = matches[(matches["season"] == SEASON) & (matches["status"] == "scheduled")]
+    return [str(match_id) for match_id in season_matches.sort_values("match_date")["match_id"].head(count)]
+
+
+def _record_at(root: Path, matches: pd.DataFrame, registry: ClubRegistry, reference: str) -> Path:
+    base = _inputs(matches, registry)
+    inputs = replace(base, sources={**base.sources, "reference_date": reference})
+    return record_serie_b_publication(ProspectiveArchive(root), inputs, SEASON, SIMULATIONS, SEED)
+
+
+@pytest.fixture(scope="module")
+def reverted_score(
+    tmp_path_factory: pytest.TempPathFactory, synthetic_matches: pd.DataFrame, synthetic_registry: ClubRegistry
+) -> tuple[Path, Path, Path, str]:
+    """Placar SINTÉTICO lançado e depois revertido: o jogo volta a `remaining` numa gravação posterior."""
+    root = tmp_path_factory.mktemp("serie-b-revertido")
+    reverted_id, other_a, other_b = _scheduled_ids(synthetic_matches, 3)
+    before = _record_at(root, synthetic_matches, synthetic_registry, "2032-12-01")
+    _record_at(root, _finish(synthetic_matches, reverted_id), synthetic_registry, "2032-12-02")
+    after = _record_at(root, _finish(_finish(synthetic_matches, other_a), other_b), synthetic_registry, "2032-12-03")
+    return root, before, after, reverted_id
+
+
+def test_reverted_score_keeps_the_recording_before_the_first_score(reverted_score: tuple) -> None:
+    root, before, _, reverted_id = reverted_score
+    chosen = serie_b_forecast_by_match(ProspectiveArchive(root).entries(SERIE_B, SEASON))
+    assert chosen[reverted_id].recording.path == before
+
+
+def test_reverted_score_is_flagged(reverted_score: tuple) -> None:
+    root, _, _, reverted_id = reverted_score
+    chosen = serie_b_forecast_by_match(ProspectiveArchive(root).entries(SERIE_B, SEASON))
+    assert chosen[reverted_id].reverted is True
+
+
+def test_match_without_reversion_is_not_flagged(two_publications: tuple) -> None:
+    root, _, _, _, _ = two_publications
+    chosen = serie_b_forecast_by_match(ProspectiveArchive(root).entries(SERIE_B, SEASON))
+    assert not any(item.reverted for item in chosen.values())

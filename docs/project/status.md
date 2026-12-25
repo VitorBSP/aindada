@@ -5897,9 +5897,12 @@ pontos, PR #105) não servirem.
      da main (PR #106). O ADR e a emenda que este PR propunha foram retirados para não duplicar o número;
    - commit de código em `src/brasileirao/prospective_run.py`: `serie_b_data_state`, `record_serie_b_publication` e
      `serie_b_forecast_by_match`. O `record_serie_b_round` e a Série A não mudam;
-   - `tests/unit/test_prospective_serie_b_por_jogo.py`: 9 testes com o fixture sintético.
-2. **Evidência:** ruff e format limpos; mypy limpo em 117 arquivos; `pytest`: 1925 passed, 6 skipped, 1
-   deselected (`test_supabase_sync`, sem `httpx` local).
+   - `tests/unit/test_prospective_serie_b_por_jogo.py`: 12 testes com o fixture sintético;
+   - conciliação com o ADR-0024 da main: `serie_b_forecast_by_match` usa a última gravação em `remaining` anterior à
+     primeira com placar e marca o jogo `reverted` quando o placar volta. O docstring do gravador diz que a recusa por
+     estado repetido não pode falhar o job.
+2. **Evidência:** ruff e format limpos; mypy limpo em 117 arquivos; `pytest`: 1928 passed, 6 skipped, 1 deselected
+   (`test_supabase_sync`, sem `httpx` local). Com a regra antiga, os 2 testes de placar revertido falham.
 3. **Premissas e limitações:**
    - no manifesto da Série B, `round` passa a ser o estado dos dados (jogos encerrados mais 1), não a rodada do
      campeonato;
