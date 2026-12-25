@@ -2056,8 +2056,9 @@ Notebook: `notebooks/hipoteses/H013c_sombra_sog_ligas.ipynb`. Código em `h013c_
   - Na Premier League, a sombra fica pior em média (+0,0095).
   - Na LaLiga, fica melhor (−0,0072 no 1X2). O placar exato tem IC inteiro abaixo de 0, mas só relatado; não decide.
 - **Leitura:**
-  - Com 60 e 69 jogos, a amostra é pequena demais para separar diferenças da ordem do ganho da H013b (cerca de 0,004
-    no 1X2).
+  - **Falta de poder, não ausência de efeito.** A largura do IC de 97,5% do Δ 1X2 é de 0,0373 na PL e de 0,0199 na
+    LaLiga, várias vezes o ganho da H013b (cerca de 0,004 no 1X2). Com 60 e 69 jogos, um efeito desse tamanho não
+    poderia ser detectado; o resultado não mostra que o SOG não ajuda.
   - A limitação vem da fonte de placares fixada, não do SOG: a cobertura de SOG foi de 100%.
   - Uma remedição com mais jogos depende de uma fonte de placares de 2026-27 mais completa, com novo pré-registro
     ou emenda. Decisão do dono.
