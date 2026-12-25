@@ -5835,3 +5835,12 @@ Pedido do Agente 00, confirmado pelo dono no chat. Só documentação: sem colet
 4. **Próximo responsável:** o dono decidiu em 2026-12-23 não assinar nenhuma fonte paga (TheSportsDB descartada). O dono escolhe entre buscar uma fonte gratuita e construir o calendário. Com a fonte decidida, o 01 implementa o coletor
    e avisa a Modelagem (02) do formato; o 00 atualiza R6 e R7 da Série B no ADR-0023.
 5. **Para o Agente 08:** nada a implementar.
+
+### Resultado da sondagem da Wikipédia (2026-12-25)
+
+- **Verificado** ([run 51697097379](https://github.com/VitorBSP/aindada/actions/runs/51697097379), PR #105; oldid
+  73706949): a página da Série B 2026 tem data e horário só nos 4 jogos dos playoffs (`{{UTZ|hh:mm|-3}}`, sem rodada).
+  Nenhum dos 380 jogos da fase de pontos tem rodada, data ou horário.
+- A Wikipédia (pt) não serve como calendário da fase de pontos com o formato de 2026. Registrado no catálogo.
+- Próximo: decisão do dono entre construir sem calendário (gravar a cada publicação e avaliar por jogo, com ADR) e
+  outra fonte gratuita.
